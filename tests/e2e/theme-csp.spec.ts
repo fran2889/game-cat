@@ -4,8 +4,9 @@ import { blockExternalRequests, startTestApp, type TestApp } from "./fixture.ts"
 let app: TestApp;
 
 async function expectNoRuntimeStyles(page: Page): Promise<void> {
-  // Mantine's provider no longer injects CSS variables or global classes.
-  await expect(page.locator("style[data-mantine-styles]")).toHaveCount(0);
+  // Mantine's provider no longer injects CSS variables or global classes, and
+  // react-remove-scroll must not inject its scroll-lock sheet either.
+  await expect(page.locator("style")).toHaveCount(0);
   expect(
     await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations),
   ).toEqual([]);

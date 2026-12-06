@@ -71,25 +71,48 @@ test("the dialog locks page scroll through the static stylesheet and releases it
 }) => {
   await page.goto(app.url);
   const body = page.locator("body");
-  const scrollbarWidth = await page.evaluate(
-    () => window.innerWidth - document.documentElement.clientWidth,
-  );
   const shellWidth = await page.locator(".app").evaluate((shell) => shell.clientWidth);
   await expect(body).not.toHaveClass(/is-scroll-locked/);
+  // The reserved gutter keeps the shell from widening when the lock removes
+  // the scrollbar.
+  await expect(page.locator("html")).toHaveCSS("scrollbar-gutter", "stable");
+
+  // Prove a real wheel scrolls this page before the lock, so the locked
+  // assertion below is not vacuous.
+  await page.mouse.move(400, 400);
+  await page.mouse.wheel(0, 1200);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
   await page.locator(".game-card .card-open").first().click();
   const dialog = page.locator('[role="dialog"].detail-dialog');
   await expect(dialog).toBeVisible();
   await expect(body).toHaveClass(/is-scroll-locked/);
   await expect(body).toHaveCSS("overflow", "hidden");
-  await expect(body).toHaveCSS("padding-right", `${scrollbarWidth}px`);
-  // Reserving the removed scrollbar keeps the shell from widening.
   expect(await page.locator(".app").evaluate((shell) => shell.clientWidth)).toBe(shellWidth);
+
+  // A wheel over the page background must not move the document while locked.
+  const lockedScroll = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(400, 400);
+  await page.mouse.wheel(0, 1200);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+  expect(await page.evaluate(() => window.scrollY)).toBe(lockedScroll);
 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(body).not.toHaveClass(/is-scroll-locked/);
   await expect(body).toHaveCSS("overflow", "visible");
+
+  // The same wheel scrolls again once the dialog releases the lock.
+  await page.mouse.move(400, 400);
+  await page.mouse.wheel(0, 1200);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(lockedScroll);
 });
 
 test("closing restores focus to the card that opened the dialog", async ({ page }) => {
