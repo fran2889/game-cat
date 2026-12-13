@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { blockExternalRequests, startTestApp, type TestApp } from "./fixture.ts";
+import {
+  blockExternalRequests,
+  expectLayoutSwitch,
+  selectTableLayout,
+  startTestApp,
+  type TestApp,
+} from "./fixture.ts";
 
 /**
  * Semantics and state-announcement checks (§7.9, AC-U18): table headers,
@@ -49,15 +55,14 @@ test("table headers expose scope and aria-sort, and every icon-only control is n
 }) => {
   await page.goto(app.url);
   await expect(page.getByRole("searchbox", { name: "Search game names" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Grid view" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.getByRole("button", { name: "Table view" })).toBeVisible();
+  // The layout switch is a segmented radio group, so state is `checked`
+  // rather than `aria-pressed` (#76).
+  await expectLayoutSwitch(page, "grid");
   await expect(page.getByRole("button", { name: "Sort ascending" })).toBeVisible();
   await expect(page.locator(".search-wrap kbd")).toHaveAttribute("aria-hidden", "true");
 
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
+  await expectLayoutSwitch(page, "table");
   const headers = page.locator(".game-table thead th");
   await expect(headers).toHaveCount(8);
   const scopes = await headers.evaluateAll((cells) =>

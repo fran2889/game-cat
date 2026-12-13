@@ -1,4 +1,4 @@
-import type { BrowserContext } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -279,6 +279,28 @@ function seedDetail(server: RunningServer, appId: number): void {
       appId,
     );
   })();
+}
+
+/**
+ * Switch the Library to table view from the top bar. The switch is a Mantine
+ * `SegmentedControl` (#76), whose radio inputs are visually hidden, so tests
+ * drive it the way a keyboard user does rather than with a pointer click.
+ */
+export async function selectTableLayout(page: Page): Promise<void> {
+  await page.getByRole("radio", { name: "Table view" }).focus();
+  await page.keyboard.press("Space");
+}
+
+/** Assert which view the top bar's layout switch reports as selected. */
+export async function expectLayoutSwitch(page: Page, layout: "grid" | "table"): Promise<void> {
+  const group = page.getByRole("radiogroup", { name: "Layout" });
+  await expect(group).toBeVisible();
+  await expect(group.getByRole("radio", { name: "Grid view" })).toBeChecked({
+    checked: layout === "grid",
+  });
+  await expect(group.getByRole("radio", { name: "Table view" })).toBeChecked({
+    checked: layout === "table",
+  });
 }
 
 /** Seed a known-zero review summary and an unavailable storefront row. */

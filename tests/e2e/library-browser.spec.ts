@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { blockExternalRequests, startTestApp, type TestApp } from "./fixture.ts";
+import { blockExternalRequests, selectTableLayout, startTestApp, type TestApp } from "./fixture.ts";
 
 let app: TestApp;
 
@@ -21,7 +21,7 @@ test("grid is the default and the layout persists per view kind", async ({ page 
   await expect(page.locator(".game-grid .game-card")).toHaveCount(60);
   await expect(page.locator(".game-table")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
   await expect(page.locator(".game-table")).toBeVisible();
   await expect(page.locator(".game-card")).toHaveCount(0);
   expect(await page.evaluate(() => window.localStorage.getItem("game-cat.layout.v1.library"))).toBe(
@@ -39,7 +39,7 @@ test("grid is the default and the layout persists per view kind", async ({ page 
   await expect(page.locator(".game-grid .game-card").first()).toBeVisible();
   await expect(page.locator(".game-table")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
   await expect(page.locator(".game-table")).toBeVisible();
 
   await page.getByRole("link", { name: "All games" }).click();
@@ -195,7 +195,7 @@ test("an unknown stored layout falls back to grid", async ({ page }) => {
 
 test("the table has the documented columns, sortable headers, and null cells", async ({ page }) => {
   await page.goto(app.url);
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
 
   const headers = page.locator(".game-table thead th");
   await expect(headers).toHaveCount(8);
@@ -257,7 +257,7 @@ test("table thumbnails keep the header art", async ({ page }) => {
 
   // Ignore the grid's capsule request; only the table's choice matters here.
   coverRequests.length = 0;
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
   await expect(page.locator(".game-table")).toBeVisible();
   await expect.poll(() => coverRequests.some((url) => url.includes("/620/header.jpg"))).toBe(true);
 });
@@ -339,7 +339,7 @@ test("pagination requests 60 Games per page and reaches the last page", async ({
   await expect(page.locator(".pagination-range")).toHaveText("121–130 of 130");
   await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
 
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
   await expect(page.getByText("Page 1 of 3")).toBeVisible();
   await expect(page.locator(".game-table tbody tr")).toHaveCount(60);
 
@@ -415,7 +415,7 @@ test("Select shown and Clear selection use the active view's set", async ({ page
   await page.getByRole("button", { name: "Clear selection" }).first().click();
   await expect(page.locator(".selection-count")).toHaveText("0 selected");
 
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
   await page.getByLabel("Select all shown games").check();
   await expect(page.locator(".selection-count")).toHaveText("60 selected");
 });

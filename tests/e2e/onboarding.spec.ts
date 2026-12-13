@@ -100,9 +100,12 @@ test("an ambiguous multi-Account selection warns and offers the picker without A
     await expect(
       page.getByTestId("ambiguous-account").getByRole("link", { name: "Choose Account" }),
     ).toHaveAttribute("href", "#steam-account");
-    await expect(page.getByRole("radio")).toHaveCount(2);
-    await expect(page.getByRole("radio", { name: /First Player/ })).toBeVisible();
-    await expect(page.getByRole("radio", { name: /Second Player/ })).toBeVisible();
+    // Scope to the Account picker: the top bar's layout switch is a radio
+    // group too (#76).
+    const picker = page.locator("#steam-account");
+    await expect(picker.getByRole("radio")).toHaveCount(2);
+    await expect(picker.getByRole("radio", { name: /First Player/ })).toBeVisible();
+    await expect(picker.getByRole("radio", { name: /Second Player/ })).toBeVisible();
 
     const body = await page.locator("body").innerText();
     expect(body).not.toContain("test-account");

@@ -12,7 +12,7 @@
  *    column counts.
  * 3. The custom Refresh progress bar, cover fallback, and detail banner
  *    gradient.
- * 4. The detail dialog's scroll lock and the reserved scrollbar gutter, both
+ * 4. The detail drawer's scroll lock and the reserved scrollbar gutter, both
  *    static rules instead of the runtime <style> sheet react-remove-scroll
  *    injects.
  *
@@ -112,6 +112,7 @@
   flex-direction: column;
 }
 
+/* The prototype's 80px header with flat 20px padding. */
 .topbar {
   position: sticky;
   top: 0;
@@ -119,8 +120,8 @@
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-md);
-  min-height: 64px;
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+  min-height: 80px;
+  padding: 0 20px;
   background: color-mix(in srgb, var(--mantine-color-dark-7) 92%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--mantine-color-dark-4);
@@ -132,12 +133,33 @@
   margin-left: auto;
   justify-content: flex-end;
   min-width: 0;
+  /* Keep the tools on one row and let the search absorb the shortfall. A
+   * wrapping group breaks the row before the search gives up width, and a
+   * fallback font that measures text wider than the local font is enough to
+   * trigger it at 1280 px. */
+  flex-wrap: nowrap;
 }
 
-/* Search is the only flexible tool; 250 px is its desktop width. */
+/* Only the search yields width. Every other control keeps its intrinsic size,
+ * so a squeezed bar never clips a label or an icon. */
+.topbar-tools > :not(.search-wrap) {
+  flex-shrink: 0;
+}
+
+/* The prototype caps its search at 250px. The smaller flex basis lets the
+ * search give up width before the bar wraps on narrower desktops. */
 .search-wrap {
-  width: 250px;
-  max-width: 100%;
+  flex: 1 1 220px;
+  max-width: 250px;
+  min-width: 0;
+}
+
+/* The prototype fixes its sort at 110px, but its five labels are shorter than
+ * this app's. "Last played", "Release year", and "Metacritic" clipped there,
+ * so the control sizes to its widest option and keeps that width. */
+.select-wrap {
+  width: max-content;
+  flex: none;
 }
 
 /* The menu trigger is mobile-only; the sidebar is always visible above
@@ -287,12 +309,30 @@ main {
   opacity: 1;
 }
 
-/* The detail dialog's stat grid is plain CSS: Mantine SimpleGrid's column
+/* The prototype clips the table to the Paper's rounded corners. */
+.table-card {
+  overflow: hidden;
+}
+
+/* The detail drawer's stat grid is plain CSS: Mantine SimpleGrid's column
  * count is a runtime <style> tag, which the CSP blocks. */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mantine-spacing-xs);
+}
+
+/* Sortable headers put the direction icon 4px after the label, matching the
+ * prototype's `Group gap={4}`. The icon starts pointing up and flips for a
+ * descending sort. */
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.th-arrow.is-desc {
+  transform: rotate(180deg);
 }
 
 /* Table cover thumbnails are a second, narrow aspect ratio for the same
@@ -316,14 +356,14 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-/* Reserve the scrollbar gutter for the page so the detail dialog's scroll lock
+/* Reserve the scrollbar gutter for the page so the detail drawer's scroll lock
  * cannot shift the shell when the scrollbar disappears. Static CSS, unlike the
  * runtime <style> sheet react-remove-scroll injects (#96). */
 html {
   scrollbar-gutter: stable;
 }
 
-/* Set by GameDetailDialog while the detail dialog is open; the component
+/* Set by GameDetailDialog while the detail drawer is open; the component
  * explains why this replaces Mantine's `lockScroll` (#96). */
 body.is-scroll-locked {
   overflow: hidden;
@@ -459,7 +499,13 @@ body.is-scroll-locked {
 
   .topbar {
     gap: var(--mantine-spacing-sm);
-    padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    padding: var(--mantine-spacing-sm) 20px;
+  }
+
+  /* There is no room for the full tool row, so let it wrap instead of
+   * squeezing the search down to a sliver. */
+  .topbar-tools {
+    flex-wrap: wrap;
   }
 }
 
@@ -490,6 +536,7 @@ body.is-scroll-locked {
   .search-wrap {
     flex: 1 1 170px;
     width: auto;
+    max-width: none;
   }
 
   main {

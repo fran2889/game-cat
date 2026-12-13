@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   ActionIcon,
-  Box,
   Button,
   Group,
   Kbd,
   NativeSelect,
+  SegmentedControl,
   Stack,
   Text,
   TextInput,
   Title,
+  VisuallyHidden,
 } from "@mantine/core";
 import {
   IconArrowDown,
@@ -156,7 +157,7 @@ export function TopBar({ status, sidebarOpen, onOpenSidebar, onRetryStatus }: To
         </Text>
       </Stack>
 
-      <Group className="topbar-tools" gap="xs" wrap="wrap">
+      <Group className="topbar-tools" gap={8} wrap="wrap">
         {searchEnabled && (
           <TextInput
             className="search-wrap"
@@ -193,7 +194,6 @@ export function TopBar({ status, sidebarOpen, onOpenSidebar, onRetryStatus }: To
           className="select-wrap"
           aria-label="Sort by"
           size="sm"
-          w={160}
           value={sort}
           data={GAME_SORT_OPTIONS.map((option) => ({
             value: option.value,
@@ -233,28 +233,37 @@ export function TopBar({ status, sidebarOpen, onOpenSidebar, onRetryStatus }: To
         </Button>
 
         {!inEditor && (
-          <Box className="segmented" role="group" aria-label="Layout">
-            <Button.Group>
-              <Button
-                variant={layout === "grid" ? "light" : "default"}
-                aria-label="Grid view"
-                aria-pressed={layout === "grid"}
-                px={8}
-                onClick={() => setLayout("grid")}
-              >
-                <IconLayoutGrid size={16} aria-hidden="true" />
-              </Button>
-              <Button
-                variant={layout === "table" ? "light" : "default"}
-                aria-label="Table view"
-                aria-pressed={layout === "table"}
-                px={8}
-                onClick={() => setLayout("table")}
-              >
-                <IconList size={16} aria-hidden="true" />
-              </Button>
-            </Button.Group>
-          </Box>
+          <SegmentedControl
+            className="segmented"
+            size="xs"
+            value={layout}
+            onChange={(value) => {
+              if (value === "grid" || value === "table") {
+                setLayout(value);
+              }
+            }}
+            aria-label="Layout"
+            data={[
+              {
+                value: "grid",
+                label: (
+                  <>
+                    <IconLayoutGrid size={16} aria-hidden="true" />
+                    <VisuallyHidden>Grid view</VisuallyHidden>
+                  </>
+                ),
+              },
+              {
+                value: "table",
+                label: (
+                  <>
+                    <IconList size={16} aria-hidden="true" />
+                    <VisuallyHidden>Table view</VisuallyHidden>
+                  </>
+                ),
+              },
+            ]}
+          />
         )}
 
         <Button

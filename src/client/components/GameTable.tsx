@@ -1,4 +1,5 @@
-import { Anchor, Box, Checkbox, Table, Text, UnstyledButton } from "@mantine/core";
+import { Anchor, Box, Checkbox, Paper, Table, Text, UnstyledButton } from "@mantine/core";
+import { IconArrowUp } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router-dom";
 import type { GameSummary } from "../../shared/types.ts";
 import type { TableSortField } from "../browse.ts";
@@ -25,6 +26,15 @@ function tagStatusColor(status: string): string {
   return status === "stale" || status === "error" ? "red" : "gray";
 }
 
+/** The prototype's column header: title case in the source, uppercase render. */
+function HeaderLabel({ children }: { children: string }) {
+  return (
+    <Text className="th-label" component="span" size="xs" tt="uppercase" c="dimmed" fw={600}>
+      {children}
+    </Text>
+  );
+}
+
 /** The table shared by the Library and Steam Collection views. */
 export function GameTable({ games }: GameTableProps) {
   const location = useLocation();
@@ -42,16 +52,24 @@ export function GameTable({ games }: GameTableProps) {
           onClick={() => applyTableSort(field)}
           aria-label={`Sort by ${label}${active ? (order === "asc" ? " descending" : " ascending") : ""}`}
         >
-          {label}
+          <HeaderLabel>{label}</HeaderLabel>
           {active && (
-            <span className={`th-arrow${order === "desc" ? " is-desc" : ""}`} aria-hidden="true">
-              ↑
-            </span>
+            <IconArrowUp
+              className={`th-arrow${order === "desc" ? " is-desc" : ""}`}
+              size={12}
+              aria-hidden="true"
+            />
           )}
         </UnstyledButton>
       </Table.Th>
     );
   };
+
+  const staticHeader = (label: string) => (
+    <Table.Th scope="col" key={label}>
+      <HeaderLabel>{label}</HeaderLabel>
+    </Table.Th>
+  );
 
   const toggleAll = () => {
     if (state.all) {
@@ -62,105 +80,115 @@ export function GameTable({ games }: GameTableProps) {
   };
 
   return (
-    <Table.ScrollContainer className="table-wrap" minWidth={780} type="native">
-      <Table className="game-table" verticalSpacing={7} horizontalSpacing={10} stickyHeader>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th scope="col" className="col-check">
-              <Checkbox
-                size="md"
-                styles={{ input: { width: 24, height: 24 } }}
-                checked={state.all}
-                indeterminate={state.some}
-                onChange={toggleAll}
-                aria-label="Select all shown games"
-              />
-            </Table.Th>
-            {sortableHeader("Game", "name")}
-            <Table.Th scope="col">Installed</Table.Th>
-            {sortableHeader("Playtime", "playtime")}
-            {sortableHeader("Last played", "lastPlayed")}
-            <Table.Th scope="col">Review</Table.Th>
-            {sortableHeader("Released", "releaseYear")}
-            <Table.Th scope="col">Tags</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {games.map((game) => {
-            const selected = isSelected(game.appId);
-            const review = reviewSummaryLabel(game.reviewScore, game.reviewTier, game.reviewCount);
-            const tags = game.tags.slice(0, 3).map((tag) => tag.name);
-            return (
-              <Table.Tr
-                key={game.appId}
-                className={selected ? "is-selected" : undefined}
-                style={
-                  selected
-                    ? {
-                        backgroundColor:
-                          "color-mix(in srgb, var(--mantine-primary-color-filled) 6%, transparent)",
-                      }
-                    : undefined
-                }
-              >
-                <Table.Td>
-                  <Checkbox
-                    size="md"
-                    styles={{ input: { width: 24, height: 24 } }}
-                    checked={selected}
-                    onChange={() => toggleSelected(game.appId)}
-                    aria-label={`Select ${game.name}`}
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <Anchor
-                    component={Link}
-                    to={{ pathname: `/games/${game.appId}`, search: location.search }}
-                    state={{ backgroundLocation: location }}
-                    miw={190}
-                    c="inherit"
-                    underline="never"
-                    display="flex"
-                    style={{ alignItems: "center", gap: 9, flexWrap: "nowrap" }}
-                  >
-                    <GameCover appId={game.appId} name={game.name} className="table-thumb" />
-                    <Box miw={0}>
-                      <Text component="span" display="block" fw={600} truncate>
-                        {game.name}
-                      </Text>
-                      {game.ownershipStatus !== "owned" && (
-                        <Text component="span" display="block" size="xs" c="dimmed">
-                          {ownershipLabel(game.ownershipStatus)}
+    <Paper className="table-card" withBorder radius="md">
+      <Table.ScrollContainer className="table-wrap" minWidth={780} type="native">
+        <Table
+          className="game-table"
+          verticalSpacing="sm"
+          horizontalSpacing="md"
+          highlightOnHover
+          stickyHeader
+        >
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th scope="col" w={48}>
+                <Checkbox
+                  size="xs"
+                  checked={state.all}
+                  indeterminate={state.some}
+                  onChange={toggleAll}
+                  aria-label="Select all shown games"
+                />
+              </Table.Th>
+              {sortableHeader("Game", "name")}
+              {staticHeader("Installed")}
+              {sortableHeader("Playtime", "playtime")}
+              {sortableHeader("Last played", "lastPlayed")}
+              {staticHeader("Review")}
+              {sortableHeader("Released", "releaseYear")}
+              {staticHeader("Tags")}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {games.map((game) => {
+              const selected = isSelected(game.appId);
+              const review = reviewSummaryLabel(
+                game.reviewScore,
+                game.reviewTier,
+                game.reviewCount,
+              );
+              const tags = game.tags.slice(0, 3).map((tag) => tag.name);
+              return (
+                <Table.Tr
+                  key={game.appId}
+                  className={selected ? "is-selected" : undefined}
+                  style={
+                    selected
+                      ? {
+                          backgroundColor:
+                            "color-mix(in srgb, var(--mantine-primary-color-filled) 6%, transparent)",
+                        }
+                      : undefined
+                  }
+                >
+                  <Table.Td>
+                    <Checkbox
+                      size="xs"
+                      checked={selected}
+                      onChange={() => toggleSelected(game.appId)}
+                      aria-label={`Select ${game.name}`}
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <Anchor
+                      component={Link}
+                      to={{ pathname: `/games/${game.appId}`, search: location.search }}
+                      state={{ backgroundLocation: location }}
+                      miw={190}
+                      c="inherit"
+                      underline="never"
+                      display="flex"
+                      style={{ alignItems: "center", gap: 9, flexWrap: "nowrap" }}
+                    >
+                      <GameCover appId={game.appId} name={game.name} className="table-thumb" />
+                      <Box miw={0}>
+                        <Text component="span" display="block" fw={600} truncate>
+                          {game.name}
                         </Text>
-                      )}
-                    </Box>
-                  </Anchor>
-                </Table.Td>
-                <Table.Td>
-                  {game.installed === true ? "Yes" : game.installed === false ? "No" : "—"}
-                </Table.Td>
-                <Table.Td className="mono">{formatPlaytime(game.playtimeMinutes)}</Table.Td>
-                <Table.Td>{formatDate(game.lastPlayedAt)}</Table.Td>
-                <Table.Td c={reviewColor(reviewTone(game.reviewScore))}>{review}</Table.Td>
-                <Table.Td className="mono">{game.releaseYear ?? "—"}</Table.Td>
-                <Table.Td>
-                  {tags.length > 0 ? tags.join(", ") : "—"}
-                  <Text
-                    component="span"
-                    className={`tag-status is-${game.metadata.tagsStatus}`}
-                    title={`Tags: ${game.metadata.tagsStatus}`}
-                    size="xs"
-                    c={tagStatusColor(game.metadata.tagsStatus)}
-                  >
-                    {" "}
-                    {game.metadata.tagsStatus}
-                  </Text>
-                </Table.Td>
-              </Table.Tr>
-            );
-          })}
-        </Table.Tbody>
-      </Table>
-    </Table.ScrollContainer>
+                        {game.ownershipStatus !== "owned" && (
+                          <Text component="span" display="block" size="xs" c="dimmed">
+                            {ownershipLabel(game.ownershipStatus)}
+                          </Text>
+                        )}
+                      </Box>
+                    </Anchor>
+                  </Table.Td>
+                  <Table.Td>
+                    {game.installed === true ? "Yes" : game.installed === false ? "No" : "—"}
+                  </Table.Td>
+                  <Table.Td className="mono">{formatPlaytime(game.playtimeMinutes)}</Table.Td>
+                  <Table.Td>{formatDate(game.lastPlayedAt)}</Table.Td>
+                  <Table.Td c={reviewColor(reviewTone(game.reviewScore))}>{review}</Table.Td>
+                  <Table.Td className="mono">{game.releaseYear ?? "—"}</Table.Td>
+                  <Table.Td>
+                    {tags.length > 0 ? tags.join(", ") : "—"}
+                    <Text
+                      component="span"
+                      className={`tag-status is-${game.metadata.tagsStatus}`}
+                      title={`Tags: ${game.metadata.tagsStatus}`}
+                      size="xs"
+                      c={tagStatusColor(game.metadata.tagsStatus)}
+                    >
+                      {" "}
+                      {game.metadata.tagsStatus}
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+    </Paper>
   );
 }

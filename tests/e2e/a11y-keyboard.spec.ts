@@ -84,9 +84,12 @@ test("the TopBar Tab order follows its visual order", async ({ page }) => {
   await page.keyboard.press("Tab");
   await expect(page.locator(".toggle-button")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Grid view" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Table view" })).toBeFocused();
+  // The layout switch is a radio group: it is one tab stop, and arrow keys
+  // move within it.
+  await expect(page.getByRole("radio", { name: "Grid view" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Table view" })).toBeFocused();
+  await expect(page.getByRole("radio", { name: "Table view" })).toBeChecked();
   await page.keyboard.press("Tab");
   await expect(page.locator(".topbar-tools > .primary")).toBeFocused();
   await page.keyboard.press("Tab");
@@ -135,8 +138,10 @@ test("keyboard-only Library browsing: search, layout, selection, detail, and foc
   await expect(page.locator(".game-card")).toHaveCount(1);
   await expect(search).toHaveValue("portal");
 
-  await tabTo(page, page.getByRole("button", { name: "Table view" }), "Table view");
-  await page.keyboard.press("Enter");
+  // The layout switch is one tab stop; the arrow key selects the other view.
+  await tabTo(page, page.getByRole("radio", { name: "Grid view" }), "the layout switch");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Table view" })).toBeChecked();
   await expect(page.locator(".game-table")).toBeVisible();
 
   await tabTo(page, page.getByRole("checkbox", { name: "Select Portal 2" }), "row checkbox");

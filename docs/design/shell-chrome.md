@@ -41,10 +41,28 @@ Mantine owns the surface and hover, and `styles.css` owns the inset accent edge 
 
 ## Top bar
 
-The search, sort, Installed, layout, and New collection controls use the same icon package. Their
-geometry — height, padding, control widths, and the layout control itself — remains
-[#76](https://github.com/fran2889/game-cat/issues/76). Replacing the glyphs changes the controls'
-intrinsic widths; any deliberate width change belongs to that ticket.
+The search, sort, Installed, layout, and New collection controls use the same icon package.
+
+[#76](https://github.com/fran2889/game-cat/issues/76) (T5b) aligned the bar's geometry with the
+prototype:
+
+| Property       | Value                                              |
+| -------------- | -------------------------------------------------- |
+| Header height  | `min-height: 80px`                                 |
+| Horizontal pad | `20px` (flat, both edges)                          |
+| Vertical pad   | `0` above 960px; `12px` from 960px down            |
+| Search width   | `250px` maximum, yields width before the bar wraps |
+| Sort width     | sizes to its longest option label (`max-content`)  |
+| Layout switch  | `SegmentedControl size="xs"`, icon labels          |
+
+The layout switch is a radio group, not two pressed buttons: each segment's icon is paired with
+`VisuallyHidden` text ("Grid view", "Table view"), so the group has an accessible name "Layout" and
+each control has one too. Because it is a radio group it is a single tab stop; the arrow keys move
+between the two views. The `/` shortcut, the mobile drawer, and the drawer's focus management are
+unchanged by this change.
+
+The shell-chrome test in `tests/e2e/shell-chrome.spec.ts` pins the height, padding, the search
+cap, the sort control's label fit, and the segmented switch's checked state.
 
 ## Deliberate deviations
 
@@ -57,6 +75,16 @@ intrinsic widths; any deliberate width change belongs to that ticket.
 - **The brand gap is pinned in the shell test.** Group writes its gap through the CSSOM, which CSP
   does not govern; `tests/e2e/shell-chrome.spec.ts` asserts the computed 12px under the real security
   header.
+- **The sort control sizes to its labels.** [#76](https://github.com/fran2889/game-cat/issues/76)
+  fixes the control at 110px, which suits the prototype's shorter label set. This app also sorts by
+  "Release year" and "Metacritic", and both clipped at that width. The control now takes its widest
+  option's width and keeps it. To keep the 1280px header on one 80px row, the tools sit 8px apart
+  instead of 10px, and the search is the only control that yields width; the tools only wrap below
+  960px. The search reaches its full 250px only when the font metrics leave room: the CI runner's
+  fallback font (DejaVu Sans) measures wider than the local UI font, so at 1280px the search gives up
+  about 40px and the row still holds. The test therefore asserts the 250px cap and the single row,
+  not an exact width.
 
 The shell tests in [`tests/e2e/shell-chrome.spec.ts`](../../tests/e2e/shell-chrome.spec.ts) pin the
-icon presence, the row and section metrics, the brand and count typography, and the accessible names.
+icon presence, the row and section metrics, the brand and count typography, the accessible names, and
+the top bar geometry.
