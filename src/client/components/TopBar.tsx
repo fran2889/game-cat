@@ -26,7 +26,7 @@ import {
 } from "@tabler/icons-react";
 import type { Status } from "../../shared/types.ts";
 import { useBrowse } from "../browse-context.tsx";
-import { GAME_SORT_OPTIONS, type Layout } from "../browse.ts";
+import { GAME_SORT_OPTIONS } from "../browse.ts";
 import { useRefresh } from "../refresh-context.tsx";
 
 export interface TopBarProps {
@@ -157,7 +157,7 @@ export function TopBar({ status, sidebarOpen, onOpenSidebar, onRetryStatus }: To
         </Text>
       </Stack>
 
-      <Group className="topbar-tools" gap="xs" wrap="wrap">
+      <Group className="topbar-tools" gap={8} wrap="wrap">
         {searchEnabled && (
           <TextInput
             className="search-wrap"
@@ -237,7 +237,11 @@ export function TopBar({ status, sidebarOpen, onOpenSidebar, onRetryStatus }: To
             className="segmented"
             size="xs"
             value={layout}
-            onChange={(value) => setLayout(value as Layout)}
+            onChange={(value) => {
+              if (value === "grid" || value === "table") {
+                setLayout(value);
+              }
+            }}
             aria-label="Layout"
             data={[
               {

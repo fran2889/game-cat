@@ -112,8 +112,7 @@
   flex-direction: column;
 }
 
-/* The prototype's 80px header with flat 20px padding and its fixed control
- * widths. */
+/* The prototype's 80px header with flat 20px padding. */
 .topbar {
   position: sticky;
   top: 0;
@@ -136,14 +135,18 @@
   min-width: 0;
 }
 
-/* Search and sort are the prototype's fixed widths: 250px and 110px. */
+/* The prototype caps its search at 250px. The smaller flex basis lets the
+ * search give up width before the bar wraps on narrower desktops. */
 .search-wrap {
-  width: 250px;
-  max-width: 100%;
+  flex: 1 1 220px;
+  max-width: 250px;
 }
 
+/* The prototype fixes its sort at 110px, but its five labels are shorter than
+ * this app's. "Last played", "Release year", and "Metacritic" clipped there,
+ * so the control sizes to its widest option and keeps that width. */
 .select-wrap {
-  width: 110px;
+  width: max-content;
   flex: none;
 }
 
@@ -515,6 +518,7 @@ body.is-scroll-locked {
   .search-wrap {
     flex: 1 1 170px;
     width: auto;
+    max-width: none;
   }
 
   main {

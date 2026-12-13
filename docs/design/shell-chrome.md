@@ -46,14 +46,14 @@ The search, sort, Installed, layout, and New collection controls use the same ic
 [#76](https://github.com/fran2889/game-cat/issues/76) (T5b) aligned the bar's geometry with the
 prototype:
 
-| Property       | Value                                     |
-| -------------- | ----------------------------------------- |
-| Header height  | `min-height: 80px`                        |
-| Horizontal pad | `20px` (flat, both edges)                 |
-| Vertical pad   | `0` above 960px; `12px` from 960px down   |
-| Search width   | `250px` (flexible below 760px)            |
-| Sort width     | `110px`                                   |
-| Layout switch  | `SegmentedControl size="xs"`, icon labels |
+| Property       | Value                                              |
+| -------------- | -------------------------------------------------- |
+| Header height  | `min-height: 80px`                                 |
+| Horizontal pad | `20px` (flat, both edges)                          |
+| Vertical pad   | `0` above 960px; `12px` from 960px down            |
+| Search width   | `250px` maximum, yields width before the bar wraps |
+| Sort width     | sizes to its longest option label (`max-content`)  |
+| Layout switch  | `SegmentedControl size="xs"`, icon labels          |
 
 The layout switch is a radio group, not two pressed buttons: each segment's icon is paired with
 `VisuallyHidden` text ("Grid view", "Table view"), so the group has an accessible name "Layout" and
@@ -61,8 +61,8 @@ each control has one too. Because it is a radio group it is a single tab stop; t
 between the two views. The `/` shortcut, the mobile drawer, and the drawer's focus management are
 unchanged by this change.
 
-The shell-chrome test in `tests/e2e/shell-chrome.spec.ts` pins the height, padding, both control
-widths, and the segmented switch's checked state.
+The shell-chrome test in `tests/e2e/shell-chrome.spec.ts` pins the height, padding, the search
+width, the sort control's label fit, and the segmented switch's checked state.
 
 ## Deliberate deviations
 
@@ -75,6 +75,11 @@ widths, and the segmented switch's checked state.
 - **The brand gap is pinned in the shell test.** Group writes its gap through the CSSOM, which CSP
   does not govern; `tests/e2e/shell-chrome.spec.ts` asserts the computed 12px under the real security
   header.
+- **The sort control sizes to its labels.** [#76](https://github.com/fran2889/game-cat/issues/76)
+  fixes the control at 110px, which suits the prototype's shorter label set. This app also sorts by
+  "Release year" and "Metacritic", and both clipped at that width. The control now takes its widest
+  option's width and keeps it. To keep the 1280px header on one 80px row, the tools sit 8px apart
+  instead of 10px, and the 250px search gives up width before the bar wraps.
 
 The shell tests in [`tests/e2e/shell-chrome.spec.ts`](../../tests/e2e/shell-chrome.spec.ts) pin the
 icon presence, the row and section metrics, the brand and count typography, the accessible names, and

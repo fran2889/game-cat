@@ -89,7 +89,7 @@ test("the shell renders icons instead of text glyphs and names its controls with
   await expect(page.getByRole("button", { name: "Clear search" }).locator("svg")).toHaveCount(1);
 });
 
-test("the top bar matches the mockup's header height, padding, control widths, and layout switch", async ({
+test("the top bar matches the mockup's header height, padding, control sizing, and layout switch", async ({
   page,
 }) => {
   await page.goto(app.url);
@@ -105,7 +105,35 @@ test("the top bar matches the mockup's header height, padding, control widths, a
     "width",
     "250px",
   );
-  await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveCSS("width", "110px");
+  // The sort control sizes to its longest option label. The prototype's 110px
+  // fits its shorter labels, but not this app's "Release year" or "Metacritic".
+  const sortSelect = page.getByRole("combobox", { name: "Sort by" });
+  const sortFit = await sortSelect.evaluate((element) => {
+    const select = element as HTMLSelectElement;
+    const style = getComputedStyle(select);
+    const context = document.createElement("canvas").getContext("2d");
+    if (context === null) {
+      throw new Error("Canvas 2D is unavailable");
+    }
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return {
+      available:
+        select.clientWidth -
+        Number.parseFloat(style.paddingInlineStart) -
+        Number.parseFloat(style.paddingInlineEnd),
+      widest: Math.max(
+        ...Array.from(select.options, (option) => context.measureText(option.text).width),
+      ),
+    };
+  });
+  expect(sortFit.available).toBeGreaterThanOrEqual(sortFit.widest);
+
+  // The widest label fixes the width, so switching the sort never resizes it.
+  const selectWidth = () =>
+    page.locator(".select-wrap").evaluate((wrapper) => wrapper.getBoundingClientRect().width);
+  const initialSortWidth = await selectWidth();
+  await sortSelect.selectOption("lastPlayed");
+  expect(await selectWidth()).toBe(initialSortWidth);
 
   // The layout switch is the prototype's icon segmented control: a radio group
   // with checked state instead of two aria-pressed buttons.
