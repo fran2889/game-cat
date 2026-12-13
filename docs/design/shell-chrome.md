@@ -62,7 +62,7 @@ between the two views. The `/` shortcut, the mobile drawer, and the drawer's foc
 unchanged by this change.
 
 The shell-chrome test in `tests/e2e/shell-chrome.spec.ts` pins the height, padding, the search
-width, the sort control's label fit, and the segmented switch's checked state.
+cap, the sort control's label fit, and the segmented switch's checked state.
 
 ## Deliberate deviations
 
@@ -79,7 +79,11 @@ width, the sort control's label fit, and the segmented switch's checked state.
   fixes the control at 110px, which suits the prototype's shorter label set. This app also sorts by
   "Release year" and "Metacritic", and both clipped at that width. The control now takes its widest
   option's width and keeps it. To keep the 1280px header on one 80px row, the tools sit 8px apart
-  instead of 10px, and the 250px search gives up width before the bar wraps.
+  instead of 10px, and the search is the only control that yields width; the tools only wrap below
+  960px. The search reaches its full 250px only when the font metrics leave room: the CI runner's
+  fallback font (DejaVu Sans) measures wider than the local UI font, so at 1280px the search gives up
+  about 40px and the row still holds. The test therefore asserts the 250px cap and the single row,
+  not an exact width.
 
 The shell tests in [`tests/e2e/shell-chrome.spec.ts`](../../tests/e2e/shell-chrome.spec.ts) pin the
 icon presence, the row and section metrics, the brand and count typography, the accessible names, and

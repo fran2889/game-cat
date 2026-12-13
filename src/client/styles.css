@@ -133,6 +133,17 @@
   margin-left: auto;
   justify-content: flex-end;
   min-width: 0;
+  /* Keep the tools on one row and let the search absorb the shortfall. A
+   * wrapping group breaks the row before the search gives up width, and a
+   * fallback font that measures text wider than the local font is enough to
+   * trigger it at 1280 px. */
+  flex-wrap: nowrap;
+}
+
+/* Only the search yields width. Every other control keeps its intrinsic size,
+ * so a squeezed bar never clips a label or an icon. */
+.topbar-tools > :not(.search-wrap) {
+  flex-shrink: 0;
 }
 
 /* The prototype caps its search at 250px. The smaller flex basis lets the
@@ -140,6 +151,7 @@
 .search-wrap {
   flex: 1 1 220px;
   max-width: 250px;
+  min-width: 0;
 }
 
 /* The prototype fixes its sort at 110px, but its five labels are shorter than
@@ -488,6 +500,12 @@ body.is-scroll-locked {
   .topbar {
     gap: var(--mantine-spacing-sm);
     padding: var(--mantine-spacing-sm) 20px;
+  }
+
+  /* There is no room for the full tool row, so let it wrap instead of
+   * squeezing the search down to a sliver. */
+  .topbar-tools {
+    flex-wrap: wrap;
   }
 }
 

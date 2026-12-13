@@ -101,10 +101,28 @@ test("the top bar matches the mockup's header height, padding, control sizing, a
   await expect(topbar).toHaveCSS("padding-left", "20px");
   await expect(topbar).toHaveCSS("padding-right", "20px");
 
-  await expect(page.getByRole("searchbox", { name: "Search game names" })).toHaveCSS(
-    "width",
-    "250px",
-  );
+  // The prototype caps the search at 250px. It is the one control that yields
+  // width when the row is tight, so a fallback font that measures text wider
+  // (DejaVu Sans on the CI runner) leaves it a little under the cap rather
+  // than pushing the tools onto a second row.
+  const search = page.getByRole("searchbox", { name: "Search game names" });
+  await expect(page.locator(".search-wrap")).toHaveCSS("max-width", "250px");
+  const searchWidth = await search.evaluate((element) => element.getBoundingClientRect().width);
+  expect(searchWidth).toBeLessThanOrEqual(250);
+  expect(searchWidth).toBeGreaterThanOrEqual(180);
+
+  // All tools share one row: their centres line up even though the controls
+  // have different heights.
+  const toolRows = await page.locator(".topbar-tools").evaluate((element) => {
+    const centres = new Set(
+      Array.from(element.children).map((child) => {
+        const rect = child.getBoundingClientRect();
+        return Math.round(rect.top + rect.height / 2);
+      }),
+    );
+    return centres.size;
+  });
+  expect(toolRows).toBe(1);
   // The sort control sizes to its longest option label. The prototype's 110px
   // fits its shorter labels, but not this app's "Release year" or "Metacritic".
   const sortSelect = page.getByRole("combobox", { name: "Sort by" });
