@@ -10,6 +10,7 @@
 import { normalizeNameKey } from "./names.ts";
 import { asRecord } from "./records.ts";
 import { GAME_SORTS, type GameOrder, type GameSort, type RuleValueField } from "./types.ts";
+import { HLTB_CONFIDENCES } from "./hltb.ts";
 
 export const RULE_PREFIXES = ["AND", "OR", "NOT"] as const;
 export type RulePrefix = (typeof RULE_PREFIXES)[number];
@@ -28,6 +29,11 @@ export const RULE_FIELDS = [
   "reviewScore",
   "reviewTier",
   "reviewCount",
+  "hltbMain",
+  "hltbMainExtras",
+  "hltbCompletionist",
+  "hltbConfidence",
+  "hasHltb",
   "storefrontType",
   "platform",
   "genre",
@@ -192,6 +198,27 @@ const describeGameList: RuleFieldDescriber = (rule, definition) => {
   return `${definition.label}: ${count} ${count === 1 ? "game" : "games"}`;
 };
 
+const HLTB_CONFIDENCE_LABELS: Record<string, string> = {
+  exact: "Exact",
+  high: "Likely match",
+  medium: "Unconfirmed",
+};
+
+const describeHltbConfidence: RuleFieldDescriber = (rule, definition) => {
+  if (!hasTextValue(rule.value)) {
+    return undefined;
+  }
+  const label = HLTB_CONFIDENCE_LABELS[normalizeNameKey(rule.value)];
+  return label === undefined ? undefined : `${definition.label}: ${label}`;
+};
+
+const describeHasHltb: RuleFieldDescriber = (rule) => {
+  if (typeof rule.value !== "boolean") {
+    return undefined;
+  }
+  return rule.value ? "Has HLTB times" : "No HLTB times";
+};
+
 export function formatMinutesAsHours(minutes: number): string {
   if (!Number.isFinite(minutes) || minutes < 0) {
     return "";
@@ -301,6 +328,58 @@ export const RULE_FIELD_DEFINITIONS: readonly RuleFieldDefinition[] = [
     missing: "null means unknown; 0 is known",
     min: 0,
     describe: comparisonDescriber(),
+  },
+  {
+    field: "hltbMain",
+    label: "HLTB main story",
+    valueKind: "integer",
+    operators: ["lt", "lte", "gt", "gte"],
+    source: "v_games_hltb.hltb_main_story_minutes",
+    missing: "null means no HLTB Main Story",
+    min: 1,
+    max: 100_000,
+    describe: comparisonDescriber((minutes) => `${formatMinutesAsHours(minutes)} h`),
+  },
+  {
+    field: "hltbMainExtras",
+    label: "HLTB main + extras",
+    valueKind: "integer",
+    operators: ["lt", "lte", "gt", "gte"],
+    source: "v_games_hltb.hltb_main_extras_minutes",
+    missing: "null means no HLTB Main + Extras",
+    min: 1,
+    max: 100_000,
+    describe: comparisonDescriber((minutes) => `${formatMinutesAsHours(minutes)} h`),
+  },
+  {
+    field: "hltbCompletionist",
+    label: "HLTB completionist",
+    valueKind: "integer",
+    operators: ["lt", "lte", "gt", "gte"],
+    source: "v_games_hltb.hltb_completionist_minutes",
+    missing: "null means no HLTB Completionist",
+    min: 1,
+    max: 100_000,
+    describe: comparisonDescriber((minutes) => `${formatMinutesAsHours(minutes)} h`),
+  },
+  {
+    field: "hltbConfidence",
+    label: "HLTB confidence",
+    valueKind: "enum",
+    operators: ["is"],
+    source: "v_games_hltb.hltb_confidence",
+    missing: "null means no HLTB Match",
+    values: HLTB_CONFIDENCES,
+    describe: describeHltbConfidence,
+  },
+  {
+    field: "hasHltb",
+    label: "Has HLTB data",
+    valueKind: "boolean",
+    operators: ["is"],
+    source: "v_games_hltb.has_hltb",
+    missing: "never missing; false when there is no HLTB Time",
+    describe: describeHasHltb,
   },
   {
     field: "storefrontType",

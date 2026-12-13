@@ -119,7 +119,7 @@ describe("source_state seeding", () => {
 });
 
 describe("database startup integration", () => {
-  it("AC-S1/AC-S2 GET /api/status reports schema version 1 from the applied database", async () => {
+  it("AC-S1/AC-S2 GET /api/status reports schema version 2 from the applied database", async () => {
     const dataDir = tempDir();
     const server = await createServer(serverOptions(dataDir));
     servers.push(server);
@@ -128,7 +128,7 @@ describe("database startup integration", () => {
     const response = await fetch(`${server.url}api/status`);
     expect(response.status).toBe(200);
     const body = (await response.json()) as { data: { app: { dbSchemaVersion: number } } };
-    expect(body.data.app.dbSchemaVersion).toBe(1);
+    expect(body.data.app.dbSchemaVersion).toBe(2);
   });
 
   it("AC-C12 DB_UNRECOGNIZED stops startup, releases the lock, and leaves the file alone", async () => {
@@ -176,7 +176,7 @@ describe("database startup integration", () => {
     const failing = [
       ...loadMigrations(),
       {
-        version: 2,
+        version: 3,
         name: "broken",
         sql: "CREATE TABLE broken (id INTEGER);\nINSERT INTO nope (id) VALUES (1);",
       },
@@ -189,12 +189,12 @@ describe("database startup integration", () => {
       }),
       "DB_MIGRATION_FAILED",
     );
-    expect(error.details).toMatchObject({ version: 2, name: "broken" });
+    expect(error.details).toMatchObject({ version: 3, name: "broken" });
     expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(false);
 
     expect(
       readdirSync(join(dataDir, "backups")).filter((name) =>
-        /^game-cat\.pre-v2-\d+\.sqlite$/.test(name),
+        /^game-cat\.pre-v3-\d+\.sqlite$/.test(name),
       ),
     ).toHaveLength(1);
   });
@@ -265,7 +265,7 @@ describe("database startup integration", () => {
     const body = (await (await fetch(`${server.url}api/status`)).json()) as {
       data: { app: { dbSchemaVersion: number } };
     };
-    expect(body.data.app.dbSchemaVersion).toBe(1);
+    expect(body.data.app.dbSchemaVersion).toBe(2);
 
     await server.close();
     servers.pop();

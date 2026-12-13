@@ -6,6 +6,8 @@
  * the server tree.
  */
 
+import type { HltbConfidence, HltbTimes } from "./hltb.ts";
+
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal";
 
 export const LOG_LEVELS: readonly LogLevel[] = ["trace", "debug", "info", "warn", "error", "fatal"];
@@ -65,6 +67,7 @@ export const GAME_SORTS = [
   "lastPlayed",
   "releaseYear",
   "metacritic",
+  "hltbMain",
   "appId",
 ] as const;
 export type GameSort = (typeof GAME_SORTS)[number];
@@ -128,6 +131,8 @@ export interface GameSummary {
   type: string | null;
   platforms: GamePlatforms | null;
   tags: GameTag[];
+  /** User-owned HLTB Time; `null` when the Game has no Match. */
+  hltb: HltbTimes | null;
   metadata: GameMetadataStatus;
 }
 
@@ -264,6 +269,53 @@ export interface SourceHealth {
   lastError: string | null;
 }
 
+export const HLTB_SOURCE_STATUSES = [
+  "unknown",
+  "ok",
+  "partial",
+  "rate_limited",
+  "blocked",
+  "offline",
+  "error",
+] as const;
+export type HltbSourceStatus = (typeof HLTB_SOURCE_STATUSES)[number];
+
+export interface HltbLookupRun {
+  id: string;
+  status: RefreshStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  total: number;
+  done: number;
+  matched: number;
+  unmatched: number;
+  failed: number;
+  error: ErrorDetail | null;
+}
+
+export interface HltbStatus {
+  /** Library Games with at least one HLTB estimate. */
+  withTimes: number;
+  /** Library Games with no HLTB Time. */
+  withoutTimes: number;
+  confidence: Record<HltbConfidence, number>;
+  lastUpdatedAt: string | null;
+  dataset: {
+    rows: number;
+    version: string | null;
+    crawledAt: string | null;
+  };
+  source: {
+    status: HltbSourceStatus;
+    lastSuccessAt: string | null;
+    lastAttemptAt: string | null;
+    retryAfterAt: string | null;
+    lastError: string | null;
+  };
+  activeLookup: HltbLookupRun | null;
+  lastLookup: HltbLookupRun | null;
+}
+
 export interface Status {
   app: {
     version: string;
@@ -303,6 +355,7 @@ export interface Status {
     lastSuccessAt: string | null;
   };
   sources: SourceHealth[];
+  hltb: HltbStatus;
   activeRefresh: RefreshRun | null;
   lastRefresh: RefreshRun | null;
 }

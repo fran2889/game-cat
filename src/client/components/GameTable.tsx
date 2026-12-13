@@ -15,6 +15,7 @@ import type { TableSortField } from "../browse.ts";
 import { useBrowse } from "../browse-context.tsx";
 import { shownSelection } from "../selection.ts";
 import {
+  formatHltbTime,
   formatLastPlayed,
   formatPlaytime,
   initialsFor,
@@ -84,7 +85,7 @@ export function GameTable({ games }: GameTableProps) {
 
   return (
     <Paper className="table-card" withBorder radius="md">
-      <Table.ScrollContainer className="table-wrap" minWidth={780} type="native">
+      <Table.ScrollContainer className="table-wrap" minWidth={930} type="native">
         <Table
           className="game-table"
           verticalSpacing="sm"
@@ -107,6 +108,7 @@ export function GameTable({ games }: GameTableProps) {
               {staticHeader("Installed")}
               {sortableHeader("Playtime", "playtime")}
               {sortableHeader("Last played", "lastPlayed")}
+              {sortableHeader("HLTB main", "hltbMain")}
               {staticHeader("Review")}
               {sortableHeader("Released", "releaseYear")}
               {staticHeader("Tags")}
@@ -173,6 +175,9 @@ export function GameTable({ games }: GameTableProps) {
                   </Table.Td>
                   <Table.Td className="mono">{formatPlaytime(game.playtimeMinutes)}</Table.Td>
                   <Table.Td>{formatLastPlayed(game.lastPlayedAt)}</Table.Td>
+                  <Table.Td className="mono">
+                    {formatHltbTime(game.hltb?.mainStoryMinutes ?? null)}
+                  </Table.Td>
                   <Table.Td className="review-cell" c={reviewColor(reviewTone(game.reviewScore))}>
                     <Text
                       component="span"

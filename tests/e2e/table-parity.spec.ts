@@ -105,7 +105,7 @@ test("table cells use the mockup's initials, review score, relative dates, and t
 
   // The Review cell shows only the score; the full summary stays in the title
   // and in visually hidden cell text, the same pattern as the grid card.
-  const review = row.locator("td").nth(5);
+  const review = row.locator("td").nth(6);
   await expect(review.locator(".review-score")).toHaveText("98%");
   await expect(review.locator(".review-score")).toHaveAttribute(
     "title",
@@ -118,7 +118,7 @@ test("table cells use the mockup's initials, review score, relative dates, and t
   await expect(row.locator("td").nth(4)).toHaveText(/(days|mo|yr) ago|Today|Yesterday/);
 
   // Tags are names only; the metadata status no longer trails them.
-  const tags = row.locator("td").nth(7);
+  const tags = row.locator("td").nth(8);
   await expect(tags).toContainText("Puzzle");
   await expect(tags).not.toContainText(/\bok\b/);
 });
@@ -130,11 +130,12 @@ test("column headers render uppercase and dimmed while their source text stays t
   await selectTableLayout(page);
 
   const headers = page.locator(".game-table thead th");
-  await expect(headers).toHaveCount(8);
+  await expect(headers).toHaveCount(9);
   // The source text is title case; CSS owns the prototype's casing, exactly as
   // the sidebar section headings do.
   await expect(page.getByRole("columnheader", { name: "Installed" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: /Playtime/ })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /HLTB main/ })).toBeVisible();
 
   const styles = await headers.evaluateAll((cells) => {
     const resolve = (property: string, value: string): string => {

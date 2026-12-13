@@ -6,6 +6,7 @@ import {
   type Rule,
   type RuleFieldDefinition,
 } from "../../shared/rules.ts";
+import type { HltbConfidence } from "../../shared/hltb.ts";
 
 /**
  * The pure Rule evaluator (spec §5.5).
@@ -30,6 +31,11 @@ export interface RuleTarget {
   reviewTier: string | null;
   reviewCount: number | null;
   storefrontType: string | null;
+  hltbMain: number | null;
+  hltbMainExtras: number | null;
+  hltbCompletionist: number | null;
+  hltbConfidence: HltbConfidence | null;
+  hasHltb: boolean;
   platforms: readonly string[];
   genres: readonly string[];
   categories: readonly string[];
@@ -66,6 +72,16 @@ function readSingle(field: Rule["field"], game: RuleTarget): SingleValue {
       return game.reviewCount;
     case "storefrontType":
       return game.storefrontType;
+    case "hltbMain":
+      return game.hltbMain;
+    case "hltbMainExtras":
+      return game.hltbMainExtras;
+    case "hltbCompletionist":
+      return game.hltbCompletionist;
+    case "hltbConfidence":
+      return game.hltbConfidence;
+    case "hasHltb":
+      return game.hasHltb;
     default:
       return null;
   }

@@ -264,3 +264,13 @@ test("an unknown Game shows Not found with a way back to the Library", async ({ 
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("HLTB is read-only: the detail shows the section and no entry controls", async ({ page }) => {
+  await page.goto(`${app.url}games/620`);
+  const dialog = page.locator('[role="dialog"].detail-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: /how long to beat/i })).toBeVisible();
+  await expect(dialog.getByText(/Times from How Long To Beat/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /HLTB times/ })).toHaveCount(0);
+  await expect(dialog.getByRole("textbox", { name: /HLTB link/ })).toHaveCount(0);
+});

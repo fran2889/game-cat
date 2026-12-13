@@ -7,6 +7,7 @@ import {
   SOURCE_ORDER,
   type ErrorDetail,
   type OwnershipState,
+  type HltbStatus,
   type SourceHealth,
   type Status,
   type SourceStatus,
@@ -15,6 +16,7 @@ import { GamesRepository, type OwnershipCounts } from "./library/games.ts";
 import { readActiveRefresh, readLastRefresh } from "./refresh/service.ts";
 import type { SteamDiscovery } from "./steam/discovery.ts";
 import { toIsoTimestamp as toIso } from "./timestamps.ts";
+import type { HltbService } from "./hltb/service.ts";
 
 export interface BuildStatusInput {
   discovery: SteamDiscovery;
@@ -24,6 +26,27 @@ export interface BuildStatusInput {
   version?: string;
   /** When provided, Library counts, scan state, and source health come from SQLite. */
   db?: BetterSqlite3.Database;
+  /** When provided, HLTB coverage and lookup state come from the HLTB service. */
+  hltb?: HltbService;
+}
+
+function emptyHltbStatus(): HltbStatus {
+  return {
+    withTimes: 0,
+    withoutTimes: 0,
+    confidence: { exact: 0, high: 0, medium: 0 },
+    lastUpdatedAt: null,
+    dataset: { rows: 0, version: null, crawledAt: null },
+    source: {
+      status: "unknown",
+      lastSuccessAt: null,
+      lastAttemptAt: null,
+      retryAfterAt: null,
+      lastError: null,
+    },
+    activeLookup: null,
+    lastLookup: null,
+  };
 }
 
 interface SourceRow {
@@ -284,6 +307,7 @@ export function buildStatus(input: BuildStatusInput): Status {
         lastSuccessAt: null,
       },
       sources,
+      hltb: emptyHltbStatus(),
       activeRefresh: null,
       lastRefresh: null,
     };
@@ -317,6 +341,7 @@ export function buildStatus(input: BuildStatusInput): Status {
     },
     metadata: metadataState(input.db),
     sources: sourceHealth(input.db, ownershipConfigured),
+    hltb: input.hltb?.status() ?? emptyHltbStatus(),
     activeRefresh: readActiveRefresh(input.db),
     lastRefresh: readLastRefresh(input.db),
   };

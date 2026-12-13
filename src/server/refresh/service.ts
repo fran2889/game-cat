@@ -66,6 +66,8 @@ export interface RefreshServiceOptions {
   /** Retry delay seam. Fake clocks advance time and resolve immediately. */
   sleep?: (milliseconds: number) => Promise<void>;
   onWarn?: (message: string, details: Record<string, unknown>) => void;
+  /** Called after a run is persisted; the HLTB dataset matcher fills new Games. */
+  onRunFinished?: () => void;
 }
 
 function unixSeconds(): number {
@@ -551,6 +553,11 @@ export class RefreshService {
       return;
     }
     persistRunOutcome(this.db, id, outcome, this.now());
+    try {
+      this.options.onRunFinished?.();
+    } catch {
+      // A post-run fill must never turn a finished Refresh into a failed one.
+    }
   }
 
   private libraryPhaseOptions(config: RunConfig): LibraryPhaseOptions {

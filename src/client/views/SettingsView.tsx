@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOutletContext } from "react-router-dom";
 import {
   Alert,
@@ -19,9 +19,18 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { ApiError, patchConfig, steamAccountsQueryOptions, type ConfigPatch } from "../api.ts";
+import {
+  ApiError,
+  clearAllHltb,
+  fetchHltbLookup,
+  lookupHltb,
+  matchHltbDataset,
+  patchConfig,
+  steamAccountsQueryOptions,
+  type ConfigPatch,
+} from "../api.ts";
 import { useToast } from "../components/ToastProvider.tsx";
-import { LOG_LEVELS, type LogLevel } from "../../shared/types.ts";
+import { LOG_LEVELS, type LogLevel, type Status } from "../../shared/types.ts";
 import type { ShellContext } from "../shell-context.ts";
 
 const API_KEY_URL = "https://steamcommunity.com/dev/apikey";
@@ -329,6 +338,181 @@ export function SettingsView() {
           </Group>
         </Stack>
       </Box>
+
+      <HltbSettingsCard status={status} reloadStatus={reloadStatus} />
     </Stack>
+  );
+}
+
+function HltbSettingsCard({
+  status,
+  reloadStatus,
+}: {
+  status: Status | null;
+  reloadStatus(): void;
+}) {
+  const { showToast } = useToast();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [lookupId, setLookupId] = useState<string | null>(null);
+
+  const lookupQuery = useQuery({
+    queryKey: ["hltb-lookup", lookupId],
+    queryFn: () => fetchHltbLookup(lookupId as string),
+    enabled: lookupId !== null,
+    refetchInterval: 2000,
+  });
+  const lookup = lookupQuery.data ?? null;
+
+  useEffect(() => {
+    if (
+      lookupId !== null &&
+      lookup !== null &&
+      (lookup.status === "succeeded" || lookup.status === "partial" || lookup.status === "failed")
+    ) {
+      setLookupId(null);
+      reloadStatus();
+      void queryClient.invalidateQueries();
+    }
+  }, [lookup, lookupId, queryClient, reloadStatus]);
+
+  const hltb = status?.hltb ?? null;
+  const refresh = () => {
+    reloadStatus();
+    void queryClient.invalidateQueries();
+  };
+
+  const match = async () => {
+    setBusy("match");
+    try {
+      const result = await matchHltbDataset();
+      showToast(
+        result.matched === 1
+          ? `Matched 1 of ${result.considered} games from the snapshot.`
+          : `Matched ${result.matched} of ${result.considered} games from the snapshot.`,
+      );
+      refresh();
+    } catch (error) {
+      showToast(error instanceof ApiError ? error.message : "The snapshot match failed.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const startLookup = async () => {
+    if (
+      !window.confirm(
+        "Live lookup sends requests to howlongtobeat.com. Its robots.txt and Terms of Use prohibit automated retrieval, so enable this only if you accept that risk. Continue?",
+      )
+    ) {
+      return;
+    }
+    setBusy("lookup");
+    try {
+      const run = await lookupHltb();
+      setLookupId(run.id);
+      showToast("HLTB lookup started. It runs in the background.");
+      reloadStatus();
+    } catch (error) {
+      showToast(error instanceof ApiError ? error.message : "The HLTB lookup could not start.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const clearAll = async () => {
+    if (
+      !window.confirm(
+        `Remove HLTB times for ${hltb?.withTimes ?? 0} games? Rows for games no longer in the Library are removed too. This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    setBusy("clear");
+    try {
+      await clearAllHltb();
+      showToast("HLTB times removed.");
+      refresh();
+    } catch (error) {
+      showToast(error instanceof ApiError ? error.message : "The HLTB times could not be cleared.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Paper className="settings-card" p="lg" radius="lg" withBorder>
+      <Stack gap="sm">
+        <Group justify="space-between" align="flex-start">
+          <Box>
+            <Title order={3} size="h5">
+              How Long To Beat
+            </Title>
+            <Text c="gray.5" size="sm">
+              HLTB times are matched from the bundled snapshot or an explicit live lookup. game-cat
+              does not download them automatically.
+            </Text>
+          </Box>
+          {hltb !== null && (
+            <Text size="sm" c="gray.5">
+              {hltb.withTimes} of {hltb.withTimes + hltb.withoutTimes} games have times
+            </Text>
+          )}
+        </Group>
+
+        {hltb === null ? (
+          <Text size="sm" c="gray.5">
+            Loading HLTB coverage…
+          </Text>
+        ) : (
+          <>
+            <Group gap="xs" wrap="wrap">
+              <Text size="sm">Exact {hltb.confidence.exact}</Text>
+              <Text size="sm">Likely match {hltb.confidence.high}</Text>
+              <Text size="sm">Unconfirmed {hltb.confidence.medium}</Text>
+              <Text size="sm" c="gray.5">
+                Snapshot {hltb.dataset.rows.toLocaleString()} rows
+                {hltb.dataset.version === null ? "" : ` · ${hltb.dataset.version}`}
+              </Text>
+            </Group>
+
+            {hltb.source.status !== "unknown" && (
+              <Text size="sm" c={hltb.source.lastError === null ? "gray.5" : "red"}>
+                Live lookup: {hltb.source.status}
+                {hltb.source.lastError === null ? "" : ` · ${hltb.source.lastError}`}
+              </Text>
+            )}
+
+            {lookup !== null && (
+              <Text size="sm" role="status">
+                Lookup {lookup.status}: {lookup.done} of {lookup.total} · matched {lookup.matched} ·
+                unmatched {lookup.unmatched}
+              </Text>
+            )}
+
+            <Group gap="xs" wrap="wrap">
+              <Button variant="default" onClick={() => void match()} loading={busy === "match"}>
+                Match from snapshot
+              </Button>
+              <Button
+                variant="default"
+                onClick={() => void startLookup()}
+                loading={busy === "lookup"}
+              >
+                Look up missing on HLTB
+              </Button>
+              <Button
+                variant="subtle"
+                color="red"
+                onClick={() => void clearAll()}
+                loading={busy === "clear"}
+              >
+                Remove all HLTB times
+              </Button>
+            </Group>
+          </>
+        )}
+      </Stack>
+    </Paper>
   );
 }

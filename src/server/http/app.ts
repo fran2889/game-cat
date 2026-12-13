@@ -11,6 +11,7 @@ import Fastify, {
 import type { Logger } from "pino";
 import { ERROR_CODES, type ErrorDetail, type Status } from "../../shared/types.ts";
 import { HttpError } from "../errors.ts";
+import type { HltbService } from "../hltb/service.ts";
 import type { GamesRepository } from "../library/games.ts";
 import type { SteamCollectionsRepository } from "../library/collections.ts";
 import type { RulePreviewRepository } from "../library/rule-preview.ts";
@@ -64,6 +65,7 @@ export interface CreateHttpAppOptions {
     smartCollections: SmartCollectionsRepository;
     tags: TagsRepository;
     refresh: RefreshService;
+    hltb?: HltbService;
   };
   /** When present, `GET/PATCH /api/config` and the Account picker are registered. */
   config?: ConfigRoutes;
@@ -151,6 +153,7 @@ export function createHttpApp(options: CreateHttpAppOptions): FastifyInstance {
       smartCollections: options.library.smartCollections,
       tags: options.library.tags,
       refresh: options.library.refresh,
+      ...(options.library.hltb === undefined ? {} : { hltb: options.library.hltb }),
     });
   } else {
     registerStatusRoute(app, options.status);

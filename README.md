@@ -11,6 +11,14 @@ The v1 contract is merged and authoritative:
 lock, logging, SQLite schema, local Steam scan, ownership and Metadata Refresh, Library browser, Rule
 evaluator, Smart Collections, onboarding, and packaging/lifecycle seams are implemented.
 
+The v2 HLTB seam is specified in
+[docs/specs/game-cat-v2-hltb.md](docs/specs/game-cat-v2-hltb.md). It bundles a transformed factual
+PC/Mac/Linux snapshot matched title-first, and offers an explicit, opt-in live lookup for misses. How Long To Beat's
+`robots.txt` and the Ziff Davis Terms of Use prohibit automated retrieval, so the live path is
+opt-in and never runs automatically
+([ADR 0008](docs/adr/0008-hltb-snapshot-and-live-fallback.md)). The snapshot's provenance and
+licensing caveat are in [docs/third-party/hltb-dataset.md](docs/third-party/hltb-dataset.md).
+
 The recorded v1 release verification, including the Linux results and the items that still need a real
 Steam client or a macOS/Windows host, is in
 [docs/release/v1-checklist.md](docs/release/v1-checklist.md).

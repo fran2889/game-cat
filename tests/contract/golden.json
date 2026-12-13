@@ -6,7 +6,7 @@
       "data": {
         "app": {
           "version": "0.1.0",
-          "dbSchemaVersion": 1
+          "dbSchemaVersion": 2
         },
         "steam": {
           "state": "ready",
@@ -20,6 +20,7 @@
         },
         "ownership": {
           "state": "unknown",
+          "gameCount": 5,
           "counts": {
             "owned": 5,
             "localOnly": 1,
@@ -27,8 +28,7 @@
           },
           "lastSuccessAt": null,
           "lastAttemptAt": null,
-          "error": null,
-          "gameCount": 5
+          "error": null
         },
         "library": {
           "gameCount": 7,
@@ -101,6 +101,30 @@
             "lastError": null
           }
         ],
+        "hltb": {
+          "withTimes": 0,
+          "withoutTimes": 0,
+          "confidence": {
+            "exact": 0,
+            "high": 0,
+            "medium": 0
+          },
+          "lastUpdatedAt": null,
+          "dataset": {
+            "rows": 0,
+            "version": null,
+            "crawledAt": null
+          },
+          "source": {
+            "status": "unknown",
+            "lastSuccessAt": null,
+            "lastAttemptAt": null,
+            "retryAfterAt": null,
+            "lastError": null
+          },
+          "activeLookup": null,
+          "lastLookup": null
+        },
         "activeRefresh": null,
         "lastRefresh": null
       }
@@ -195,6 +219,7 @@
               "votes": 100
             }
           ],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -225,6 +250,7 @@
               "votes": 40000
             }
           ],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -246,6 +272,7 @@
           "type": null,
           "platforms": null,
           "tags": [],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "missing",
             "storeStatus": "missing",
@@ -280,6 +307,7 @@
               "votes": 5700
             }
           ],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -314,6 +342,7 @@
               "votes": 6200
             }
           ],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -339,6 +368,7 @@
             "linux": false
           },
           "tags": [],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "missing",
             "storeStatus": "ok",
@@ -369,6 +399,7 @@
               "votes": 7000
             }
           ],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -419,6 +450,7 @@
             "votes": 100
           }
         ],
+        "hltb": null,
         "metadata": {
           "tagsStatus": "ok",
           "storeStatus": "ok",
@@ -471,6 +503,7 @@
         "type": null,
         "platforms": null,
         "tags": [],
+        "hltb": null,
         "metadata": {
           "tagsStatus": "missing",
           "storeStatus": "missing",
@@ -677,6 +710,7 @@
               "votes": 100
             }
           ],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -711,6 +745,7 @@
               "votes": 6200
             }
           ],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -780,6 +815,7 @@
               "votes": 6200
             }
           ],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -913,6 +949,7 @@
               "votes": 6200
             }
           ],
+          "hltb": null,
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",

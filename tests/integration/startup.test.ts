@@ -291,7 +291,7 @@ describe("startup logging", () => {
     expect(ready?.dataDir).toBe(dataDir);
     expect(ready?.url).toContain("http://127.0.0.1:");
     expect(ready?.nodeVersion).toBe(process.versions.node);
-    expect(ready?.schemaVersion).toBe(1);
+    expect(ready?.schemaVersion).toBe(2);
     expect(ready?.logFile).toBe(join(dataDir, "logs", "game-cat.log"));
     expect(output).not.toContain("SUPER_SECRET_STEAM_KEY");
   });

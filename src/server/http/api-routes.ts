@@ -11,6 +11,7 @@ import type { ConfigPatch } from "../../shared/config.ts";
 import { normalizeNameKey } from "../../shared/names.ts";
 import { parseAppId } from "../app-id.ts";
 import { notFound, validationError } from "../request.ts";
+import { type HltbService } from "../hltb/service.ts";
 import { type SteamCollectionsRepository } from "../library/collections.ts";
 import { GamesRepository, type GamesQuery } from "../library/games.ts";
 import type { RulePreviewRepository } from "../library/rule-preview.ts";
@@ -26,6 +27,8 @@ import {
   configResponseSchema,
   gameDetailResponseSchema,
   gamesResponseSchema,
+  hltbLookupRunResponseSchema,
+  hltbMatchResponseSchema,
   refreshRunResponseSchema,
   refreshStartResponseSchema,
   ruleValuesResponseSchema,
@@ -43,6 +46,8 @@ import {
   configPatchBodySchema,
   gameIdParamsSchema,
   gamesListQuerySchema,
+  hltbLookupBodySchema,
+  hltbLookupParamsSchema,
   refreshBodySchema,
   rejectNonCanonicalIntegers,
   rejectRepeatedQueryValues,
@@ -54,6 +59,7 @@ import {
   steamCollectionsQuerySchema,
   tagsListQuerySchema,
   type GamesListQuery,
+  type HltbLookupBody,
   type PageQuery,
   type RefreshBody,
   type RuleValuesListQuery,
@@ -168,6 +174,7 @@ export interface ApiRoutesOptions {
   tags: TagsRepository;
   smartCollections: SmartCollectionsRepository;
   refresh: RefreshService;
+  hltb?: HltbService;
 }
 
 /** The live settings and account-picker boundary. */
@@ -243,6 +250,8 @@ function gamesQuery(query: GamesListQuery): GamesQuery {
     tagsFetched: boolean(query.tagsFetched),
     storeFetched: boolean(query.storeFetched),
     reviewFetched: boolean(query.reviewFetched),
+    hasHltb: boolean(query.hasHltb),
+    hltbConfidence: filter(query.hltbConfidence),
     page: query.page === "" ? 1 : query.page,
     pageSize: query.pageSize === "" ? 60 : query.pageSize,
   };
@@ -517,6 +526,49 @@ export function registerApiRoutes(app: FastifyInstance, options: ApiRoutesOption
       return { data: run };
     },
   );
+
+  const hltb = options.hltb;
+  if (hltb !== undefined) {
+    app.delete("/api/hltb", async (_request, reply) => {
+      hltb.clearAll();
+      return reply.code(204).send();
+    });
+
+    app.post(
+      "/api/hltb/match",
+      { schema: { response: { 200: hltbMatchResponseSchema } } },
+      async () => ({ data: hltb.matchLibrary() }),
+    );
+
+    app.post<{ Body: HltbLookupBody }>(
+      "/api/hltb/lookup",
+      {
+        schema: { body: hltbLookupBodySchema, response: { 202: hltbLookupRunResponseSchema } },
+      },
+      async (request, reply) => {
+        const run = hltb.startLookup(request.body?.appIds);
+        reply.header("location", `/api/hltb/lookup/${run.id}`);
+        return reply.code(202).send({ data: run });
+      },
+    );
+
+    app.get<{ Params: { id: string } }>(
+      "/api/hltb/lookup/:id",
+      {
+        schema: { params: hltbLookupParamsSchema, response: { 200: hltbLookupRunResponseSchema } },
+        attachValidation: true,
+      },
+      async (request) => {
+        const id =
+          request.validationError === undefined ? Number.parseInt(request.params.id, 10) : -1;
+        const run = id > 0 ? hltb.lookupRun(id) : null;
+        if (run === null) {
+          throw notFound(request.params.id, "HLTB lookup run");
+        }
+        return { data: run };
+      },
+    );
+  }
 
   app.post<{ Body: RefreshBody }>(
     "/api/refresh",

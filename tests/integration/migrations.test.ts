@@ -85,13 +85,13 @@ function startupCode(fn: () => unknown): StartupError {
 }
 
 describe("migration 0001", () => {
-  it("AC-S1 applies a fresh database and records version 1", () => {
+  it("AC-S1 applies a fresh database and records version 2", () => {
     const dataDir = tempDir();
     const db = database(dataDir);
 
-    expect(db.schemaVersion).toBe(1);
+    expect(db.schemaVersion).toBe(2);
     expect(DB_SCHEMA_VERSION).toBe(loadMigrations().at(-1)?.version);
-    expect(db.raw.pragma("user_version", { simple: true })).toBe(1);
+    expect(db.raw.pragma("user_version", { simple: true })).toBe(2);
 
     const rows = db.raw
       .prepare("SELECT version, name, applied_at FROM schema_migrations")
@@ -100,9 +100,11 @@ describe("migration 0001", () => {
       name: string;
       applied_at: number;
     }>;
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2);
     expect(rows[0]?.version).toBe(1);
     expect(rows[0]?.name).toBe("initial");
+    expect(rows[1]?.version).toBe(2);
+    expect(rows[1]?.name).toBe("hltb");
     expect(rows[0]?.applied_at).toBeGreaterThan(1_600_000_000);
     expect(Number.isInteger(rows[0]?.applied_at)).toBe(true);
     expect(existsSync(join(dataDir, "game-cat.sqlite"))).toBe(true);
@@ -128,6 +130,11 @@ describe("migration 0001", () => {
         "rules",
         "refresh_runs",
         "source_state",
+        "hltb_times",
+        "hltb_dataset",
+        "hltb_dataset_meta",
+        "hltb_lookup_runs",
+        "hltb_source_state",
       ].sort(),
     );
 
@@ -148,9 +155,14 @@ describe("migration 0001", () => {
         "idx_storefront_status",
         "idx_steam_reviews_status",
         "idx_steam_reviews_total",
+        "idx_hltb_times_confidence",
+        "idx_hltb_times_main_story",
+        "idx_hltb_dataset_key",
+        "idx_hltb_lookup_runs_started",
+        "idx_hltb_lookup_runs_active",
       ].sort(),
     );
-    expect(viewNames(db.raw)).toEqual(["v_games"]);
+    expect(viewNames(db.raw)).toEqual(["v_games", "v_games_hltb"]);
 
     expect(db.raw.pragma("journal_mode", { simple: true })).toBe("wal");
     expect(db.raw.pragma("foreign_keys", { simple: true })).toBe(1);
@@ -440,21 +452,21 @@ describe("migration runner", () => {
     const newer = raw(path);
     newer
       .prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)")
-      .run(2, "future", 1_700_000_000);
-    newer.pragma("user_version = 2");
+      .run(3, "future", 1_700_000_000);
+    newer.pragma("user_version = 3");
     newer.close();
 
     const before = readFileSync(path);
     const error = startupCode(() => openAppDatabase({ dataDir, steamWebApiConfigured: false }));
     expect(error.code).toBe("DB_SCHEMA_TOO_NEW");
+    expect(error.message).toContain("3");
     expect(error.message).toContain("2");
-    expect(error.message).toContain("1");
-    expect(error.details).toMatchObject({ databaseVersion: 2, bundledVersion: 1 });
+    expect(error.details).toMatchObject({ databaseVersion: 3, bundledVersion: 2 });
     expect(readFileSync(path).equals(before)).toBe(true);
 
     const reopened = raw(path);
     expect(reopened.prepare("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({
-      v: 2,
+      v: 3,
     });
     reopened.close();
   });
@@ -470,7 +482,7 @@ describe("migration runner", () => {
     const failing: Migration[] = [
       ...bundle,
       {
-        version: 2,
+        version: 3,
         name: "broken",
         sql: "CREATE TABLE broken (id INTEGER);\nINSERT INTO missing_table (id) VALUES (1);",
       },
@@ -480,12 +492,12 @@ describe("migration runner", () => {
       openAppDatabase({ dataDir, steamWebApiConfigured: false, migrations: failing }),
     );
     expect(error.code).toBe("DB_MIGRATION_FAILED");
-    expect(error.message).toContain("2");
-    expect(error.details).toMatchObject({ version: 2, name: "broken" });
+    expect(error.message).toContain("3");
+    expect(error.details).toMatchObject({ version: 3, name: "broken" });
 
     const data = raw(join(dataDir, "game-cat.sqlite"));
-    expect(data.prepare("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({ v: 1 });
-    expect(data.pragma("user_version", { simple: true })).toBe(1);
+    expect(data.prepare("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({ v: 2 });
+    expect(data.pragma("user_version", { simple: true })).toBe(2);
     expect(data.prepare("SELECT COUNT(*) AS n FROM games").get()).toEqual({ n: 1 });
     expect(
       data.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'broken'").get(),
@@ -493,12 +505,12 @@ describe("migration runner", () => {
     data.close();
 
     const backups = readdirSync(join(dataDir, "backups")).filter((name) =>
-      /^game-cat\.pre-v2-\d+\.sqlite$/.test(name),
+      /^game-cat\.pre-v3-\d+\.sqlite$/.test(name),
     );
     expect(backups).toHaveLength(1);
     const backup = raw(join(dataDir, "backups", backups[0]!));
     expect(backup.prepare("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({
-      v: 1,
+      v: 2,
     });
     expect(backup.prepare("SELECT COUNT(*) AS n FROM games").get()).toEqual({ n: 1 });
     backup.close();

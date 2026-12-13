@@ -141,21 +141,36 @@ export function RuleValueControl({
             onChange={(event) => onChange(event.currentTarget.checked)}
           />
           <Text component="span" className="unit" size="xs" c="gray.5">
-            {value === true ? "true" : "false"}
+            {rule.field === "hasHltb"
+              ? value === true
+                ? "has times"
+                : "no times"
+              : value === true
+                ? "true"
+                : "false"}
           </Text>
         </Group>
       );
 
-    case "enum":
+    case "enum": {
+      const data =
+        rule.field === "hltbConfidence"
+          ? [
+              { value: "exact", label: "Exact" },
+              { value: "high", label: "Likely match" },
+              { value: "medium", label: "Unconfirmed" },
+            ]
+          : (definition.values ?? []).map((entry) => ({ value: entry, label: entry }));
       return (
         <NativeSelect
           id={inputId}
           value={typeof value === "string" ? value : ""}
           aria-invalid={invalid || undefined}
-          data={definition.values ?? []}
+          data={data}
           onChange={(event) => onChange(event.currentTarget.value)}
         />
       );
+    }
 
     case "date":
       return (
@@ -171,7 +186,12 @@ export function RuleValueControl({
       );
 
     case "integer":
-      if (rule.field === "playtime") {
+      if (
+        rule.field === "playtime" ||
+        rule.field === "hltbMain" ||
+        rule.field === "hltbMainExtras" ||
+        rule.field === "hltbCompletionist"
+      ) {
         return (
           <HoursInput
             inputId={inputId}

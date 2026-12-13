@@ -64,11 +64,11 @@ test("table headers expose scope and aria-sort, and every icon-only control is n
   await selectTableLayout(page);
   await expectLayoutSwitch(page, "table");
   const headers = page.locator(".game-table thead th");
-  await expect(headers).toHaveCount(8);
+  await expect(headers).toHaveCount(9);
   const scopes = await headers.evaluateAll((cells) =>
     cells.map((cell) => cell.getAttribute("scope")),
   );
-  expect(scopes).toEqual(Array(8).fill("col"));
+  expect(scopes).toEqual(Array(9).fill("col"));
 
   await expect(page.getByRole("columnheader", { name: /Game/ })).toHaveAttribute(
     "aria-sort",
@@ -80,6 +80,10 @@ test("table headers expose scope and aria-sort, and every icon-only control is n
   );
   await expect(page.getByRole("columnheader", { name: "Installed" })).not.toHaveAttribute(
     "aria-sort",
+  );
+  await expect(page.getByRole("columnheader", { name: /HLTB main/ })).toHaveAttribute(
+    "aria-sort",
+    "none",
   );
 
   await page.goto(`${app.url}smart/new`);

@@ -83,7 +83,8 @@ Refresh keeps local and external data current without blocking the UI.
 The following are explicitly out of scope for v1.
 
 - Writing Steam Collections, Steam files, or anything inside the Steam tree. That is v3.
-- HLTB Time and any HLTB integration. That is v2.
+- HLTB Time and any HLTB integration. That is v2, specified in
+  [game-cat-v2-hltb.md](game-cat-v2-hltb.md).
 - Non-Steam platforms, launchers, or shortcuts.
 - Multiple Steam Accounts in one data directory and multi-account merging. One Account per data
   directory; Family Sharing is not resolved into a second roster.
@@ -1056,6 +1057,7 @@ per-Game `metadata` object.
     { "name": "Puzzle", "votes": 31415 },
     { "name": "Co-op", "votes": 21000 }
   ],
+  "hltb": null,
   "metadata": {
     "tagsStatus": "ok",
     "storeStatus": "ok",
@@ -1069,7 +1071,9 @@ per-Game `metadata` object.
 (`game`, `dlc`, `demo`, `application`, `tool`, …) or `null`. `tags` contains up to three Tags sorted by
 votes descending, then name ascending; `GameDetail.tags` contains the full set. `metadata` exposes the
 per-Game source statuses so a client can find Games that need a targeted Refresh. `reviewScore`,
-`reviewTier`, and `reviewCount` are nullable.
+`reviewTier`, and `reviewCount` are nullable. `hltb` is the v2 HLTB Time
+([v2 spec](game-cat-v2-hltb.md)) or `null` when the Game has none; a v1-only database returns
+`null` for every Game.
 
 #### `GameDetail`
 
@@ -1101,6 +1105,7 @@ per-Game source statuses so a client can find Games that need a targeted Refresh
   ],
   "steamCollections": [{ "id": "favorite", "name": "Favorites", "kind": "favorite" }],
   "sizeOnDiskBytes": 13200000000,
+  "hltb": null,
   "metadata": {
     "tagsStatus": "ok",
     "storeStatus": "ok",
@@ -1272,6 +1277,26 @@ errors (`RefreshRun.error` and `Status.ownership.error`) use the same shape but 
     "reviews": { "ok": 900, "unavailable": 200, "missing": 100, "stale": 50, "error": 50 },
     "lastSuccessAt": "2026-11-13T18:20:00Z"
   },
+  "hltb": {
+    "withTimes": 42,
+    "withoutTimes": 1258,
+    "confidence": { "exact": 30, "high": 8, "medium": 4 },
+    "lastUpdatedAt": "2026-12-13T10:00:00Z",
+    "dataset": {
+      "rows": 56963,
+      "version": "2026-03-27-v1",
+      "crawledAt": "2026-03-27T10:06:13Z"
+    },
+    "source": {
+      "status": "unknown",
+      "lastSuccessAt": null,
+      "lastAttemptAt": null,
+      "retryAfterAt": null,
+      "lastError": null
+    },
+    "activeLookup": null,
+    "lastLookup": null
+  },
   "sources": [
     {
       "name": "steam_local",
@@ -1357,6 +1382,8 @@ errors (`RefreshRun.error` and `Status.ownership.error`) use the same shape but 
 - `library.lastScanStatus`: `never`, `ok`, `partial`, or `failed`. `never` maps to
   `steam_local.status = "unknown"` before the first scan; `failed` maps to `steam_local.status =
 "error"`; `partial` maps to `partial`.
+- `hltb` is the v2 HLTB coverage ([v2 spec](game-cat-v2-hltb.md)). A database with no HLTB rows
+  reports zeros, a zero-row dataset, and `source.status = "unknown"`; a lookup run is `null`.
 - `metadata` count objects classify every Game; a Game with no row counts as `missing` for that
   source. `lastSuccessAt` is the latest successful completion across the three Metadata sources, or
   `null`.

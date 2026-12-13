@@ -1,0 +1,10 @@
+{
+  "version": "2026-03-27-v2",
+  "source": "archive/hltb_dataset.csv",
+  "sourceCrawl": "2026-03-27T10:06:13Z",
+  "transformVersion": 2,
+  "rows": 41467,
+  "bytes": 1884116,
+  "sha256": "6113cc1cf633bd5730f293949b1461a097d09df800ee1397987eacec72277fa9",
+  "notes": "Factual HLTB estimate data only: normalized title key, release year, HLTB ID, kind, and three integer-minute estimates. Rows whose platform list has no exact PC, Mac, Linux, or PC VR entry are dropped. Names, descriptions, genres, platform text, poll counts, and source URLs are omitted."
+}
