@@ -51,6 +51,7 @@ import {
   type AutosaveStatus,
 } from "../autosave.ts";
 import { useBrowse } from "../browse-context.tsx";
+import { usePageHeading } from "../page-heading.tsx";
 import { GameGridSkeleton } from "./GameGridSkeleton.tsx";
 import { GameResults } from "./GameResults.tsx";
 import { Pagination } from "./Pagination.tsx";
@@ -507,6 +508,18 @@ export function SmartEditor({
   const selectedPlatforms = platformsInRules(rules);
   const shown = shownSelection(rows, isSelected);
   const leaveConfirmation = LEAVE_CONFIRMATIONS[failedRef.current ? "failed" : "draft"];
+
+  // The shell's breadcrumb shows the draft's own name and the live counts
+  // instead of the generic path copy (#90). Invalid rules and a failed preview
+  // have no trustworthy match count, so the crumb says so rather than keeping
+  // the last successful number.
+  const previewUnavailable = rulesInvalid || previewError !== null;
+  const matchesLabel = previewUnavailable ? "—" : preview === null ? "…" : formatCount(totalItems);
+  const matches = previewUnavailable ? null : (preview?.pagination.totalItems ?? null);
+  usePageHeading({
+    title: name.trim() === "" ? NEW_COLLECTION_NAME : name.trim(),
+    subtitle: `${formatCount(rules.length)} ${rules.length === 1 ? "rule" : "rules"} · ${matchesLabel} ${matches === 1 ? "match" : "matches"}`,
+  });
 
   return (
     <Stack component="section" className="smart-editor" aria-labelledby="editor-heading" gap="md">

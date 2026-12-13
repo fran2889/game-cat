@@ -21,12 +21,14 @@ import {
   IconList,
   IconMenu2,
   IconPlus,
+  IconRefresh,
   IconSearch,
   IconX,
 } from "@tabler/icons-react";
 import type { Status } from "../../shared/types.ts";
 import { useBrowse } from "../browse-context.tsx";
 import { GAME_SORT_OPTIONS } from "../browse.ts";
+import { usePageHeadingValue } from "../page-heading.tsx";
 import { useRefresh } from "../refresh-context.tsx";
 
 export interface TopBarProps {
@@ -74,8 +76,18 @@ export function breadcrumbFor(pathname: string): { kicker: string; title: string
 
 export function TopBar({ status, sidebarOpen, onOpenSidebar, onRetryStatus }: TopBarProps) {
   const location = useLocation();
-  const breadcrumb = breadcrumbFor(location.pathname);
   const inEditor = isEditorPath(location.pathname);
+  const pathBreadcrumb = breadcrumbFor(location.pathname);
+  // The editor owns the collection name and the live rule/match counts, which
+  // the path cannot know.
+  const pageHeading = usePageHeadingValue();
+  const title = inEditor && pageHeading !== null ? pageHeading.title : pathBreadcrumb.title;
+  const subtitle =
+    inEditor && pageHeading !== null
+      ? pageHeading.subtitle
+      : location.pathname === "/onboarding"
+        ? "Steam folder, Account, key, and scan"
+        : `${status?.library.gameCount ?? 0} games`;
   const {
     viewKind,
     layout,
@@ -145,15 +157,13 @@ export function TopBar({ status, sidebarOpen, onOpenSidebar, onRetryStatus }: To
 
       <Stack className="crumb" gap={0} miw={0}>
         <Text size="xs" fw={700} tt="uppercase" c="dimmed">
-          {breadcrumb.kicker}
+          {pathBreadcrumb.kicker}
         </Text>
         <Title order={1} size="h4" fw={700} lineClamp={1}>
-          {breadcrumb.title}
+          {title}
         </Title>
         <Text className="crumb-sub" size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-          {location.pathname === "/onboarding"
-            ? "Steam folder, Account, key, and scan"
-            : `${status?.library.gameCount ?? 0} games`}
+          {subtitle}
         </Text>
       </Stack>
 
@@ -271,14 +281,15 @@ export function TopBar({ status, sidebarOpen, onOpenSidebar, onRetryStatus }: To
           onClick={() => void startFetch()}
           disabled={isRunning}
           title={isRunning ? "A Refresh is already running." : undefined}
+          leftSection={<IconRefresh size={15} aria-hidden="true" />}
         >
           Fetch
         </Button>
 
         <Button
+          variant="default"
           component={Link}
           to="/smart/new"
-          variant="default"
           leftSection={<IconPlus size={16} aria-hidden="true" />}
         >
           New collection

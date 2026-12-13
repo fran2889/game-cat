@@ -83,6 +83,15 @@ test("the shell renders icons instead of text glyphs and names its controls with
     "New collection",
   );
   await expect(page.getByRole("link", { name: "New collection" }).locator("svg")).toHaveCount(1);
+  // §7.7 names Fetch the primary action, so it keeps the filled slot; New
+  // collection stays reachable beside it (#90).
+  await expect(page.locator(".topbar").getByRole("button", { name: "Fetch" })).toHaveClass(
+    /primary/,
+  );
+  await expect(page.getByRole("link", { name: "New collection" })).not.toHaveClass(/primary/);
+  await expect(
+    page.locator(".topbar").getByRole("button", { name: "Fetch" }).locator("svg"),
+  ).toHaveCount(1);
 
   const search = page.getByRole("searchbox", { name: "Search game names" });
   await search.fill("portal");

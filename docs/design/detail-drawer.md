@@ -47,8 +47,10 @@ The panel keeps a `padding: 0` body and its per-section insets rather than the p
 - **The scroll lock stays static.** `lockScroll` remains `false`; the component toggles
   `body.is-scroll-locked` through `styles.css`, and `scrollbar-gutter: stable` reserves the space the
   scrollbar gives up (#96). The Drawer does not reintroduce react-remove-scroll's runtime sheet.
-- **The content is unchanged.** Launch note, tag votes, Metadata statuses, Steam Collections,
-  loading, not-found, and error states all keep their copy and structure; only the container moved.
+- **The content changed in #90, not here.** The container kept the fields it had when #76 landed.
+  [Content parity](content-parity.md) then moved the banner, stat grid, actions, and launch note to
+  the mockup's composition while preserving launch, tag votes, Metadata statuses, and Steam
+  Collections.
 
 ## End-to-end coverage
 

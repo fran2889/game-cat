@@ -99,6 +99,35 @@ export function formatTimestamp(iso: string | null): string {
   return `${DATE_TIME_FORMAT.format(date)} UTC`;
 }
 
+/**
+ * The prototype's coarse "last played" copy for the table and the detail
+ * panel. Missing timestamps keep the specification's em dash rather than the
+ * prototype's "Never" (§7.3, §7.6).
+ */
+export function formatRelativeDate(iso: string | null, now: number = Date.now()): string {
+  if (iso === null) {
+    return "—";
+  }
+  const value = new Date(iso).getTime();
+  if (Number.isNaN(value)) {
+    return "—";
+  }
+  const days = Math.floor((now - value) / 86_400_000);
+  if (days <= 0) {
+    return "Today";
+  }
+  if (days === 1) {
+    return "Yesterday";
+  }
+  if (days < 30) {
+    return `${days} days ago`;
+  }
+  if (days < 365) {
+    return `${Math.floor(days / 30)} mo ago`;
+  }
+  return `${Math.floor(days / 365)} yr ago`;
+}
+
 export function formatCount(value: number): string {
   return new Intl.NumberFormat("en-US").format(value);
 }
@@ -140,6 +169,23 @@ export function ownershipLabel(status: OwnershipStatus): string {
     default:
       return "Owned";
   }
+}
+
+/** The detail grid's secondary line: where the Ownership evidence came from. */
+export function ownershipHint(status: OwnershipStatus): string {
+  switch (status) {
+    case "local_only":
+      return "Local evidence only";
+    case "unknown":
+      return "Not confirmed";
+    default:
+      return "Web API roster";
+  }
+}
+
+/** The score shown in the detail and table Review cells; `—` when unavailable. */
+export function reviewScoreLabel(score: number | null): string {
+  return score === null ? "—" : `${score}%`;
 }
 
 export function reviewTone(score: number | null): ReviewTone {

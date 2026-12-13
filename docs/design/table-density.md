@@ -41,6 +41,7 @@ pending direction, and the `th` keeps `aria-sort`.
   prototype's two-line subtitle would need a contract change. The row keeps the name and the
   ownership line it has today.
 - **Column set and sorting.** T5c changes density, not which columns exist or how they sort.
+  [Content parity](content-parity.md) owns the cell content and keeps the four sortable columns.
 
 ## Deliberate deviations
 

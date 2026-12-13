@@ -4,10 +4,13 @@ import {
   formatBytes,
   formatDate,
   formatPlaytime,
+  formatRelativeDate,
   formatRelativeTime,
   initialsFor,
+  ownershipHint,
   ownershipLabel,
   reviewCardLabel,
+  reviewScoreLabel,
   reviewSummaryLabel,
   reviewTone,
 } from "../../src/client/format.ts";
@@ -51,11 +54,32 @@ describe("relative freshness", () => {
   });
 });
 
+describe("last played dates", () => {
+  const now = Date.parse("2026-11-15T12:00:00Z");
+
+  it("formats the table and detail date the way the mockup does", () => {
+    // Missing timestamps keep the specification's em dash, not "Never".
+    expect(formatRelativeDate(null, now)).toBe("—");
+    expect(formatRelativeDate("not a date", now)).toBe("—");
+    expect(formatRelativeDate("2026-11-15T08:00:00Z", now)).toBe("Today");
+    expect(formatRelativeDate("2026-11-16T08:00:00Z", now)).toBe("Today");
+    expect(formatRelativeDate("2026-11-14T08:00:00Z", now)).toBe("Yesterday");
+    expect(formatRelativeDate("2026-11-10T12:00:00Z", now)).toBe("5 days ago");
+    expect(formatRelativeDate("2026-10-01T12:00:00Z", now)).toBe("1 mo ago");
+    expect(formatRelativeDate("2024-04-18T12:00:00Z", now)).toBe("2 yr ago");
+  });
+});
+
 describe("domain labels", () => {
   it("labels Ownership and review tones", () => {
     expect(ownershipLabel("owned")).toBe("Owned");
     expect(ownershipLabel("local_only")).toBe("Local only");
     expect(ownershipLabel("unknown")).toBe("Unknown ownership");
+    expect(ownershipHint("owned")).toBe("Web API roster");
+    expect(ownershipHint("local_only")).toBe("Local evidence only");
+    expect(ownershipHint("unknown")).toBe("Not confirmed");
+    expect(reviewScoreLabel(null)).toBe("—");
+    expect(reviewScoreLabel(98)).toBe("98%");
     expect(reviewTone(null)).toBe("none");
     expect(reviewTone(95)).toBe("great");
     expect(reviewTone(80)).toBe("good");

@@ -269,6 +269,23 @@ test("Delete is an icon control that keeps its name and confirmation", async ({ 
   await expect(dialog).toHaveCount(0);
 });
 
+test("the top bar breadcrumb shows the editor's name and live rule and match counts", async ({
+  page,
+}) => {
+  await page.goto(`${app.url}smart/new`);
+  const crumb = page.locator(".crumb");
+  await expect(crumb).toContainText("New Smart Collection");
+  // 130 games match zero rules, and the draft has no rules yet.
+  await expect(page.locator(".crumb-sub")).toHaveText("0 rules · 130 matches");
+
+  await page.getByRole("textbox", { name: "Name" }).fill("Breadcrumb draft");
+  await expect(crumb).toContainText("Breadcrumb draft");
+
+  await page.getByRole("button", { name: "Add rule" }).click();
+  // An empty rule is invalid, so the crumb stops claiming a match count.
+  await expect(page.locator(".crumb-sub")).toHaveText("1 rule · — matches");
+});
+
 test("mobile stacks the editor above the preview", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${app.url}smart/new`);
