@@ -236,8 +236,8 @@ test("the table has the documented columns, sortable headers, and null cells", a
   const portalRow = page.locator(".game-table tbody tr", { hasText: "Portal 2" });
   await expect(portalRow.locator("td").nth(4)).toHaveText(/(days|mo|yr) ago/);
   const reviewCell = portalRow.locator("td").nth(5);
-  await expect(reviewCell).toHaveText("98%");
-  await expect(reviewCell.locator("span")).toHaveAttribute(
+  await expect(reviewCell.locator(".review-score")).toHaveText("98%");
+  await expect(reviewCell.locator(".review-score")).toHaveAttribute(
     "title",
     "98% · Overwhelmingly Positive · 1,000 reviews",
   );

@@ -103,18 +103,18 @@ test("table cells use the mockup's initials, review score, relative dates, and t
   });
   expect(thumbMetrics).toEqual({ width: "30px", height: "40px", fontSize: "9px" });
 
-  // The Review cell shows only the score; the full summary stays in the title.
+  // The Review cell shows only the score; the full summary stays in the title
+  // and in visually hidden cell text, the same pattern as the grid card.
   const review = row.locator("td").nth(5);
-  await expect(review).toHaveText("98%");
-  await expect(review.locator("span")).toHaveAttribute(
+  await expect(review.locator(".review-score")).toHaveText("98%");
+  await expect(review.locator(".review-score")).toHaveAttribute(
     "title",
     "98% · Overwhelmingly Positive · 1,000 reviews",
   );
-  await expect(review.locator("span")).toHaveAccessibleName(
-    "98% · Overwhelmingly Positive · 1,000 reviews",
-  );
+  await expect(review).toHaveAccessibleName("98% · Overwhelmingly Positive · 1,000 reviews");
 
-  // Last played is relative, with "Never" for a Game that has no record.
+  // Last played is relative; a missing timestamp keeps the spec's `—`
+  // (pinned in tests/e2e/library-browser.spec.ts).
   await expect(row.locator("td").nth(4)).toHaveText(/(days|mo|yr) ago|Today|Yesterday/);
 
   // Tags are names only; the metadata status no longer trails them.

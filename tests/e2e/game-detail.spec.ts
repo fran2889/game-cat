@@ -121,10 +121,11 @@ test("the detail content follows the mockup's banner, shared stat grid, and acti
   });
   await expect(banner).toHaveCSS("border-radius", radius);
 
-  // One shared-border grid: no gaps, and each cell owns its hint line.
+  // One shared-border grid: 1px dividers from the grid background, and each
+  // cell owns its hint line.
   const grid = dialog.locator(".stat-grid");
   await expect(grid).toHaveCSS("border-top-width", "1px");
-  await expect(grid).toHaveCSS("gap", "normal");
+  await expect(grid).toHaveCSS("gap", "1px");
   const cells = grid.locator(".stat-cell");
   await expect(cells).toHaveCount(8);
   await expect(cells.first()).toHaveCSS("padding", "6px 10px");
@@ -144,13 +145,12 @@ test("the detail content follows the mockup's banner, shared stat grid, and acti
   await expect(note.locator("svg")).toHaveCount(1);
 
   // Select toggles the current view's selection without closing the drawer.
-  const select = dialog.getByRole("button", { name: "Select" });
+  // Its name stays "Select" so aria-pressed is the one state carrier.
+  const select = dialog.getByRole("button", { name: "Select", exact: true });
   await expect(select).toHaveAttribute("aria-pressed", "false");
   await select.click();
-  await expect(dialog.getByRole("button", { name: "Selected" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(select).toHaveAttribute("aria-pressed", "true");
+  await expect(select.locator("svg")).toHaveCount(1);
   await expect(page.locator(".selection-count")).toHaveText("1 selected");
 
   await expect(dialog.getByRole("link", { name: "View on Steam Store" })).toBeVisible();

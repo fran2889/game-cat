@@ -286,6 +286,14 @@ test("the top bar breadcrumb shows the editor's name and live rule and match cou
   await expect(page.locator(".crumb-sub")).toHaveText("1 rule · — matches");
 });
 
+test("a failed preview also stops the breadcrumb from claiming a match count", async ({ page }) => {
+  await page.route("**/api/rules/preview", (route) => route.abort());
+  await page.goto(`${app.url}smart/new`);
+
+  await expect(page.getByRole("alert")).toContainText("The preview could not be loaded.");
+  await expect(page.locator(".crumb-sub")).toHaveText("0 rules · — matches");
+});
+
 test("mobile stacks the editor above the preview", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${app.url}smart/new`);

@@ -3,12 +3,13 @@ import {
   coverUrl,
   formatBytes,
   formatDate,
+  formatLastPlayed,
   formatPlaytime,
-  formatRelativeDate,
   formatRelativeTime,
   initialsFor,
   ownershipHint,
   ownershipLabel,
+  reviewAvailabilityLabel,
   reviewCardLabel,
   reviewScoreLabel,
   reviewSummaryLabel,
@@ -59,14 +60,21 @@ describe("last played dates", () => {
 
   it("formats the table and detail date the way the mockup does", () => {
     // Missing timestamps keep the specification's em dash, not "Never".
-    expect(formatRelativeDate(null, now)).toBe("—");
-    expect(formatRelativeDate("not a date", now)).toBe("—");
-    expect(formatRelativeDate("2026-11-15T08:00:00Z", now)).toBe("Today");
-    expect(formatRelativeDate("2026-11-16T08:00:00Z", now)).toBe("Today");
-    expect(formatRelativeDate("2026-11-14T08:00:00Z", now)).toBe("Yesterday");
-    expect(formatRelativeDate("2026-11-10T12:00:00Z", now)).toBe("5 days ago");
-    expect(formatRelativeDate("2026-10-01T12:00:00Z", now)).toBe("1 mo ago");
-    expect(formatRelativeDate("2024-04-18T12:00:00Z", now)).toBe("2 yr ago");
+    expect(formatLastPlayed(null, now)).toBe("—");
+    expect(formatLastPlayed("not a date", now)).toBe("—");
+    expect(formatLastPlayed("2026-11-15T08:00:00Z", now)).toBe("Today");
+    expect(formatLastPlayed("2026-11-16T08:00:00Z", now)).toBe("Today");
+    expect(formatLastPlayed("2026-11-14T08:00:00Z", now)).toBe("Yesterday");
+    expect(formatLastPlayed("2026-11-10T12:00:00Z", now)).toBe("5 days ago");
+    expect(formatLastPlayed("2026-10-01T12:00:00Z", now)).toBe("1 mo ago");
+    expect(formatLastPlayed("2024-04-18T12:00:00Z", now)).toBe("2 yr ago");
+  });
+
+  it("switches units at the day, month, and year boundaries", () => {
+    expect(formatLastPlayed("2026-10-17T12:00:00Z", now)).toBe("29 days ago");
+    expect(formatLastPlayed("2026-10-16T12:00:00Z", now)).toBe("1 mo ago");
+    expect(formatLastPlayed("2025-11-16T12:00:00Z", now)).toBe("12 mo ago");
+    expect(formatLastPlayed("2025-11-15T12:00:00Z", now)).toBe("1 yr ago");
   });
 });
 
@@ -88,6 +96,9 @@ describe("domain labels", () => {
   });
 
   it("labels reviews and distinguishes a known zero from an unknown count", () => {
+    expect(reviewAvailabilityLabel(null, 0)).toBe("No user reviews");
+    expect(reviewAvailabilityLabel(null, null)).toBe("Reviews unavailable");
+    expect(reviewAvailabilityLabel(98, 1000)).toBeNull();
     expect(reviewSummaryLabel(98, "Overwhelmingly Positive", 1000)).toBe(
       "98% · Overwhelmingly Positive · 1,000 reviews",
     );

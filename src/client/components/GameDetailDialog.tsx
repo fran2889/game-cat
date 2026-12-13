@@ -30,12 +30,13 @@ import {
   formatBytes,
   formatCount,
   formatDate,
+  formatLastPlayed,
   formatPlaytime,
-  formatRelativeDate,
   formatTimestamp,
   ownershipHint,
   ownershipLabel,
   platformLabels,
+  reviewAvailabilityLabel,
   reviewColor,
   reviewScoreLabel,
   reviewTone,
@@ -149,11 +150,8 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
   const reviewValue =
     detail === null
       ? "—"
-      : detail.reviewCount === 0
-        ? "No user reviews"
-        : detail.reviewScore === null
-          ? "Reviews unavailable"
-          : reviewScoreLabel(detail.reviewScore);
+      : (reviewAvailabilityLabel(detail.reviewScore, detail.reviewCount) ??
+        reviewScoreLabel(detail.reviewScore));
   const reviewHint =
     detail === null || detail.reviewScore === null ? "" : (detail.reviewTier ?? "");
   const releasedHint =
@@ -303,13 +301,17 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
                     <Stat
                       label="Playtime"
                       value={formatPlaytime(detail.playtimeMinutes)}
-                      hint={`${formatCount(detail.playtimeMinutes)} ${
-                        detail.playtimeMinutes === 1 ? "minute" : "minutes"
-                      }`}
+                      hint={
+                        detail.playtimeMinutes <= 0
+                          ? ""
+                          : `${formatCount(detail.playtimeMinutes)} ${
+                              detail.playtimeMinutes === 1 ? "minute" : "minutes"
+                            }`
+                      }
                     />
                     <Stat
                       label="Last played"
-                      value={formatRelativeDate(detail.lastPlayedAt)}
+                      value={formatLastPlayed(detail.lastPlayedAt)}
                       hint={detail.lastPlayedAt === null ? "" : formatDate(detail.lastPlayedAt)}
                     />
                     <Stat
@@ -475,7 +477,7 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
                     }}
                     leftSection={selected ? <IconCheck size={15} aria-hidden="true" /> : undefined}
                   >
-                    {selected ? "Selected" : "Select"}
+                    Select
                   </Button>
                   {installed ? (
                     <Button

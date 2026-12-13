@@ -1,4 +1,13 @@
-import { Anchor, Box, Checkbox, Paper, Table, Text, UnstyledButton } from "@mantine/core";
+import {
+  Anchor,
+  Box,
+  Checkbox,
+  Paper,
+  Table,
+  Text,
+  UnstyledButton,
+  VisuallyHidden,
+} from "@mantine/core";
 import { IconArrowUp } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router-dom";
 import type { GameSummary } from "../../shared/types.ts";
@@ -6,8 +15,8 @@ import type { TableSortField } from "../browse.ts";
 import { useBrowse } from "../browse-context.tsx";
 import { shownSelection } from "../selection.ts";
 import {
+  formatLastPlayed,
   formatPlaytime,
-  formatRelativeDate,
   initialsFor,
   ownershipLabel,
   reviewColor,
@@ -107,6 +116,11 @@ export function GameTable({ games }: GameTableProps) {
             {games.map((game) => {
               const selected = isSelected(game.appId);
               const tags = game.tags.slice(0, 3).map((tag) => tag.name);
+              const reviewSummary = reviewSummaryLabel(
+                game.reviewScore,
+                game.reviewTier,
+                game.reviewCount,
+              );
               return (
                 <Table.Tr
                   key={game.appId}
@@ -158,23 +172,17 @@ export function GameTable({ games }: GameTableProps) {
                     {game.installed === true ? "Yes" : game.installed === false ? "No" : "—"}
                   </Table.Td>
                   <Table.Td className="mono">{formatPlaytime(game.playtimeMinutes)}</Table.Td>
-                  <Table.Td>{formatRelativeDate(game.lastPlayedAt)}</Table.Td>
-                  <Table.Td c={reviewColor(reviewTone(game.reviewScore))}>
+                  <Table.Td>{formatLastPlayed(game.lastPlayedAt)}</Table.Td>
+                  <Table.Td className="review-cell" c={reviewColor(reviewTone(game.reviewScore))}>
                     <Text
                       component="span"
-                      title={reviewSummaryLabel(
-                        game.reviewScore,
-                        game.reviewTier,
-                        game.reviewCount,
-                      )}
-                      aria-label={reviewSummaryLabel(
-                        game.reviewScore,
-                        game.reviewTier,
-                        game.reviewCount,
-                      )}
+                      className="review-score"
+                      title={reviewSummary}
+                      aria-hidden="true"
                     >
                       {reviewScoreLabel(game.reviewScore)}
                     </Text>
+                    <VisuallyHidden>{reviewSummary}</VisuallyHidden>
                   </Table.Td>
                   <Table.Td className="mono">{game.releaseYear ?? "—"}</Table.Td>
                   <Table.Td>{tags.length > 0 ? tags.join(", ") : "—"}</Table.Td>

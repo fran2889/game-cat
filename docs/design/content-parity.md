@@ -32,9 +32,10 @@ criteria require.
   grid and neither drops nor duplicates data. Dropping the app's two extra cells silently would
   have been a regression.
 - **Select acts on the current view's selection.** The mockup's button is inert. The app's toggles
-  the Game in the active view's selection set and exposes `aria-pressed` with the label
-  `Select`/`Selected`, so the table or grid checkbox reflects it after the drawer closes. The drawer
-  stays open, matching the prototype's flow.
+  the Game in the active view's selection set. Its name stays `Select` and `aria-pressed` carries
+  the state, so assistive technology announces one thing (the check icon and light variant show the
+  pressed state visually); the table or grid checkbox reflects it after the drawer closes. The
+  drawer stays open, matching the prototype's flow.
 - **Review keeps the app's empty-state copy.** A known zero count reads `No user reviews`; an
   unknown score reads `Reviews unavailable`. The mockup's shorter `No summary` would drop the
   distinction the app documents between "no reviews" and "not fetched". Missing values keep the
@@ -49,6 +50,9 @@ criteria require.
 - **The store action keeps its contract name.** The mockup labels the button `Store page`; the
   specification names **View on Steam Store** and pins its URL (§7.6), so the label and the
   external-link icon stay. `Select` is the action that was genuinely missing.
+- **Ownership stays in the badge row and the grid.** The header badge already carried it before
+  #90; the new Ownership stat repeats the value with its provenance hint so the mockup's grid reads
+  as a complete set. Neither copy is dropped.
 
 ## Top bar
 
@@ -68,9 +72,9 @@ and the subtitle.
 ### Top-bar deviations
 
 - **Fetch keeps the filled primary slot.** The mockup's filled action is New collection because its
-  header has no Fetch; refreshing lives in its sidebar. The v1 specification calls Fetch the primary
-  action (§7.7), and it is the product's daily operation, so it keeps the filled slot and the
-  existing Refresh tests. New collection stays a default button beside it, and the sidebar's
+  header has no Fetch; refreshing lives in its sidebar. The v1 specification makes Fetch the primary
+  Refresh action (§7.7), and it is the product's daily operation, so it keeps the filled slot and
+  the existing Refresh tests. New collection stays a default button beside it, and the sidebar's
   status-card Fetch is unchanged.
 - **Search stays on the Library views.** `?q=` filters the Library and Installed lists; the editor,
   Steam Collections, `/errors`, onboarding, and Settings have no searchable result list, so showing
@@ -80,18 +84,22 @@ and the subtitle.
 
 ## Table
 
-| Column      | Decision                                                                                      |
-| ----------- | --------------------------------------------------------------------------------------------- |
-| Game        | A 30×40 initials tile; no portrait image request per row.                                     |
-| Installed   | Unchanged.                                                                                    |
-| Playtime    | Unchanged.                                                                                    |
-| Last played | Relative copy: `Today`, `Yesterday`, `N days ago`, `N mo ago`, `N yr ago`; `—` when missing.  |
-| Review      | The score only (`98%` or `—`); the full tier and count stay in the title and accessible name. |
-| Released    | Unchanged.                                                                                    |
-| Tags        | Up to three tag names; the metadata status no longer trails them.                             |
+| Column      | Decision                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Game        | A 30×40 initials tile; no portrait image request per row (see the deviation below).                                       |
+| Installed   | Unchanged.                                                                                                                |
+| Playtime    | Unchanged.                                                                                                                |
+| Last played | Relative copy: `Today`, `Yesterday`, `N days ago`, `N mo ago`, `N yr ago`; `—` when missing.                              |
+| Review      | The score only (`98%` or `—`); the full summary stays in the title and in visually hidden cell text, as on the grid card. |
+| Released    | Unchanged.                                                                                                                |
+| Tags        | Up to three tag names; the metadata status no longer trails them.                                                         |
 
 ### Table deviations
 
+- **The thumbnail is an initials tile.** §7.3 names a thumbnail in the Game column; §7.10 leaves
+  component appearance to Mantine, and the mockup draws the tile instead of squeezing the 460×215
+  header art into a portrait box. The grid card still loads cover art and keeps its initials
+  fallback, so no Game loses its art entirely.
 - **Four sortable columns stay.** The mockup marks only Game as sortable. The app sorts Game,
   Playtime, Last played, and Released through `aria-sort` headers and the shared sort control; the
   ticket says to keep the app behaviour unless the design says otherwise, and removing working
@@ -111,5 +119,7 @@ No API, schema, or contract changed.
 
 `tests/e2e/game-detail.spec.ts` pins the 120px banner, the shared-border grid, the hints, the
 combined genre row, the info Alert, and the Select toggle. `tests/e2e/editor-parity.spec.ts` pins the
-editor breadcrumb, `tests/e2e/table-parity.spec.ts` the table content, and
-`tests/unit/client-format.test.ts` the relative-date copy.
+editor breadcrumb for live, invalid, and failed-preview counts, `tests/e2e/table-parity.spec.ts` the
+table content, and `tests/unit/client-format.test.ts` the relative-date copy.
+`tests/unit/client-editor-heading.test.ts` covers every breadcrumb state, so the component only
+wires them up.

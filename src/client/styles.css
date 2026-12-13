@@ -324,29 +324,23 @@ main {
 }
 
 /* The detail drawer's stat grid is one shared-border surface with padding in
- * each cell, not a set of detached Paper cards. Plain CSS because Mantine
- * SimpleGrid's column count is a runtime <style> tag, which the CSP blocks. */
+ * each cell, not a set of detached Paper cards. The 1px gap shows the grid's
+ * background as the dividers, so the rules do not depend on the cell count.
+ * Plain CSS because Mantine SimpleGrid's column count is a runtime <style>
+ * tag, which the CSP blocks. */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-default-border);
   overflow: hidden;
 }
 
 .stat-cell {
-  border-bottom: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
   padding: 6px 10px;
-}
-
-/* Every left-column cell draws the shared divider; the final row's two cells
- * omit their bottom border so it does not double the grid's own edge. */
-.stat-cell:nth-child(odd) {
-  border-right: 1px solid var(--mantine-color-default-border);
-}
-
-.stat-cell:nth-last-child(-n + 2) {
-  border-bottom: none;
 }
 
 .stat-label {
@@ -379,6 +373,13 @@ main {
 
 .th-arrow.is-desc {
   transform: rotate(180deg);
+}
+
+/* Mantine's VisuallyHidden is absolutely positioned. The Review cell owns it
+ * as a containing block so the hidden summary stays inside the table's scroll
+ * container instead of widening the page at narrow widths. */
+.review-cell {
+  position: relative;
 }
 
 /* Table rows use the prototype's dense 30x40 initials tile instead of

@@ -104,7 +104,7 @@ export function formatTimestamp(iso: string | null): string {
  * panel. Missing timestamps keep the specification's em dash rather than the
  * prototype's "Never" (§7.3, §7.6).
  */
-export function formatRelativeDate(iso: string | null, now: number = Date.now()): string {
+export function formatLastPlayed(iso: string | null, now: number = Date.now()): string {
   if (iso === null) {
     return "—";
   }
@@ -185,7 +185,7 @@ export function ownershipHint(status: OwnershipStatus): string {
 
 /** The score shown in the detail and table Review cells; `—` when unavailable. */
 export function reviewScoreLabel(score: number | null): string {
-  return score === null ? "—" : `${score}%`;
+  return reviewPillLabel(score) ?? "—";
 }
 
 export function reviewTone(score: number | null): ReviewTone {
@@ -229,19 +229,27 @@ export function reviewCardLabel(tier: string | null, count: number): string {
   return `${tier ?? "—"} · ${formatCount(count)} reviews`;
 }
 
+/**
+ * The Review empty state shared by the detail value and the summary line:
+ * the empty copy, or `null` when there is a score to show.
+ */
+export function reviewAvailabilityLabel(score: number | null, count: number | null): string | null {
+  if (count === 0) {
+    return "No user reviews";
+  }
+  return score === null ? "Reviews unavailable" : null;
+}
+
 /** Detail and table line: score, tier, and count, or the empty-state copy. */
 export function reviewSummaryLabel(
   score: number | null,
   tier: string | null,
   count: number | null,
 ): string {
-  if (count === 0) {
-    return "No user reviews";
-  }
-  if (score === null) {
-    return "Reviews unavailable";
-  }
-  return `${score}% · ${tier ?? "—"} · ${formatCount(count ?? 0)} reviews`;
+  return (
+    reviewAvailabilityLabel(score, count) ??
+    `${score}% · ${tier ?? "—"} · ${formatCount(count ?? 0)} reviews`
+  );
 }
 
 export function platformLabels(
