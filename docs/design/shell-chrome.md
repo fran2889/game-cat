@@ -41,10 +41,28 @@ Mantine owns the surface and hover, and `styles.css` owns the inset accent edge 
 
 ## Top bar
 
-The search, sort, Installed, layout, and New collection controls use the same icon package. Their
-geometry — height, padding, control widths, and the layout control itself — remains
-[#76](https://github.com/fran2889/game-cat/issues/76). Replacing the glyphs changes the controls'
-intrinsic widths; any deliberate width change belongs to that ticket.
+The search, sort, Installed, layout, and New collection controls use the same icon package.
+
+[#76](https://github.com/fran2889/game-cat/issues/76) (T5b) aligned the bar's geometry with the
+prototype:
+
+| Property       | Value                                     |
+| -------------- | ----------------------------------------- |
+| Header height  | `min-height: 80px`                        |
+| Horizontal pad | `20px` (flat, both edges)                 |
+| Vertical pad   | `0` above 960px; `12px` from 960px down   |
+| Search width   | `250px` (flexible below 760px)            |
+| Sort width     | `110px`                                   |
+| Layout switch  | `SegmentedControl size="xs"`, icon labels |
+
+The layout switch is a radio group, not two pressed buttons: each segment's icon is paired with
+`VisuallyHidden` text ("Grid view", "Table view"), so the group has an accessible name "Layout" and
+each control has one too. Because it is a radio group it is a single tab stop; the arrow keys move
+between the two views. The `/` shortcut, the mobile drawer, and the drawer's focus management are
+unchanged by this change.
+
+The shell-chrome test in `tests/e2e/shell-chrome.spec.ts` pins the height, padding, both control
+widths, and the segmented switch's checked state.
 
 ## Deliberate deviations
 
@@ -59,4 +77,5 @@ intrinsic widths; any deliberate width change belongs to that ticket.
   header.
 
 The shell tests in [`tests/e2e/shell-chrome.spec.ts`](../../tests/e2e/shell-chrome.spec.ts) pin the
-icon presence, the row and section metrics, the brand and count typography, and the accessible names.
+icon presence, the row and section metrics, the brand and count typography, the accessible names, and
+the top bar geometry.

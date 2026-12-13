@@ -1,0 +1,135 @@
+import { expect, test } from "@playwright/test";
+import { blockExternalRequests, selectTableLayout, startTestApp, type TestApp } from "./fixture.ts";
+
+/**
+ * Table density parity (#76, T5c): the Library table sits in a bordered Paper
+ * with the prototype's `verticalSpacing="sm"` / `horizontalSpacing="md"`,
+ * `highlightOnHover`, `xs` selection checkboxes, and uppercase dimmed column
+ * headers whose source text stays in title case.
+ */
+
+let app: TestApp;
+
+test.beforeAll(async () => {
+  app = await startTestApp({ games: 130 });
+  app.seedDetail(620);
+});
+
+test.afterAll(async () => {
+  await app?.close();
+});
+
+test.beforeEach(async ({ context }) => {
+  await blockExternalRequests(context);
+});
+
+test("the table sits in a bordered Paper with the prototype's density", async ({ page }) => {
+  await page.goto(app.url);
+  await selectTableLayout(page);
+  const table = page.locator(".game-table");
+  await expect(table).toBeVisible();
+
+  const card = page.locator(".table-card");
+  await expect(card).toHaveClass(/mantine-Paper-root/);
+  await expect(card.locator(".game-table")).toHaveCount(1);
+
+  const metrics = await page.evaluate(() => {
+    // Resolve each theme token to the value the browser would compute, rather
+    // than repeating the palette in the test.
+    const resolve = (property: string, value: string): string => {
+      const probe = document.createElement("div");
+      probe.style.setProperty(property, value);
+      document.body.append(probe);
+      const computed = getComputedStyle(probe).getPropertyValue(property);
+      probe.remove();
+      return computed;
+    };
+
+    const shell = document.querySelector(".table-card") as Element;
+    const cell = document.querySelector(".game-table tbody td") as Element;
+    const row = document.querySelector(".game-table tbody tr") as Element;
+
+    return {
+      radius: getComputedStyle(shell).borderRadius,
+      radiusToken: "var(--mantine-radius-md)",
+      border: getComputedStyle(shell).borderTopWidth,
+      padding: getComputedStyle(cell).padding,
+      expectedPadding: resolve("padding", "var(--mantine-spacing-sm) var(--mantine-spacing-md)"),
+      resolvedRadius: resolve("border-radius", "var(--mantine-radius-md)"),
+      hover: row.getAttribute("data-hover"),
+    };
+  });
+
+  expect(metrics.border).toBe("1px");
+  expect(metrics.padding).toBe(metrics.expectedPadding);
+  // The Paper's radius is the theme's `md` token, not a local number.
+  expect(metrics.radius).toBe(metrics.resolvedRadius);
+  // `highlightOnHover` marks the rows so Mantine's hover rule can reach them.
+  expect(metrics.hover).not.toBeNull();
+});
+
+test("selection checkboxes are the prototype's xs size", async ({ page }) => {
+  await page.goto(app.url);
+  await selectTableLayout(page);
+
+  const sizes = await page.evaluate(() => {
+    const boxes = document.querySelectorAll<HTMLInputElement>(".game-table input[type=checkbox]");
+    return Array.from(boxes)
+      .slice(0, 3)
+      .map((box) => {
+        const style = getComputedStyle(box);
+        return { width: style.width, height: style.height };
+      });
+  });
+  expect(sizes.length).toBe(3);
+  for (const size of sizes) {
+    expect(size).toEqual({ width: "16px", height: "16px" });
+  }
+});
+
+test("column headers render uppercase and dimmed while their source text stays title case", async ({
+  page,
+}) => {
+  await page.goto(app.url);
+  await selectTableLayout(page);
+
+  const headers = page.locator(".game-table thead th");
+  await expect(headers).toHaveCount(8);
+  // The source text is title case; CSS owns the prototype's casing, exactly as
+  // the sidebar section headings do.
+  await expect(page.getByRole("columnheader", { name: "Installed" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /Playtime/ })).toBeVisible();
+
+  const styles = await headers.evaluateAll((cells) => {
+    const resolve = (property: string, value: string): string => {
+      const probe = document.createElement("div");
+      probe.style.setProperty(property, value);
+      document.body.append(probe);
+      const computed = getComputedStyle(probe).getPropertyValue(property);
+      probe.remove();
+      return computed;
+    };
+    const expected = {
+      size: resolve("font-size", "var(--mantine-font-size-xs)"),
+      weight: resolve("font-weight", String(600)),
+      color: resolve("color", "var(--mantine-color-dimmed)"),
+    };
+    return cells.slice(1).map((cell) => {
+      const label = cell.querySelector(".th-label") ?? cell;
+      const style = getComputedStyle(label as Element);
+      return {
+        transform: style.textTransform,
+        size: style.fontSize,
+        weight: Number(style.fontWeight),
+        color: style.color,
+        expected,
+      };
+    });
+  });
+  for (const style of styles) {
+    expect(style.transform).toBe("uppercase");
+    expect(style.size).toBe(style.expected.size);
+    expect(style.weight).toBeGreaterThanOrEqual(Number(style.expected.weight));
+    expect(style.color).toBe(style.expected.color);
+  }
+});

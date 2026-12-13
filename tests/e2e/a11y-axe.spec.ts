@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectNoHorizontalScroll, expectNoSeriousA11yViolations } from "./a11y.ts";
-import { blockExternalRequests, startTestApp, type TestApp } from "./fixture.ts";
+import { blockExternalRequests, selectTableLayout, startTestApp, type TestApp } from "./fixture.ts";
 
 /**
  * Automated WCAG 2.2 AA checks (§7.9, AC-U18-U19). Every screen visits the
@@ -28,7 +28,7 @@ test("Library grid and table have no serious axe violations", async ({ page }) =
   await expect(page.locator(".game-card")).toHaveCount(60);
   await expectNoSeriousA11yViolations(page, "Library grid");
 
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
   await expect(page.locator(".game-table tbody tr")).toHaveCount(60);
   await expectNoSeriousA11yViolations(page, "Library table");
 });

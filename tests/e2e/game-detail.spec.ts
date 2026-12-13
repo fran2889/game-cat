@@ -66,6 +66,34 @@ test("a deep link opens the detail dialog over the Library with every documented
   await expect(page.locator(".game-grid").first()).toBeVisible();
 });
 
+test("the detail panel is a 470px Drawer pinned to the right edge", async ({ page }) => {
+  await page.goto(`${app.url}games/620`);
+  const dialog = page.locator('[role="dialog"].detail-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveClass(/mantine-Drawer-content/);
+
+  const metrics = await dialog.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const outer = (element.parentElement ?? element).getBoundingClientRect();
+    const body = element.querySelector(".mantine-Drawer-body");
+    return {
+      width: box.width,
+      right: box.right,
+      outerRight: outer.right,
+      outerWidth: outer.width,
+      viewport: window.innerWidth,
+      body: getComputedStyle(body ?? element).padding,
+    };
+  });
+  // The prototype's `size={470}`, docked to the right edge of the drawer root.
+  expect(metrics.width).toBe(470);
+  expect(metrics.right).toBe(metrics.outerRight);
+  // The root spans the viewport, so the panel cannot float away from the edge.
+  expect(metrics.outerWidth).toBeGreaterThan(metrics.viewport - 20);
+  // The panel owns its padding; the Drawer body adds none.
+  expect(metrics.body).toBe("0px");
+});
+
 test("the dialog locks page scroll through the static stylesheet and releases it on close", async ({
   page,
 }) => {

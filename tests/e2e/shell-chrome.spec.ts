@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { blockExternalRequests, startTestApp, type TestApp } from "./fixture.ts";
+import {
+  blockExternalRequests,
+  expectLayoutSwitch,
+  startTestApp,
+  type TestApp,
+} from "./fixture.ts";
 
 /**
  * Shell chrome parity (#88): the sidebar and top bar draw every icon from
@@ -65,8 +70,10 @@ test("the shell renders icons instead of text glyphs and names its controls with
   await expect(page.locator(".search-wrap svg")).toHaveCount(1);
   await expect(page.getByRole("combobox", { name: "Sort by" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sort ascending" }).locator("svg")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Grid view" }).locator("svg")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Table view" }).locator("svg")).toHaveCount(1);
+  // The layout switch is a segmented radio group (#76): the icons live in the
+  // labels and each segment keeps an accessible name.
+  await expectLayoutSwitch(page, "grid");
+  await expect(page.getByRole("radiogroup", { name: "Layout" }).locator("svg")).toHaveCount(2);
   await expect(page.locator(".toggle-button")).toHaveCount(1);
   // The check glyph became an icon; the accessible name matches the visible
   // label rather than retaining the old symbol.
@@ -80,6 +87,60 @@ test("the shell renders icons instead of text glyphs and names its controls with
   const search = page.getByRole("searchbox", { name: "Search game names" });
   await search.fill("portal");
   await expect(page.getByRole("button", { name: "Clear search" }).locator("svg")).toHaveCount(1);
+});
+
+test("the top bar matches the mockup's header height, padding, control widths, and layout switch", async ({
+  page,
+}) => {
+  await page.goto(app.url);
+  await expect(page.locator(".game-card").first()).toBeVisible();
+
+  const topbar = page.locator(".topbar");
+  await expect(topbar).toHaveCSS("min-height", "80px");
+  await expect(topbar).toHaveCSS("height", "80px");
+  await expect(topbar).toHaveCSS("padding-left", "20px");
+  await expect(topbar).toHaveCSS("padding-right", "20px");
+
+  await expect(page.getByRole("searchbox", { name: "Search game names" })).toHaveCSS(
+    "width",
+    "250px",
+  );
+  await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveCSS("width", "110px");
+
+  // The layout switch is the prototype's icon segmented control: a radio group
+  // with checked state instead of two aria-pressed buttons.
+  await expectLayoutSwitch(page, "grid");
+  const layout = page.getByRole("radiogroup", { name: "Layout" });
+  // Each segment carries its icon; the icons live in the labels, so they are
+  // counted on the group rather than on the visually hidden radio inputs.
+  await expect(layout.locator("svg")).toHaveCount(2);
+
+  // Arrow keys move the selection, as a radio group does.
+  await layout.getByRole("radio", { name: "Grid view" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expectLayoutSwitch(page, "table");
+  await expect(page.locator(".game-table")).toBeVisible();
+
+  // A pointer click goes through the segment's label, so the label/input
+  // wiring is covered too, not just the keyboard path.
+  await layout.locator("label").filter({ hasText: "Grid view" }).click();
+  await expectLayoutSwitch(page, "grid");
+  await expect(page.locator(".game-table")).toHaveCount(0);
+});
+
+test("the header height, padding, and controls reflow on narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 420, height: 900 });
+  await page.goto(app.url);
+  await expect(page.locator(".game-card").first()).toBeVisible();
+
+  // The bar keeps its 80px floor and flat 20px inset; the search takes the
+  // flexible width the prototype reserves for it.
+  await expect(page.locator(".topbar")).toHaveCSS("min-height", "80px");
+  await expect(page.locator(".topbar")).toHaveCSS("padding-left", "20px");
+  await expect(page.getByRole("searchbox", { name: "Search game names" })).toBeVisible();
+  // The sort and layout controls are dropped below 460px, as before.
+  await expect(page.getByRole("combobox", { name: "Sort by" })).toBeHidden();
+  await expect(page.getByRole("radiogroup", { name: "Layout" })).toBeHidden();
 });
 
 test("the sidebar matches the mockup's row, section, brand, and type metrics", async ({ page }) => {

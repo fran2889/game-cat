@@ -12,7 +12,7 @@
  *    column counts.
  * 3. The custom Refresh progress bar, cover fallback, and detail banner
  *    gradient.
- * 4. The detail dialog's scroll lock and the reserved scrollbar gutter, both
+ * 4. The detail drawer's scroll lock and the reserved scrollbar gutter, both
  *    static rules instead of the runtime <style> sheet react-remove-scroll
  *    injects.
  *
@@ -112,6 +112,8 @@
   flex-direction: column;
 }
 
+/* The prototype's 80px header with flat 20px padding and its fixed control
+ * widths. */
 .topbar {
   position: sticky;
   top: 0;
@@ -119,8 +121,8 @@
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-md);
-  min-height: 64px;
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+  min-height: 80px;
+  padding: 0 20px;
   background: color-mix(in srgb, var(--mantine-color-dark-7) 92%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--mantine-color-dark-4);
@@ -134,10 +136,15 @@
   min-width: 0;
 }
 
-/* Search is the only flexible tool; 250 px is its desktop width. */
+/* Search and sort are the prototype's fixed widths: 250px and 110px. */
 .search-wrap {
   width: 250px;
   max-width: 100%;
+}
+
+.select-wrap {
+  width: 110px;
+  flex: none;
 }
 
 /* The menu trigger is mobile-only; the sidebar is always visible above
@@ -287,12 +294,30 @@ main {
   opacity: 1;
 }
 
-/* The detail dialog's stat grid is plain CSS: Mantine SimpleGrid's column
+/* The prototype clips the table to the Paper's rounded corners. */
+.table-card {
+  overflow: hidden;
+}
+
+/* The detail drawer's stat grid is plain CSS: Mantine SimpleGrid's column
  * count is a runtime <style> tag, which the CSP blocks. */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mantine-spacing-xs);
+}
+
+/* Sortable headers put the direction icon 4px after the label, matching the
+ * prototype's `Group gap={4}`. The icon starts pointing up and flips for a
+ * descending sort. */
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.th-arrow.is-desc {
+  transform: rotate(180deg);
 }
 
 /* Table cover thumbnails are a second, narrow aspect ratio for the same
@@ -316,14 +341,14 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-/* Reserve the scrollbar gutter for the page so the detail dialog's scroll lock
+/* Reserve the scrollbar gutter for the page so the detail drawer's scroll lock
  * cannot shift the shell when the scrollbar disappears. Static CSS, unlike the
  * runtime <style> sheet react-remove-scroll injects (#96). */
 html {
   scrollbar-gutter: stable;
 }
 
-/* Set by GameDetailDialog while the detail dialog is open; the component
+/* Set by GameDetailDialog while the detail drawer is open; the component
  * explains why this replaces Mantine's `lockScroll` (#96). */
 body.is-scroll-locked {
   overflow: hidden;
@@ -459,7 +484,7 @@ body.is-scroll-locked {
 
   .topbar {
     gap: var(--mantine-spacing-sm);
-    padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    padding: var(--mantine-spacing-sm) 20px;
   }
 }
 

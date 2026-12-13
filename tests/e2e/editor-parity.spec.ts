@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { blockExternalRequests, startTestApp, type TestApp } from "./fixture.ts";
+import { blockExternalRequests, selectTableLayout, startTestApp, type TestApp } from "./fixture.ts";
 
 let app: TestApp;
 
@@ -157,7 +157,7 @@ test("leaving a dirty new collection asks before discarding", async ({ page }) =
 
 test("the editor preview stays in grid when the Library is in table view", async ({ page }) => {
   await page.goto(app.url);
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
   await expect(page.locator(".game-table")).toBeVisible();
 
   await page.getByRole("link", { name: "New collection" }).click();
@@ -165,19 +165,19 @@ test("the editor preview stays in grid when the Library is in table view", async
   await expect(page.getByTestId("match-count")).toHaveText("130 games match · updates as you edit");
   await expect(page.locator(".game-grid .game-card").first()).toBeVisible();
   await expect(page.locator(".game-table")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Table view" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Table view" })).toHaveCount(0);
 });
 
 test("the sidebar create link also keeps the editor preview in grid", async ({ page }) => {
   await page.goto(app.url);
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
   await expect(page.locator(".game-table")).toBeVisible();
 
   await page.getByRole("link", { name: "New Smart Collection" }).click();
   await expect(page).toHaveURL(/\/smart\/new$/);
   await expect(page.locator(".game-grid .game-card").first()).toBeVisible();
   await expect(page.locator(".game-table")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Table view" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Table view" })).toHaveCount(0);
 });
 
 test("the rail header pairs the Smart Collection eyebrow with the autosave state", async ({

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { blockExternalRequests, startTestApp, type TestApp } from "./fixture.ts";
+import { blockExternalRequests, selectTableLayout, startTestApp, type TestApp } from "./fixture.ts";
 
 let app: TestApp;
 
@@ -20,7 +20,7 @@ test("the Steam Collection view reuses the shared grid, table, and selection", a
   await expect(page.getByRole("heading", { name: "Favorites" })).toBeVisible();
   await expect(page.locator(".game-card")).toHaveCount(2);
 
-  await page.getByRole("button", { name: "Table view" }).click();
+  await selectTableLayout(page);
   await expect(page.locator(".game-table tbody tr")).toHaveCount(2);
   expect(await page.evaluate(() => window.localStorage.getItem("game-cat.layout.v1.steam"))).toBe(
     "table",

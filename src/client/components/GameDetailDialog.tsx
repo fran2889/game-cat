@@ -6,8 +6,8 @@ import {
   Badge,
   Box,
   Button,
+  Drawer,
   Group,
-  Modal,
   Paper,
   ScrollArea,
   Skeleton,
@@ -15,6 +15,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
+import { IconX } from "@tabler/icons-react";
 import type { GameDetail, ReviewTone } from "../../shared/types.ts";
 import { ApiError, gameDetailQueryOptions } from "../api.ts";
 import {
@@ -116,9 +117,9 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
     };
   }, []);
 
-  // Mantine's Modal owns the focus trap, Escape handling, and overlay click.
+  // Mantine's Drawer owns the focus trap, Escape handling, and overlay click.
   // Focus restoration is explicit here because closing navigates and unmounts
-  // the modal in the same render; capturing the opener keeps the documented
+  // the drawer in the same render; capturing the opener keeps the documented
   // "return to the card" behaviour deterministic.
   useEffect(() => {
     restoreFocusRef.current =
@@ -142,33 +143,20 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
   })();
 
   return (
-    <Modal.Root
+    <Drawer.Root
       opened
       onClose={close}
+      position="right"
+      size={470}
       trapFocus
       closeOnEscape
       returnFocus={false}
       lockScroll={false}
-      yOffset={0}
       transitionProps={{ duration: 0 }}
     >
-      <Modal.Overlay />
-      <Modal.Content
-        className="detail-dialog"
-        aria-label={detail?.name ?? "Game detail"}
-        styles={{
-          inner: { padding: 0, alignItems: "stretch", justifyContent: "flex-end" },
-          content: {
-            flex: "0 0 min(560px, 100vw)",
-            width: "min(560px, 100vw)",
-            maxWidth: "none",
-            marginLeft: "auto",
-            marginRight: 0,
-            borderRadius: 0,
-          },
-        }}
-      >
-        <Modal.Body p={0} h="100%">
+      <Drawer.Overlay backgroundOpacity={0.55} blur={0} />
+      <Drawer.Content className="detail-dialog" aria-label={detail?.name ?? "Game detail"}>
+        <Drawer.Body p={0} h="100%">
           <Box
             className="detail-panel"
             pos="relative"
@@ -186,7 +174,7 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
               right={10}
               style={{ zIndex: 3 }}
             >
-              ×
+              <IconX size={18} aria-hidden="true" />
             </ActionIcon>
 
             {state.kind === "loading" && (
@@ -440,9 +428,9 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
               </>
             )}
           </Box>
-        </Modal.Body>
-      </Modal.Content>
-    </Modal.Root>
+        </Drawer.Body>
+      </Drawer.Content>
+    </Drawer.Root>
   );
 }
 
