@@ -15,6 +15,7 @@ import {
   Stack,
   Text,
   Title,
+  VisuallyHidden,
 } from "@mantine/core";
 import {
   IconCheck,
@@ -377,9 +378,9 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
                               target="_blank"
                               rel="noreferrer"
                               size="xs"
-                              aria-label={`Open ${detail.name} on How Long To Beat`}
                             >
                               Open on How Long To Beat
+                              <VisuallyHidden> ({detail.name})</VisuallyHidden>
                             </Anchor>
                           )}
                         </Group>
