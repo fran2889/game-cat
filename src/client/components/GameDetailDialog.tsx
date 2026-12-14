@@ -377,6 +377,7 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
                               target="_blank"
                               rel="noreferrer"
                               size="xs"
+                              aria-label={`Open ${detail.name} on How Long To Beat`}
                             >
                               Open on How Long To Beat
                             </Anchor>

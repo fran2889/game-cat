@@ -271,6 +271,9 @@ test("HLTB is read-only: the detail shows the section and no entry controls", as
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading", { name: /how long to beat/i })).toBeVisible();
   await expect(dialog.getByText(/Times from How Long To Beat/)).toBeVisible();
+  await expect(
+    dialog.getByRole("link", { name: "Open Portal 2 on How Long To Beat" }),
+  ).toBeVisible();
   await expect(dialog.getByRole("button", { name: /HLTB times/ })).toHaveCount(0);
   await expect(dialog.getByRole("textbox", { name: /HLTB link/ })).toHaveCount(0);
 });
