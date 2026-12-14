@@ -1,7 +1,7 @@
--- v2 HLTB seam: a user-owned HLTB Time row, a bundled factual snapshot, and the opt-in live lookup state.
+-- v2 HLTB seam: an HLTB Time row, a bundled factual snapshot, and the opt-in live lookup state.
 -- No v1 table, column, index, or view is altered; v_games_hltb is additive.
 
--- One row per Game with HLTB Time. Deliberately not a FK: user data survives Library churn.
+-- One row per Game with HLTB Time. Deliberately not a FK: the row survives Library churn.
 CREATE TABLE hltb_times (
     app_id                INTEGER PRIMARY KEY CHECK (app_id > 0),
     hltb_id               INTEGER
