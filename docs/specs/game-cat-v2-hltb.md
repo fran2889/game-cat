@@ -49,8 +49,9 @@ retrieval verdict and specifies the seam that consumes the data.
 5. A read-only detail section and a global clear action.
 6. Five Rule Fields: `hltbMain`, `hltbMainExtras`, `hltbCompletionist`, `hltbConfidence`, and
    `hasHltb`.
-7. A sortable HLTB column, a detail section, and a Settings card with snapshot coverage, paste,
-   lookup, and clear actions. No change to Library cards, Refresh, `/errors`, or onboarding.
+7. A sortable HLTB column, a detail section, and a Settings card with snapshot coverage, snapshot
+   match, live lookup, and clear actions. No change to Library cards, Refresh, `/errors`, or
+   onboarding.
 
 ### 1.2 Non-goals
 
@@ -238,11 +239,11 @@ Time.
 `confidence` is a closed band. It is absent from the API when there is no Match: the `hltb` object
 itself is `null`.
 
-| Band     | Meaning                                                                                                       | Produced in v2 by           |
-| -------- | ------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `exact`  | The link is confirmed: the user entered it, or `profile_steam` confirmed the Steam App ID.                    | Per-Game edit, live lookup  |
-| `high`   | The snapshot's title matched and its release year was exact and unique.                                       | Snapshot match              |
-| `medium` | The values came from a bulk import, a snapshot match with a near or tied year, or an unanchored single title. | Bulk import, snapshot match |
+| Band     | Meaning                                                                                                     | Produced in v2 by |
+| -------- | ----------------------------------------------------------------------------------------------------------- | ----------------- |
+| `exact`  | The link is confirmed: `profile_steam` confirmed the Steam App ID.                                          | Live lookup       |
+| `high`   | The snapshot's title matched and its release year was exact and unique.                                     | Snapshot match    |
+| `medium` | The values came from a snapshot match with a near or tied year, or a single title with no exact Steam year. | Snapshot match    |
 
 - `low` is never stored. A snapshot candidate more than three years away is not written.
 - A live lookup produces `exact` and method `steam_app_id`. It does not store a title-only guess.
@@ -279,7 +280,7 @@ per-Game correction: the only reset is the global clear.
 
 ### 3.5 Orphan retention
 
-`hltb_times.app_id` deliberately has no foreign key to `games`. User-entered HLTB Time survives a
+`hltb_times.app_id` deliberately has no foreign key to `games`. HLTB Time survives a
 Library change that deletes the Game row, and reattaches automatically if the Game returns in a later
 Refresh. An orphan row is invisible: it is excluded from the Library join, from `Status.hltb`, and
 from every list. A `DELETE /api/hltb` clears orphans too. There is no other automatic pruning.
@@ -298,8 +299,8 @@ from every list. A `DELETE /api/hltb` clears orphans too. There is no other auto
 ### 4.1 Migration 0002
 
 ```sql
--- User-supplied HLTB Time. Deliberately not a foreign key: a user annotation survives Library
--- churn and reattaches when the Game returns. It is not Metadata and has no source state.
+-- HLTB Time. Deliberately not a foreign key: the row survives Library churn
+-- and reattaches when the Game returns. It is not Metadata and has no source state.
 CREATE TABLE hltb_times (
     app_id                INTEGER PRIMARY KEY CHECK (app_id > 0),
     hltb_id               INTEGER
@@ -351,9 +352,9 @@ schema" means for the seam: v1 is untouched, and v2 adds its own table.
 - `hltb_id` is HLTB's numeric game ID, positive and at most `2_147_483_647`. It is optional.
 - The three `_minutes` columns hold integer minutes in `1..100_000`. Zero, negative, and missing are
   distinct; only missing is `null`.
-- `confidence` is `exact`, `high`, or `medium`. `high` is reserved for a future automated match; no
-  v2 write path produces it. Missing confidence is expressed by a missing row, never by a row with a
-  null band.
+- `confidence` is `exact`, `high`, or `medium`. The live lookup writes `exact`; the snapshot
+  matcher writes `high` for an exact unique year and `medium` otherwise. Missing confidence is
+  expressed by a missing row, never by a row with a null band.
 - `method` records how the current values were established. It is internal and not exposed by the
   API.
 - `created_at` is Unix seconds at first insert. `updated_at` is Unix seconds of the last value change.
@@ -543,8 +544,8 @@ clear take no body.
 - `withTimes` counts Library Games with a row; `withoutTimes` counts Library Games without one.
   `withTimes + withoutTimes = library.gameCount`. Every row has at least one estimate, so
   `withTimes` is also the number of Games with at least one HLTB Time.
-- `confidence` classifies the `withTimes` Games. `high` counts snapshot matches with an exact year;
-  `medium` counts imports and near/tied snapshot matches.
+- `confidence` classifies the `withTimes` Games. `exact` counts live matches, `high` counts snapshot
+  matches with an exact unique year, and `medium` counts near or tied snapshot matches.
 - `lastUpdatedAt` is the newest `updated_at` among Library Games, or `null`.
 - `dataset` is the seeded snapshot's row count, version, and crawl time, or zeros/nulls when the
   snapshot is unavailable.
@@ -560,19 +561,20 @@ clear take no body.
 
 ### 5.6 Empty and degraded states
 
-| Situation                                | Response                                                                    | UI signal                                  |
-| ---------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------ |
-| No Game has HLTB Time                    | `hltb: null` on every Game; `Status.hltb` zeros                             | "No HLTB times yet" in Settings and detail |
-| A Game has only one estimate             | `HltbTimes` with two `null` members                                         | `—` for the missing estimates              |
-| A snapshot (`medium`) Match              | `HltbTimes` with `confidence: "medium"`                                     | "Unconfirmed" badge                        |
-| No Match for a Game                      | `hltb: null`                                                                | `—`; detail offers Add                     |
-| No match found by a future adapter       | No row for that Game; an existing Match is never cleared by a failed lookup | `—`, never an error banner                 |
-| Import has an invalid entry              | `422 VALIDATION_ERROR`; nothing written                                     | Field-level error lines                    |
-| Import fill finds only existing Games    | `200` with `skipped` equal to `total`                                       | "Already had times"                        |
-| Steam is missing or the Library is empty | `Status.hltb` still counts zero                                             | No HLTB-specific onboarding                |
+| Situation                                | Response                                                                       | UI signal                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| No Game has HLTB Time                    | `hltb: null` on every Game; `Status.hltb` zeros                                | "No HLTB times yet" in Settings and detail              |
+| A Game has only one estimate             | `HltbTimes` with two `null` members                                            | `—` for the missing estimates                           |
+| A snapshot (`medium`) Match              | `HltbTimes` with `confidence: "medium"`                                        | "Unconfirmed" badge                                     |
+| No Match for a Game                      | `hltb: null`                                                                   | "No HLTB times yet" in detail; `—`                      |
+| Live lookup finds no match               | No row for that Game; an existing Match is never cleared by a failed lookup    | `—`, never an error banner                              |
+| Snapshot file missing or malformed       | Startup logs and skips seeding; `POST /api/hltb/match` matches zero            | Settings shows "Snapshot missing"                       |
+| Live lookup rate-limited or blocked      | Run ends `partial`, source records `rate_limited`/`blocked` and `retryAfterAt` | Pause notice; lookup button disabled until the deadline |
+| Steam is missing or the Library is empty | `Status.hltb` still counts zero                                                | No HLTB-specific onboarding                             |
 
-There is no upstream request, so there is no `429`, `403`, `offline`, `blocked`, `rate_limited`, or
-`retry_after_at` state for HLTB. No HLTB failure can make a Game disappear or clear another source.
+A live lookup failure sets the live source's `rate_limited`, `blocked`, or `error` state and may set
+`retry_after_at`, but it never clears an existing Match, makes a Game disappear, or affects another
+source.
 
 ### 5.7 Error codes
 
@@ -615,7 +617,7 @@ VALIDATION_ERROR`, `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`, `400 M
 - `hltbConfidence is "medium"` is the review queue for near or tied snapshot years. It matches only
   Games that have a Match.
 - `hasHltb is false` is the annotation queue: it matches every Game without HLTB Time, whether the
-  user has not annotated it or a future adapter found no match. A `NOT hasHltb is false` is
+  snapshot and live lookup have not filled it or they found no match. A `NOT hasHltb is false` is
   equivalent to `hasHltb is true`; prefer the positive form.
 - There is no `is null` operator. `hasHltb` is the supported way to test for the presence of HLTB
   data; do not emulate it with a time bound.
@@ -645,8 +647,8 @@ The v1 fixture is extended with:
 | 800   | null      | null               | null               | null       |
 | 999   | null      | null               | null               | null       |
 
-The `high` row is seeded directly in the fixture; no v2 API path writes that band. It exercises the
-band so a future adapter needs no test rewrite.
+The `high` row is seeded directly in the fixture so the cases do not depend on a snapshot run; a
+snapshot match can produce the same band in production.
 
 | #   | Rules                                         | Matches            | Proves                              |
 | --- | --------------------------------------------- | ------------------ | ----------------------------------- |
@@ -916,16 +918,16 @@ There is no paste box, no per-Game editor, and no import action.
 
 ### 10.1 Layers
 
-| Layer         | Coverage                                                                                              |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| Migration     | 0002 on a fresh database, 0001 → 0002 upgrade, v1 binary refusal, constraint matrix, snapshot seeding |
-| Unit          | Minute conversion and rounding, URL-to-ID parsing, monotonic validation, import counters              |
-| Rule engine   | Field registry, validation, missing-value behavior, the §6.4 cases, v1 regression                     |
-| API/contract  | `HltbTimes` shapes, all four endpoints, filters, sort, status invariants, error details               |
-| UI (Vitest)   | Read-only detail state, badge text, table column, Rule editor controls, Settings actions              |
-| E2E           | Snapshot match, sort by HLTB, Rule preview, live lookup progress, settings clear                      |
-| Accessibility | axe pass on the detail section and Settings card, keyboard path, live-region counts                   |
-| Perf          | The v1 20,000-Game and 1,300-Game fixtures; the added join must stay inside the budget                |
+| Layer         | Coverage                                                                                                                                                                                      |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Migration     | 0002 on a fresh database, 0001 → 0002 upgrade, v1 binary refusal, constraint matrix, snapshot seeding                                                                                         |
+| Unit          | Minute conversion and rounding, match-key normalization, candidate choice and confidence, snapshot loading and monotonic validation, live token/search/detail parsing, Retry-After and pacing |
+| Rule engine   | Field registry, validation, missing-value behavior, the §6.4 cases, v1 regression                                                                                                             |
+| API/contract  | `HltbTimes` shapes, all four endpoints, filters, sort, status invariants, error details                                                                                                       |
+| UI (Vitest)   | Read-only detail state, badge text, table column, Rule editor controls, Settings actions                                                                                                      |
+| E2E           | Snapshot match, sort by HLTB, Rule preview, live lookup progress, settings clear                                                                                                              |
+| Accessibility | axe pass on the detail section and Settings card, keyboard path, live-region counts                                                                                                           |
+| Perf          | The v1 20,000-Game and 1,300-Game fixtures; the added join must stay inside the budget                                                                                                        |
 
 ### 10.2 Fixtures
 
@@ -953,7 +955,8 @@ HLTB URL constant is used only as an anchor `href`.
   is opt-in, honest-UA, 2 s paced, and never bypasses a challenge, but it is still a deliberate,
   owner-accepted risk. Stop the live path if Ziff Davis objects.
 - **Platform coverage.** A Game whose only HLTB entry is console- or mobile-only is dropped from the
-  snapshot by design. The live lookup can still find it by App ID, or the user can add it by hand.
+  snapshot by design. The live lookup can still find it by App ID; otherwise it stays without HLTB
+  Time.
 - **Snapshot staleness.** The 2026-03-27 crawl ages. A newer snapshot is a data-file replacement; the
   matcher and schema do not change.
 - **Live stability.** The route has been renamed repeatedly. The adapter is replaceable and the rest
@@ -964,9 +967,8 @@ HLTB URL constant is used only as an anchor `href`.
 - **Sparse coverage.** Many Libraries will have zero or few HLTB rows when the snapshot misses and
   the live lookup is not used. The Settings hint and the Rule-editor hint must set the expectation;
   the feature must not look broken when the table column is all `—`.
-- **No correction path.** Without manual entry, a wrong snapshot match can only be cleared globally
-  or replaced by a later snapshot; the confidence badge and the `hltbConfidence` filter are the
-  review path.
+- **No correction path.** A wrong snapshot match can only be cleared globally or replaced by a later
+  snapshot; the confidence badge and the `hltbConfidence` filter are the review path.
 - **Ordering strictness.** HLTB can publish odd triples. The API rejects them, so a future adapter
   must drop an unusable estimate rather than reorder or invent one. If that proves too strict, a new
   decision should relax the CHECK deliberately, not bypass it in code.
@@ -975,8 +977,8 @@ HLTB URL constant is used only as an anchor `href`.
 - **Rounding.** HLTB shows hours, often with two decimals. Minute rounding is deterministic but can
   differ by one minute from another client. The API's integer minutes are the contract; the UI does
   not promise to match HLTB's displayed rounding exactly.
-- **Manual entry cost.** A large Library cannot be annotated quickly. v2 accepts that; a licensed
-  source is the only scalable alternative.
+- **Coverage cost.** A large Library may keep many Games without HLTB Time because the live lookup is
+  paced and opt-in. v2 accepts that; a licensed bulk source is the scalable alternative.
 - **Orphan growth.** A long-lived data directory can accumulate rows for Games that never return.
   They are small and invisible; `DELETE /api/hltb` is the only clean-up. A future "prune orphans"
   action needs its own decision and is not part of the seam.

@@ -1283,8 +1283,8 @@ errors (`RefreshRun.error` and `Status.ownership.error`) use the same shape but 
     "confidence": { "exact": 30, "high": 8, "medium": 4 },
     "lastUpdatedAt": "2026-12-13T10:00:00Z",
     "dataset": {
-      "rows": 56963,
-      "version": "2026-03-27-v1",
+      "rows": 41467,
+      "version": "2026-03-27-v2",
       "crawledAt": "2026-03-27T10:06:13Z"
     },
     "source": {
