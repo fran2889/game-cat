@@ -133,44 +133,20 @@ export function SteamCollectionView() {
           </Text>
           {summary.isDynamic && (
             <Badge variant="light" tt="none">
-              Dynamic
+              dynamic · best effort
             </Badge>
           )}
         </Group>
+        {summary.isDynamic && summary.unappliedCriteria.length > 0 && (
+          <Text size="xs" c="gray.5">
+            Not applied: {summary.unappliedCriteria.join(", ")}.
+          </Text>
+        )}
       </Stack>
     </Box>
   );
 
-  if (summary.isDynamic) {
-    return (
-      <Stack component="section" aria-labelledby="collection-heading" gap="md">
-        {header}
-        <Paper
-          component="section"
-          aria-labelledby="dynamic-collection-heading"
-          p="lg"
-          radius="md"
-          withBorder
-        >
-          <Stack gap="sm">
-            <Title order={2} id="dynamic-collection-heading">
-              Steam computes this Collection
-            </Title>
-            <Text c="gray.5">
-              Steam computes this Collection&apos;s membership. game-cat treats dynamic Collections
-              as opaque metadata in v1.
-            </Text>
-            <Text c="gray.5">
-              There is no stored member list and no game count, and this Collection never
-              contributes matches to the steamCollection Rule Field.
-            </Text>
-          </Stack>
-        </Paper>
-      </Stack>
-    );
-  }
-
-  const totalItems = members?.pagination.totalItems ?? summary.gameCount ?? 0;
+  const totalItems = members?.pagination.totalItems ?? summary.gameCount;
   const totalPages = members?.pagination.totalPages ?? 0;
   const dataAsOf = members?.meta.dataAsOf ?? null;
   const rows = members?.data ?? [];
@@ -203,7 +179,7 @@ export function SteamCollectionView() {
               <Title order={2} id="empty-collection-heading">
                 This Steam Collection is empty
               </Title>
-              <Text c="gray.5">Steam returned no static members for this Collection.</Text>
+              <Text c="gray.5">This Collection has no members in the current Library.</Text>
             </Stack>
           </Paper>
         </>

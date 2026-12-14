@@ -1,13 +1,18 @@
 import type BetterSqlite3 from "better-sqlite3";
 import { sql } from "kysely";
 import type {
-  GameSummary,
   SteamCollectionGamesResponse,
   SteamCollectionKind,
   SteamCollectionSummary,
   SteamCollectionsResponse,
 } from "../../shared/types.ts";
 import { allSync, firstSync, queryFor } from "../db/query.ts";
+import {
+  evaluateMembership,
+  readMembershipSnapshot,
+  type MembershipCollection,
+  type MembershipSnapshot,
+} from "./best-effort-membership.ts";
 import { pagination } from "./pagination.ts";
 import {
   applyGameOrder,
@@ -18,18 +23,26 @@ import {
   type GamesRow,
   type GameSort,
 } from "./games.ts";
+import { pageMatches } from "./rule-library.ts";
 
 /**
  * Read-only queries over the mirrored Steam Collections (spec §4.3, §7.5).
  * Nothing here writes, and `filter_spec_json` never reaches a response.
  */
 
-interface CollectionRow {
+interface CollectionDbRow {
   id: string;
   name: string;
   kind: SteamCollectionKind;
   is_dynamic: number;
+  filter_spec_json: string | null;
+  raw_value_json: string;
   game_count: number;
+}
+
+interface CollectionRow extends MembershipCollection {
+  isDynamic: boolean;
+  gameCount: number;
 }
 
 export interface SteamCollectionsQuery {
@@ -42,15 +55,67 @@ export interface SteamCollectionGamesQuery extends SteamCollectionsQuery {
   order: GameOrder;
 }
 
-function toSummary(row: CollectionRow): SteamCollectionSummary {
+function fromDb(row: CollectionDbRow): CollectionRow {
+  const isDynamic = row.is_dynamic === 1;
   return {
     id: row.id,
     name: row.name,
     kind: row.kind,
-    isDynamic: row.is_dynamic === 1,
-    gameCount: row.is_dynamic === 1 ? null : row.game_count,
+    isDynamic,
+    filterSpecJson: row.filter_spec_json,
+    rawValueJson: row.raw_value_json,
+    gameCount: Number(row.game_count),
   };
 }
+
+function toMembershipCollection(row: CollectionRow): MembershipCollection {
+  return {
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    isDynamic: row.isDynamic,
+    filterSpecJson: row.filterSpecJson,
+    rawValueJson: row.rawValueJson,
+  };
+}
+
+function toSummary(row: CollectionRow, snapshot: () => MembershipSnapshot): SteamCollectionSummary {
+  if (!row.isDynamic) {
+    return {
+      id: row.id,
+      name: row.name,
+      kind: row.kind,
+      isDynamic: false,
+      gameCount: row.gameCount,
+      unappliedCriteria: [],
+    };
+  }
+  const membership = evaluateMembership(snapshot(), toMembershipCollection(row));
+  return {
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    isDynamic: true,
+    gameCount: membership.count,
+    unappliedCriteria: membership.unappliedCriteria,
+  };
+}
+
+const COLLECTION_SELECT = (db: BetterSqlite3.Database) =>
+  queryFor(db)
+    .selectFrom("steam_collections as c")
+    .select([
+      "c.id as id",
+      "c.name as name",
+      "c.kind as kind",
+      "c.is_dynamic as is_dynamic",
+      "c.filter_spec_json as filter_spec_json",
+      "c.raw_value_json as raw_value_json",
+    ])
+    .select(
+      sql<number>`(SELECT COUNT(*) FROM steam_collection_games g
+        WHERE g.steam_collection_id = c.id)`.as("game_count"),
+    );
 
 export class SteamCollectionsRepository {
   constructor(private readonly db: BetterSqlite3.Database) {}
@@ -64,41 +129,53 @@ export class SteamCollectionsRepository {
         .compile(),
     );
     const total = Number(count?.count ?? 0);
-    const rows = allSync<CollectionRow>(
+    const rows = allSync<CollectionDbRow>(
       this.db,
-      queryFor(this.db)
-        .selectFrom("steam_collections as c")
-        .select(["c.id as id", "c.name as name", "c.kind as kind", "c.is_dynamic as is_dynamic"])
-        .select(
-          sql<number>`(SELECT COUNT(*) FROM steam_collection_games g
-            WHERE g.steam_collection_id = c.id)`.as("game_count"),
-        )
+      COLLECTION_SELECT(this.db)
         .orderBy("c.name", "asc")
         .orderBy("c.id", "asc")
         .limit(query.pageSize)
         .offset((query.page - 1) * query.pageSize)
         .compile(),
-    );
+    ).map(fromDb);
+
+    let snapshot: MembershipSnapshot | null = null;
+    const snapshotFor = (): MembershipSnapshot => (snapshot ??= readMembershipSnapshot(this.db));
 
     return {
-      data: rows.map(toSummary),
+      data: rows.map((row) => toSummary(row, snapshotFor)),
       pagination: pagination(query.page, query.pageSize, total),
     };
   }
 
   get(id: string): SteamCollectionSummary | null {
-    return this.read(id);
+    const row = this.readRow(id);
+    if (row === null) {
+      return null;
+    }
+    let snapshot: MembershipSnapshot | null = null;
+    return toSummary(row, () => (snapshot ??= readMembershipSnapshot(this.db)));
   }
 
   games(id: string, query: SteamCollectionGamesQuery): SteamCollectionGamesResponse | null {
-    const summary = this.read(id);
-    if (summary === null) {
+    const row = this.readRow(id);
+    if (row === null) {
       return null;
     }
-    if (summary.isDynamic) {
+    if (row.isDynamic) {
+      const snapshot = readMembershipSnapshot(this.db);
+      const membership = evaluateMembership(snapshot, toMembershipCollection(row));
+      const matched = snapshot.games
+        .filter((game) => membership.appIdSet.has(game.row.app_id))
+        .map((game) => game.row);
+      const paged = pageMatches(this.db, matched, {
+        page: query.page,
+        pageSize: query.pageSize,
+        sort: query.sort,
+        order: query.order,
+      });
       return {
-        data: [],
-        pagination: pagination(query.page, query.pageSize, 0),
+        ...paged,
         meta: { dataAsOf: readDataAsOf(this.db), dynamic: true },
       };
     }
@@ -141,19 +218,11 @@ export class SteamCollectionsRepository {
     };
   }
 
-  private read(id: string): SteamCollectionSummary | null {
-    const row = firstSync<CollectionRow>(
+  private readRow(id: string): CollectionRow | null {
+    const row = firstSync<CollectionDbRow>(
       this.db,
-      queryFor(this.db)
-        .selectFrom("steam_collections as c")
-        .select(["c.id as id", "c.name as name", "c.kind as kind", "c.is_dynamic as is_dynamic"])
-        .select(
-          sql<number>`(SELECT COUNT(*) FROM steam_collection_games g
-            WHERE g.steam_collection_id = c.id)`.as("game_count"),
-        )
-        .where("c.id", "=", id)
-        .compile(),
+      COLLECTION_SELECT(this.db).where("c.id", "=", id).compile(),
     );
-    return row === undefined ? null : toSummary(row);
+    return row === undefined ? null : fromDb(row);
   }
 }
