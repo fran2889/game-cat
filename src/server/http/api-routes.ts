@@ -135,6 +135,25 @@ async function rejectCoercedRefreshFields(request: FastifyRequest): Promise<void
   }
 }
 
+/** HLTB lookup appIds must stay real positive integers before ajv can coerce them. */
+async function rejectCoercedHltbLookupFields(request: FastifyRequest): Promise<void> {
+  const body = request.body;
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return;
+  }
+  const record = body as Record<string, unknown>;
+  if (!("appIds" in record)) {
+    return;
+  }
+  const appIds = record.appIds;
+  if (
+    !Array.isArray(appIds) ||
+    appIds.some((entry) => typeof entry !== "number" || !Number.isSafeInteger(entry) || entry <= 0)
+  ) {
+    throw validationError({ appIds: "must contain positive integer App IDs" }, "body");
+  }
+}
+
 /** Rule semantics stay with the shared validator; this only collects its errors. */
 function validatedRules(value: unknown, fieldErrors: Record<string, string>): Rule[] {
   const validated = validateRules(value);
@@ -544,6 +563,7 @@ export function registerApiRoutes(app: FastifyInstance, options: ApiRoutesOption
       "/api/hltb/lookup",
       {
         schema: { body: hltbLookupBodySchema, response: { 202: hltbLookupRunResponseSchema } },
+        preValidation: rejectCoercedHltbLookupFields,
       },
       async (request, reply) => {
         const run = hltb.startLookup(request.body?.appIds);

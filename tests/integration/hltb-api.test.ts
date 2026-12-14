@@ -489,4 +489,475 @@ describe("HLTB dataset matching and API", () => {
       .get() as { retry_after_at: number | null };
     expect(row.retry_after_at).toBeNull();
   });
+
+  it("returns HltbTimes on list and detail without exposing method", async () => {
+    const { app, db } = harness();
+    const list = await get(app, "/api/games?pageSize=200&sort=appId&order=asc");
+    const listBody = list.json() as {
+      data: Array<{
+        appId: number;
+        hltb: Record<string, unknown> | null;
+      }>;
+    };
+    const portal = listBody.data.find((game) => game.appId === 620);
+    expect(portal?.hltb).toEqual({
+      mainStoryMinutes: 512,
+      mainExtrasMinutes: null,
+      completionistMinutes: null,
+      confidence: "high",
+      hltbId: 7231,
+      hltbUrl: "https://howlongtobeat.com/game/7231",
+      updatedAt: expect.any(String),
+    });
+    expect(portal?.hltb).not.toHaveProperty("method");
+    expect(Number.isInteger(portal?.hltb?.mainStoryMinutes)).toBe(true);
+    expect(listBody.data.find((game) => game.appId === 700)?.hltb).toBeNull();
+
+    db.raw
+      .prepare(
+        `INSERT INTO hltb_times
+           (app_id, hltb_id, main_story_minutes, confidence, method, created_at, updated_at)
+         VALUES (700, NULL, 60, 'medium', 'dataset', 10, 10)`,
+      )
+      .run();
+    const detail = await get(app, "/api/games/700");
+    const detailBody = detail.json() as {
+      data: {
+        hltb: {
+          mainStoryMinutes: number;
+          mainExtrasMinutes: number | null;
+          completionistMinutes: number | null;
+          confidence: string;
+          hltbId: number | null;
+          hltbUrl: string | null;
+        };
+      };
+    };
+    expect(detailBody.data.hltb).toMatchObject({
+      mainStoryMinutes: 60,
+      mainExtrasMinutes: null,
+      completionistMinutes: null,
+      confidence: "medium",
+      hltbId: null,
+      hltbUrl: null,
+    });
+    expect(detailBody.data.hltb).not.toHaveProperty("method");
+  });
+
+  it("filters and sorts by HLTB values with nulls last and an App ID tiebreaker", async () => {
+    const { app, db, hltb } = harness();
+    seedGame(db, 730, "Portal 2", 2011);
+    seedGame(db, 800, "Unknown Title", 2020);
+    seedDataset(db, [{ key: "mystery game", year: 2022, id: 9001, main: 60 }]);
+    expect(hltb.matchLibrary()).toEqual({ considered: 3, matched: 2 });
+
+    const asc = (await get(app, "/api/games?sort=hltbMain&order=asc&pageSize=200")).json() as {
+      data: Array<{ appId: number; hltb: { mainStoryMinutes: number } | null }>;
+    };
+    expect(asc.data.map((game) => game.appId)).toEqual([700, 620, 730, 800]);
+    expect(asc.data.map((game) => game.hltb?.mainStoryMinutes ?? null)).toEqual([
+      60,
+      512,
+      512,
+      null,
+    ]);
+
+    const desc = (await get(app, "/api/games?sort=hltbMain&order=desc&pageSize=200")).json() as {
+      data: Array<{ appId: number }>;
+    };
+    expect(desc.data.map((game) => game.appId)).toEqual([620, 730, 700, 800]);
+
+    const high = (await get(app, "/api/games?hltbConfidence=high&pageSize=200")).json() as {
+      data: Array<{ appId: number }>;
+    };
+    expect(high.data.map((game) => game.appId).sort((a, b) => a - b)).toEqual([620, 730]);
+
+    const medium = (await get(app, "/api/games?hltbConfidence=medium&pageSize=200")).json() as {
+      data: Array<{ appId: number }>;
+    };
+    expect(medium.data.map((game) => game.appId)).toEqual([700]);
+
+    const hasTrue = (await get(app, "/api/games?hasHltb=true&pageSize=200")).json() as {
+      data: Array<{ appId: number }>;
+    };
+    expect(hasTrue.data.map((game) => game.appId).sort((a, b) => a - b)).toEqual([620, 700, 730]);
+
+    const hasFalse = (await get(app, "/api/games?hasHltb=false&pageSize=200")).json() as {
+      data: Array<{ appId: number }>;
+    };
+    expect(hasFalse.data.map((game) => game.appId)).toEqual([800]);
+
+    const empty = await get(app, "/api/games?hasHltb=false&hltbConfidence=medium");
+    expect(empty.statusCode).toBe(200);
+    expect((empty.json() as { data: unknown[] }).data).toEqual([]);
+  });
+
+  it("keeps Status.hltb invariants, excludes orphans, and leaves the five v1 sources", async () => {
+    const { app, db, hltb } = harness();
+    db.raw
+      .prepare(
+        `INSERT INTO hltb_times
+           (app_id, hltb_id, main_story_minutes, confidence, method, created_at, updated_at)
+         VALUES (9999, 9999, 300, 'exact', 'steam_app_id', 50, 50)`,
+      )
+      .run();
+    seedGame(db, 730, "Unknown Title", 2020);
+    expect(hltb.status().withTimes).toBe(1);
+    const portalUpdatedAt = (
+      db.raw.prepare("SELECT updated_at FROM hltb_times WHERE app_id = 620").get() as {
+        updated_at: number;
+      }
+    ).updated_at;
+    expect(hltb.status().lastUpdatedAt).toBe(
+      new Date(portalUpdatedAt * 1_000).toISOString().replace(".000Z", "Z"),
+    );
+
+    const status = (await get(app, "/api/status")).json() as {
+      data: {
+        library: { gameCount: number };
+        sources: unknown[];
+        hltb: {
+          withTimes: number;
+          withoutTimes: number;
+          confidence: { exact: number; high: number; medium: number };
+          lastUpdatedAt: string | null;
+          dataset: { rows: number; version: string | null; crawledAt: string | null };
+          source: { status: string };
+          activeLookup: unknown;
+          lastLookup: unknown;
+        };
+      };
+    };
+    expect(status.data.sources).toHaveLength(5);
+    expect(status.data.hltb.withTimes + status.data.hltb.withoutTimes).toBe(
+      status.data.library.gameCount,
+    );
+    const { exact, high, medium } = status.data.hltb.confidence;
+    expect(exact + high + medium).toBe(status.data.hltb.withTimes);
+    expect(status.data.hltb).toMatchObject({
+      withTimes: 1,
+      withoutTimes: 2,
+      confidence: { exact: 0, high: 1, medium: 0 },
+      source: { status: "unknown" },
+      activeLookup: null,
+      lastLookup: null,
+    });
+  });
+
+  it("matches from the snapshot endpoint and reports idempotent counts", async () => {
+    const { app, db } = harness();
+    seedGame(db, 730, "Portal 2", 2011);
+    const first = await app.inject({
+      method: "POST",
+      url: "/api/hltb/match",
+      headers: { host: HOST, "content-type": "application/json" },
+      payload: {},
+    });
+    expect(first.statusCode).toBe(200);
+    expect(first.json()).toEqual({ data: { considered: 2, matched: 1 } });
+    const second = await app.inject({
+      method: "POST",
+      url: "/api/hltb/match",
+      headers: { host: HOST, "content-type": "application/json" },
+      payload: {},
+    });
+    expect(second.statusCode).toBe(200);
+    expect(second.json()).toEqual({ data: { considered: 1, matched: 0 } });
+  });
+
+  it("clears every HLTB row including orphans and is idempotent", async () => {
+    const { app, db } = harness();
+    db.raw
+      .prepare(
+        `INSERT INTO hltb_times
+           (app_id, hltb_id, main_story_minutes, confidence, method, created_at, updated_at)
+         VALUES (9999, 9999, 300, 'exact', 'steam_app_id', 50, 50)`,
+      )
+      .run();
+    const first = await app.inject({
+      method: "DELETE",
+      url: "/api/hltb",
+      headers: { host: HOST },
+    });
+    expect(first.statusCode).toBe(204);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM hltb_times").get()).toEqual({ n: 0 });
+    const again = await app.inject({
+      method: "DELETE",
+      url: "/api/hltb",
+      headers: { host: HOST },
+    });
+    expect(again.statusCode).toBe(204);
+
+    const status = (await get(app, "/api/status")).json() as {
+      data: { hltb: { withTimes: number; withoutTimes: number; confidence: object } };
+    };
+    expect(status.data.hltb).toMatchObject({
+      withTimes: 0,
+      withoutTimes: 2,
+      confidence: { exact: 0, high: 0, medium: 0 },
+    });
+    const detail = await get(app, "/api/games/620");
+    expect((detail.json() as { data: { hltb: unknown } }).data.hltb).toBeNull();
+  });
+
+  it("validates lookup appIds and returns 404 for unknown lookup runs", async () => {
+    const { app } = harness({ live: true });
+    const invalidPayloads: unknown[] = [
+      { appIds: [] },
+      { appIds: [700, 700] },
+      { appIds: [0] },
+      { appIds: ["700"] },
+      { appIds: [null] },
+      { appIds: [700.5] },
+      { appIds: [true] },
+      { appIds: Array.from({ length: 5_001 }, (_, index) => index + 1) },
+    ];
+    for (const payload of invalidPayloads) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/hltb/lookup",
+        headers: { host: HOST },
+        payload: payload as object,
+      });
+      expect(response.statusCode, JSON.stringify(payload).slice(0, 80)).toBe(422);
+      expect((response.json() as { error: { code: string } }).error.code).toBe("VALIDATION_ERROR");
+    }
+    for (const id of ["0", "abc", "999999"]) {
+      const response = await get(app, `/api/hltb/lookup/${id}`);
+      expect(response.statusCode, id).toBe(404);
+      expect((response.json() as { error: { code: string } }).error.code).toBe("NOT_FOUND");
+    }
+  });
+
+  it("rejects a second run while one is active and selects only missing Games by default", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { app, hltb } = harness({ live: true, liveGate: gate });
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: {},
+    });
+    expect(started.statusCode).toBe(202);
+    const run = (started.json() as { data: { id: string; total: number } }).data;
+    expect(run.total).toBe(1);
+    const location = started.headers.location;
+    expect(location).toBe(`/api/hltb/lookup/${run.id}`);
+
+    const second = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700] },
+    });
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toMatchObject({ error: { code: "HLTB_LOOKUP_IN_PROGRESS" } });
+
+    release();
+    await hltb.whenIdle();
+    const finished = await get(app, location!);
+    expect(finished.json()).toMatchObject({ data: { status: "succeeded", done: 1, matched: 1 } });
+  });
+
+  it("records a no-match as unmatched and leaves the Game without a row", async () => {
+    const source = new HltbLiveSource({
+      sleep: () => Promise.resolve(),
+      nowMs: () => 0,
+      fetch: (input) => {
+        const url = String(input);
+        if (url.includes("/init")) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ token: "t" }), {
+              headers: { "content-type": "application/json" },
+            }),
+          );
+        }
+        if (url.endsWith("/api/search/site")) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ data: [{ game_id: 42, game_type: "game" }] }), {
+              headers: { "content-type": "application/json" },
+            }),
+          );
+        }
+        const data = {
+          props: {
+            pageProps: {
+              game: { data: { game: { profile_steam: 999, comp_main: 3600 } } },
+            },
+          },
+        };
+        return Promise.resolve(
+          new Response(
+            `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script>`,
+            { headers: { "content-type": "text/html" } },
+          ),
+        );
+      },
+    });
+    const { app, db, hltb } = harness({ liveSource: source });
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700] },
+    });
+    const run = (started.json() as { data: { id: string } }).data;
+    await hltb.whenIdle();
+    expect(await get(app, `/api/hltb/lookup/${run.id}`)).toMatchObject({
+      statusCode: 200,
+    });
+    expect((await get(app, `/api/hltb/lookup/${run.id}`)).json()).toMatchObject({
+      data: { status: "succeeded", done: 1, matched: 0, unmatched: 1, failed: 0 },
+    });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM hltb_times WHERE app_id = 700").get()).toEqual(
+      {
+        n: 0,
+      },
+    );
+  });
+
+  it("stops after five consecutive transport failures as partial with a source error", async () => {
+    const source = new HltbLiveSource({
+      sleep: () => Promise.resolve(),
+      nowMs: () => 0,
+      fetch: () => Promise.resolve(new Response("", { status: 500 })),
+    });
+    const { app, db, hltb } = harness({ liveSource: source });
+    for (const appId of [701, 702, 703, 704]) {
+      seedGame(db, appId, `Unavailable ${appId}`, 2020);
+    }
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700, 701, 702, 703, 704] },
+    });
+    const run = (started.json() as { data: { id: string } }).data;
+    await hltb.whenIdle();
+    const finished = (await get(app, `/api/hltb/lookup/${run.id}`)).json();
+    expect(finished).toMatchObject({
+      data: {
+        status: "partial",
+        total: 5,
+        done: 5,
+        failed: 5,
+        matched: 0,
+        unmatched: 0,
+        error: { code: "HLTB_UNAVAILABLE" },
+      },
+    });
+    const status = (await get(app, "/api/status")).json() as {
+      data: {
+        hltb: { source: { status: string; retryAfterAt: string | null; lastError: string } };
+      };
+    };
+    expect(status.data.hltb.source).toMatchObject({
+      status: "error",
+      retryAfterAt: null,
+      lastError: expect.any(String),
+    });
+  });
+
+  it("reports progress after every Game while the next request is in flight", async () => {
+    let releaseSecond!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    let searches = 0;
+    const source = new HltbLiveSource({
+      sleep: () => Promise.resolve(),
+      nowMs: () => 0,
+      fetch: async (input) => {
+        const url = String(input);
+        if (url.includes("/init")) {
+          return new Response(JSON.stringify({ token: "t" }), {
+            headers: { "content-type": "application/json" },
+          });
+        }
+        if (url.endsWith("/api/search/site")) {
+          searches += 1;
+          if (searches === 2) {
+            await secondGate;
+            return new Response(JSON.stringify({ data: [] }), {
+              headers: { "content-type": "application/json" },
+            });
+          }
+          return new Response(
+            JSON.stringify({
+              data: [{ game_id: 42, game_type: "game", comp_main: 3600 }],
+            }),
+            { headers: { "content-type": "application/json" } },
+          );
+        }
+        const data = {
+          props: {
+            pageProps: {
+              game: {
+                data: {
+                  game: { profile_steam: 700, comp_main: 3600, comp_plus: 5400, comp_100: 7200 },
+                },
+              },
+            },
+          },
+        };
+        return new Response(
+          `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script>`,
+          { headers: { "content-type": "text/html" } },
+        );
+      },
+    });
+    const { app, db, hltb } = harness({ liveSource: source });
+    seedGame(db, 701, "Another Game", 2020);
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700, 701] },
+    });
+    const run = (started.json() as { data: { id: string } }).data;
+
+    let progress: unknown;
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      progress = (await get(app, `/api/hltb/lookup/${run.id}`)).json();
+      if ((progress as { data: { done: number } }).data.done === 1) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(progress).toMatchObject({
+      data: { status: "running", total: 2, done: 1, matched: 1, unmatched: 0, failed: 0 },
+    });
+    expect(db.raw.prepare("SELECT hltb_id FROM hltb_times WHERE app_id = 700").get()).toEqual({
+      hltb_id: 42,
+    });
+
+    releaseSecond();
+    await hltb.whenIdle();
+    expect((await get(app, `/api/hltb/lookup/${run.id}`)).json()).toMatchObject({
+      data: { status: "succeeded", total: 2, done: 2, matched: 1, unmatched: 1, failed: 0 },
+    });
+  });
+
+  it("marks queued and running runs INTERRUPTED on startup", () => {
+    const { db } = harness();
+    db.raw
+      .prepare("INSERT INTO hltb_lookup_runs (status, started_at, total) VALUES ('queued', 10, 2)")
+      .run();
+    db.raw
+      .prepare("INSERT INTO hltb_lookup_runs (status, started_at, total) VALUES ('running', 20, 2)")
+      .run();
+    const service = new HltbService({ db: db.raw, datasetPath: null, now: () => 100 });
+    service.initialize();
+    expect(
+      db.raw
+        .prepare("SELECT status, error_code, finished_at FROM hltb_lookup_runs ORDER BY id")
+        .all(),
+    ).toEqual([
+      { status: "failed", error_code: "INTERRUPTED", finished_at: 100 },
+      { status: "failed", error_code: "INTERRUPTED", finished_at: 100 },
+    ]);
+  });
 });
