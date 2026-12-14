@@ -280,6 +280,9 @@ test("the top bar breadcrumb shows the editor's name and live rule and match cou
 
   await page.getByRole("textbox", { name: "Name" }).fill("Breadcrumb draft");
   await expect(crumb).toContainText("Breadcrumb draft");
+  // The editor section is named by its own heading, which follows the draft
+  // too, so the breadcrumb and the section label agree.
+  await expect(page.getByRole("region", { name: "Breadcrumb draft" })).toBeVisible();
 
   await page.getByRole("button", { name: "Add rule" }).click();
   // An empty rule is invalid, so the crumb stops claiming a match count.
