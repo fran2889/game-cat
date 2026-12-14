@@ -772,7 +772,7 @@ There is no paste box, no per-Game editor, and no import action.
 - Serial pacing is at least 2,000 ms between every request, including the token. `429` honors
   `Retry-After` (otherwise 60 s) and stops the run `partial`; `403` or the client-challenge page stops
   it `blocked` for 15 minutes; five consecutive transport failures stop it `partial`.
-- The run updates `hltb_lookup_runs` at most every 25 Games. `close()` signals the loop to stop; the
+- The run updates `hltb_lookup_runs` after every Game, so the progress poll moves at the lookup pace. `close()` signals the loop to stop; the
   next startup marks a still-running record `INTERRUPTED`.
 - The live path uses an honest `game-cat/<version> (local Steam library app)` User-Agent. It never
   impersonates a browser, follows a redirect off `howlongtobeat.com`, or retries a challenge.

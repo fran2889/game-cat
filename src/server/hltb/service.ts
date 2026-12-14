@@ -405,14 +405,14 @@ export class HltbService {
           unmatched += 1;
         }
         done += 1;
-        if (done % 25 === 0) {
-          this.db
-            .prepare(
-              `UPDATE hltb_lookup_runs SET done = ?, matched = ?, unmatched = ?, failed = ?
-               WHERE id = ?`,
-            )
-            .run(done, matched, unmatched, failed, id);
-        }
+        // One small row update per Game. A live lookup is paced at seconds per Game, so the
+        // Refresh engine's 25-item batching would hide progress for minutes.
+        this.db
+          .prepare(
+            `UPDATE hltb_lookup_runs SET done = ?, matched = ?, unmatched = ?, failed = ?
+             WHERE id = ?`,
+          )
+          .run(done, matched, unmatched, failed, id);
       }
       finish(failed === 0 ? "succeeded" : "partial");
     } catch (error) {
