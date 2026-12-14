@@ -389,7 +389,9 @@ function HltbSettingsCard({
     if (
       lookupId !== null &&
       lookup !== null &&
-      (lookup.status === "succeeded" || lookup.status === "partial" || lookup.status === "failed") &&
+      (lookup.status === "succeeded" ||
+        lookup.status === "partial" ||
+        lookup.status === "failed") &&
       finishedLookupId.current !== lookupId
     ) {
       finishedLookupId.current = lookupId;
@@ -492,8 +494,9 @@ function HltbSettingsCard({
               <Text size="sm">Likely match {hltb.confidence.high}</Text>
               <Text size="sm">Unconfirmed {hltb.confidence.medium}</Text>
               <Text size="sm" c="gray.5">
-                Snapshot {hltb.dataset.rows.toLocaleString()} rows
-                {hltb.dataset.version === null ? "" : ` · ${hltb.dataset.version}`}
+                {hltb.dataset.version === null && hltb.dataset.rows === 0
+                  ? "Snapshot missing"
+                  : `Snapshot ${hltb.dataset.rows.toLocaleString()} rows · ${hltb.dataset.version}`}
               </Text>
             </Group>
 
@@ -513,7 +516,7 @@ function HltbSettingsCard({
             {lookup !== null && (
               <Text size="sm" role="status">
                 Lookup {lookup.status}: {lookup.done} of {lookup.total} · matched {lookup.matched} ·
-                unmatched {lookup.unmatched}
+                unmatched {lookup.unmatched} · failed {lookup.failed}
               </Text>
             )}
 
