@@ -11,7 +11,7 @@ import {
 } from "./games.ts";
 import { allSync, queryFor } from "../db/query.ts";
 import {
-  evaluateMembership,
+  evaluateMemberships,
   readDynamicCollections,
   readMembershipSnapshot,
 } from "./best-effort-membership.ts";
@@ -171,8 +171,13 @@ export function readLibrary(db: BetterSqlite3.Database): RuleLibrary {
     collections.set(row.app_id, ids);
   }
 
-  for (const collection of readDynamicCollections(db)) {
-    const dynamicMembership = evaluateMembership(snapshot, collection);
+  const dynamicCollections = readDynamicCollections(db);
+  const dynamicMemberships = evaluateMemberships(snapshot, dynamicCollections);
+  for (const collection of dynamicCollections) {
+    const dynamicMembership = dynamicMemberships.get(collection.id);
+    if (dynamicMembership === undefined) {
+      throw new Error(`Membership for Steam Collection ${collection.id} was not evaluated.`);
+    }
     for (const appId of dynamicMembership.appIds) {
       const ids = collections.get(appId) ?? [];
       ids.push(collection.id);

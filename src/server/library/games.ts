@@ -18,9 +18,10 @@ import type { DatabaseSchema } from "../db/schema.ts";
 import { METADATA_SOURCE_NAMES } from "../../shared/types.ts";
 import { toIsoTimestamp as toIso } from "../timestamps.ts";
 import {
-  evaluateMembership,
-  readMembershipSnapshot,
-  type MembershipSnapshot,
+  evaluateMemberships,
+  readMembershipSnapshotForGame,
+  type CollectionMembership,
+  type MembershipCollection,
 } from "./best-effort-membership.ts";
 import { pagination } from "./pagination.ts";
 
@@ -529,25 +530,27 @@ export class GamesRepository {
         .orderBy("c.id", "asc")
         .compile(),
     );
-    let snapshot: MembershipSnapshot | null = null;
-    const collections: Array<{ id: string; name: string; kind: string }> = [];
-    for (const row of rows) {
-      if (row.is_dynamic !== 1) {
-        if (staticMembership.has(row.id)) {
-          collections.push({ id: row.id, name: row.name, kind: row.kind });
-        }
-        continue;
-      }
-      snapshot ??= readMembershipSnapshot(this.db);
-      const membership = evaluateMembership(snapshot, {
+    const dynamicCollections: MembershipCollection[] = rows
+      .filter((row) => row.is_dynamic === 1)
+      .map((row) => ({
         id: row.id,
         name: row.name,
         kind: row.kind as SteamCollectionKind,
         isDynamic: true,
         filterSpecJson: row.filter_spec_json,
         rawValueJson: row.raw_value_json,
-      });
-      if (membership.appIdSet.has(appId)) {
+      }));
+    const dynamicMemberships =
+      dynamicCollections.length === 0
+        ? new Map<string, CollectionMembership>()
+        : evaluateMemberships(readMembershipSnapshotForGame(this.db, appId), dynamicCollections);
+    const collections: Array<{ id: string; name: string; kind: string }> = [];
+    for (const row of rows) {
+      const includes =
+        row.is_dynamic === 1
+          ? (dynamicMemberships.get(row.id)?.appIdSet.has(appId) ?? false)
+          : staticMembership.has(row.id);
+      if (includes) {
         collections.push({ id: row.id, name: row.name, kind: row.kind });
       }
     }
