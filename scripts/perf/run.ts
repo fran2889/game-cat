@@ -137,8 +137,16 @@ interface SteamCollectionsListBody {
 }
 
 interface SteamCollectionGamesBody {
+  data: Array<{ appId: number }>;
   pagination: { totalItems: number };
   meta: { dynamic: boolean };
+}
+
+interface GameDetailBody {
+  data: {
+    appId: number;
+    steamCollections: Array<{ id: string }>;
+  };
 }
 
 function dynamicSummary(body: SteamCollectionsListBody, id: string): SteamCollectionSummaryBody {
@@ -161,6 +169,80 @@ function collectionGamesUrl(server: RunningServer, id: string): string {
     `api/steam-collections/${encodeURIComponent(id)}/games?page=1&pageSize=60`,
     server.url,
   ).toString();
+}
+
+async function assertGameDetailMembership(
+  server: RunningServer,
+  collectionId: string,
+  expectedCount: number,
+): Promise<void> {
+  const members = await jsonRequest<SteamCollectionGamesBody>(
+    collectionGamesUrl(server, collectionId),
+  );
+  if (!members.meta.dynamic || members.pagination.totalItems !== expectedCount) {
+    throw new Error(
+      `Dynamic member list totalItems ${members.pagination.totalItems}, summary count ${expectedCount}`,
+    );
+  }
+  const member = members.data[0];
+  if (member === undefined) {
+    throw new Error(`Dynamic Collection ${collectionId} unexpectedly returned no members`);
+  }
+  const detail = await jsonRequest<GameDetailBody>(
+    new URL(`api/games/${member.appId}`, server.url).toString(),
+  );
+  if (!detail.data.steamCollections.some((collection) => collection.id === collectionId)) {
+    throw new Error(`Game detail for ${member.appId} omitted dynamic Collection ${collectionId}`);
+  }
+}
+
+interface CollectionBudgetOptions {
+  name: string;
+  budgetMs: number;
+  server: RunningServer;
+  mixedCount: number;
+  warmup: number;
+  iterations: number;
+}
+
+function collectionSummarySpec(options: CollectionBudgetOptions): MeasurementSpec {
+  return {
+    name: options.name,
+    budgetMs: options.budgetMs,
+    run: async () =>
+      timeAsync(options.warmup, options.iterations, async () => {
+        const body = await jsonRequest<SteamCollectionsListBody>(summaryListUrl(options.server));
+        if (body.data.length !== PERF_STEAM_COLLECTIONS.length) {
+          throw new Error(
+            `GET /api/steam-collections returned ${body.data.length} Collections, expected ${PERF_STEAM_COLLECTIONS.length}`,
+          );
+        }
+        if (
+          dynamicSummary(body, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps).gameCount !==
+          options.mixedCount
+        ) {
+          throw new Error("Dynamic summary count changed between reads");
+        }
+      }),
+  };
+}
+
+function collectionGamesSpec(options: CollectionBudgetOptions): MeasurementSpec {
+  return {
+    name: options.name,
+    budgetMs: options.budgetMs,
+    run: async () =>
+      timeAsync(options.warmup, options.iterations, async () => {
+        const body = await jsonRequest<SteamCollectionGamesBody>(
+          collectionGamesUrl(options.server, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps),
+        );
+        if (!body.meta.dynamic || body.pagination.totalItems !== options.mixedCount) {
+          throw new Error(
+            `Dynamic member list totalItems ${body.pagination.totalItems}, summary count ${options.mixedCount}`,
+          );
+        }
+      }),
+  };
 }
 
 function freePort(): Promise<number> {
@@ -409,6 +491,16 @@ async function main(): Promise<void> {
         `Unexpected dynamic unappliedCriteria: ${JSON.stringify(mixed20000.unappliedCriteria)}`,
       );
     }
+    await assertGameDetailMembership(
+      server20000,
+      PERF_DYNAMIC_COLLECTION_IDS.mixedGaps,
+      mixed20000.gameCount,
+    );
+    await assertGameDetailMembership(
+      server1300,
+      PERF_DYNAMIC_COLLECTION_IDS.mixedGaps,
+      mixed1300.gameCount,
+    );
     const fallback20000 = dynamicSummary(summary20000, PERF_DYNAMIC_COLLECTION_IDS.gapsFallback);
     if (fallback20000.gameCount !== 1) {
       throw new Error(`Gap-fallback dynamic Collection count ${fallback20000.gameCount}`);
@@ -493,72 +585,49 @@ async function main(): Promise<void> {
         }),
     });
 
-    specs.push({
-      name: "GET /api/steam-collections, dynamic summaries over 1,300 Games",
-      budgetMs: 1_000,
-      run: async () =>
-        timeAsync(2, 15, async () => {
-          const body = await jsonRequest<SteamCollectionsListBody>(summaryListUrl(server1300));
-          if (body.data.length !== PERF_STEAM_COLLECTIONS.length) {
-            throw new Error(
-              `GET /api/steam-collections returned ${body.data.length} Collections, expected ${PERF_STEAM_COLLECTIONS.length}`,
-            );
-          }
-          if (
-            dynamicSummary(body, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps).gameCount !==
-            mixed1300.gameCount
-          ) {
-            throw new Error("Dynamic summary count changed between reads");
-          }
-        }),
-    });
+    specs.push(
+      collectionSummarySpec({
+        name: "GET /api/steam-collections, dynamic summaries over 1,300 Games",
+        budgetMs: 1_000,
+        server: server1300,
+        mixedCount: mixed1300.gameCount,
+        warmup: 2,
+        iterations: 15,
+      }),
+    );
 
-    specs.push({
-      name: "GET /api/steam-collections/{dynamic}/games, 1,300 Games, pageSize 60",
-      budgetMs: 200,
-      run: async () =>
-        timeAsync(5, 30, async () => {
-          const body = await jsonRequest<SteamCollectionGamesBody>(
-            collectionGamesUrl(server1300, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps),
-          );
-          if (!body.meta.dynamic || body.pagination.totalItems !== mixed1300.gameCount) {
-            throw new Error(
-              `Dynamic member list totalItems ${body.pagination.totalItems}, summary count ${mixed1300.gameCount}`,
-            );
-          }
-        }),
-    });
+    specs.push(
+      collectionGamesSpec({
+        name: "GET /api/steam-collections/{dynamic}/games, 1,300 Games, pageSize 60",
+        budgetMs: 200,
+        server: server1300,
+        mixedCount: mixed1300.gameCount,
+        warmup: 5,
+        iterations: 30,
+      }),
+    );
 
-    specs.push({
-      name: "GET /api/steam-collections, dynamic summaries over 20,000 Games",
-      budgetMs: 1_000,
-      run: async () =>
-        timeAsync(1, 8, async () => {
-          const body = await jsonRequest<SteamCollectionsListBody>(summaryListUrl(server20000));
-          if (
-            dynamicSummary(body, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps).gameCount !==
-            mixed20000.gameCount
-          ) {
-            throw new Error("Dynamic summary count changed between reads");
-          }
-        }),
-    });
+    specs.push(
+      collectionSummarySpec({
+        name: "GET /api/steam-collections, dynamic summaries over 20,000 Games",
+        budgetMs: 1_000,
+        server: server20000,
+        mixedCount: mixed20000.gameCount,
+        warmup: 1,
+        iterations: 8,
+      }),
+    );
 
-    specs.push({
-      name: "GET /api/steam-collections/{dynamic}/games, 20,000 Games, pageSize 60",
-      budgetMs: 750,
-      run: async () =>
-        timeAsync(1, 8, async () => {
-          const body = await jsonRequest<SteamCollectionGamesBody>(
-            collectionGamesUrl(server20000, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps),
-          );
-          if (!body.meta.dynamic || body.pagination.totalItems !== mixed20000.gameCount) {
-            throw new Error(
-              `Dynamic member list totalItems ${body.pagination.totalItems}, summary count ${mixed20000.gameCount}`,
-            );
-          }
-        }),
-    });
+    specs.push(
+      collectionGamesSpec({
+        name: "GET /api/steam-collections/{dynamic}/games, 20,000 Games, pageSize 60",
+        budgetMs: 750,
+        server: server20000,
+        mixedCount: mixed20000.gameCount,
+        warmup: 1,
+        iterations: 8,
+      }),
+    );
 
     specs.push({
       name: "GET /api/smart-collections, 20 Collections over 1,300 Games",

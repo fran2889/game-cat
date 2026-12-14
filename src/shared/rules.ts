@@ -9,7 +9,13 @@
 
 import { normalizeNameKey } from "./names.ts";
 import { asRecord } from "./records.ts";
-import { GAME_SORTS, type GameOrder, type GameSort, type RuleValueField } from "./types.ts";
+import {
+  GAME_SORTS,
+  PLATFORMS,
+  type GameOrder,
+  type GameSort,
+  type RuleValueField,
+} from "./types.ts";
 import { HLTB_CONFIDENCES } from "./hltb.ts";
 
 export const RULE_PREFIXES = ["AND", "OR", "NOT"] as const;
@@ -397,7 +403,7 @@ export const RULE_FIELD_DEFINITIONS: readonly RuleFieldDefinition[] = [
     operators: ["has"],
     source: "storefront_appdetails.platforms_json",
     missing: "empty set when unknown",
-    values: ["windows", "mac", "linux"],
+    values: PLATFORMS,
     describe: describeEnum,
   },
   {

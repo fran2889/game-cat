@@ -1,6 +1,12 @@
 import type BetterSqlite3 from "better-sqlite3";
 import type { HltbConfidence } from "../../shared/hltb.ts";
-import type { GameSummary, GameOrder, GameSort } from "../../shared/types.ts";
+import {
+  PLATFORMS,
+  type GameSummary,
+  type GameOrder,
+  type GameSort,
+  type Platform,
+} from "../../shared/types.ts";
 import type { Rule } from "../../shared/rules.ts";
 import {
   compareGames,
@@ -11,12 +17,13 @@ import {
 } from "./games.ts";
 import { allSync, queryFor } from "../db/query.ts";
 import {
-  evaluateMemberships,
-  readDynamicCollections,
+  evaluateCollectionMemberships,
+  membershipFor,
   readMembershipSnapshot,
 } from "./best-effort-membership.ts";
 import { pagination } from "./pagination.ts";
 import { compileRules, type RuleTarget } from "./rule-evaluator.ts";
+import { readDynamicCollections } from "./steam-collection-rows.ts";
 
 /**
  * The shared Library projection used by `POST /api/rules/preview`,
@@ -40,7 +47,7 @@ function readJsonArray(raw: string | null): string[] {
   }
 }
 
-function readPlatforms(raw: string | null): string[] {
+function readPlatforms(raw: string | null): Platform[] {
   if (raw === null) {
     return [];
   }
@@ -49,9 +56,7 @@ function readPlatforms(raw: string | null): string[] {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       return [];
     }
-    return ["windows", "mac", "linux"].filter(
-      (name) => (value as Record<string, unknown>)[name] === true,
-    );
+    return PLATFORMS.filter((name) => (value as Record<string, unknown>)[name] === true);
   } catch {
     return [];
   }
@@ -172,12 +177,9 @@ export function readLibrary(db: BetterSqlite3.Database): RuleLibrary {
   }
 
   const dynamicCollections = readDynamicCollections(db);
-  const dynamicMemberships = evaluateMemberships(snapshot, dynamicCollections);
+  const dynamicMemberships = evaluateCollectionMemberships(snapshot, dynamicCollections);
   for (const collection of dynamicCollections) {
-    const dynamicMembership = dynamicMemberships.get(collection.id);
-    if (dynamicMembership === undefined) {
-      throw new Error(`Membership for Steam Collection ${collection.id} was not evaluated.`);
-    }
+    const dynamicMembership = membershipFor(dynamicMemberships, collection.id);
     for (const appId of dynamicMembership.appIds) {
       const ids = collections.get(appId) ?? [];
       ids.push(collection.id);

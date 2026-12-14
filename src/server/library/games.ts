@@ -3,6 +3,7 @@ import { normalizeNameKey } from "../../shared/names.ts";
 import { hltbUrl, type HltbConfidence, type HltbTimes } from "../../shared/hltb.ts";
 import {
   GAME_SORTS,
+  PLATFORMS,
   type GameDetail,
   type GameOrder,
   type GamePlatforms,
@@ -10,7 +11,6 @@ import {
   type GameSummary,
   type GameTag,
   type Pagination,
-  type SteamCollectionKind,
 } from "../../shared/types.ts";
 import { sql, type RawBuilder, type SelectQueryBuilder, type SqlBool } from "kysely";
 import { allSync, firstSync, queryFor } from "../db/query.ts";
@@ -18,12 +18,12 @@ import type { DatabaseSchema } from "../db/schema.ts";
 import { METADATA_SOURCE_NAMES } from "../../shared/types.ts";
 import { toIsoTimestamp as toIso } from "../timestamps.ts";
 import {
-  evaluateMemberships,
+  evaluateCollectionMemberships,
   readMembershipSnapshotForGame,
   type CollectionMembership,
-  type MembershipCollection,
 } from "./best-effort-membership.ts";
 import { pagination } from "./pagination.ts";
+import { readAllCollections } from "./steam-collection-rows.ts";
 
 export { GAME_SORTS };
 export type { GameOrder, GameSort };
@@ -130,7 +130,7 @@ function parsePlatforms(raw: string | null): GamePlatforms | null {
       return null;
     }
     const platforms: GamePlatforms = {};
-    for (const key of ["windows", "mac", "linux"] as const) {
+    for (const key of PLATFORMS) {
       const flag = (value as Record<string, unknown>)[key];
       if (typeof flag === "boolean") {
         platforms[key] = flag;
@@ -507,49 +507,20 @@ export class GamesRepository {
           .compile(),
       ).map((row) => row.steam_collection_id),
     );
-    const rows = allSync<{
-      id: string;
-      name: string;
-      kind: string;
-      is_dynamic: number;
-      filter_spec_json: string | null;
-      raw_value_json: string;
-    }>(
-      this.db,
-      queryFor(this.db)
-        .selectFrom("steam_collections as c")
-        .select([
-          "c.id as id",
-          "c.name as name",
-          "c.kind as kind",
-          "c.is_dynamic as is_dynamic",
-          "c.filter_spec_json as filter_spec_json",
-          "c.raw_value_json as raw_value_json",
-        ])
-        .orderBy("c.name", "asc")
-        .orderBy("c.id", "asc")
-        .compile(),
-    );
-    const dynamicCollections: MembershipCollection[] = rows
-      .filter((row) => row.is_dynamic === 1)
-      .map((row) => ({
-        id: row.id,
-        name: row.name,
-        kind: row.kind as SteamCollectionKind,
-        isDynamic: true,
-        filterSpecJson: row.filter_spec_json,
-        rawValueJson: row.raw_value_json,
-      }));
+    const rows = readAllCollections(this.db);
+    const dynamicCollections = rows.filter((row) => row.isDynamic);
     const dynamicMemberships =
       dynamicCollections.length === 0
         ? new Map<string, CollectionMembership>()
-        : evaluateMemberships(readMembershipSnapshotForGame(this.db, appId), dynamicCollections);
+        : evaluateCollectionMemberships(
+            readMembershipSnapshotForGame(this.db, appId),
+            dynamicCollections,
+          );
     const collections: Array<{ id: string; name: string; kind: string }> = [];
     for (const row of rows) {
-      const includes =
-        row.is_dynamic === 1
-          ? (dynamicMemberships.get(row.id)?.appIdSet.has(appId) ?? false)
-          : staticMembership.has(row.id);
+      const includes = row.isDynamic
+        ? (dynamicMemberships.get(row.id)?.appIdSet.has(appId) ?? false)
+        : staticMembership.has(row.id);
       if (includes) {
         collections.push({ id: row.id, name: row.name, kind: row.kind });
       }

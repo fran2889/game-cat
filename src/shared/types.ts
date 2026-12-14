@@ -101,11 +101,10 @@ export interface TagSummary {
   gameCount: number;
 }
 
-export interface GamePlatforms {
-  windows?: boolean;
-  mac?: boolean;
-  linux?: boolean;
-}
+export const PLATFORMS = ["windows", "mac", "linux"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+export type GamePlatforms = Partial<Record<Platform, boolean>>;
 
 export interface GameMetadataStatus {
   tagsStatus: string;

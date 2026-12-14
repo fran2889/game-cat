@@ -132,4 +132,6 @@ The optimizations that keep the budgets green do not change membership or orderi
   counts, member lists, Game detail, and Rule matches therefore agree without per-Collection N+1
   evaluation.
 
-The schema and the API contract are unchanged.
+The SQLite schema is unchanged. The API contract now includes the computed `gameCount` and
+`unappliedCriteria` on dynamic Steam Collection summaries and `meta.dynamic` on their member list
+(spec §2.4, §4.3, ADR 0009).

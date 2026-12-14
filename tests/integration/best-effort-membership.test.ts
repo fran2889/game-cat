@@ -111,6 +111,7 @@ async function get(app: ReturnType<typeof createHttpApp>, url: string) {
 interface SeedGameOptions {
   name?: string;
   installed?: number | null;
+  stateFlags?: number | null;
   playtime?: number;
   lastPlayed?: number | null;
   type?: string | null;
@@ -128,15 +129,16 @@ function seedGame(db: AppDatabase, appId: number, options: SeedGameOptions = {})
     .prepare(
       `INSERT INTO games (
          app_id, name, name_key, name_source, ownership_status, installed,
-         playtime_minutes, manifest_last_played_at,
+         state_flags, playtime_minutes, manifest_last_played_at,
          source_mask, first_seen_at, last_seen_at
-       ) VALUES (?, ?, ?, 'local', 'owned', ?, ?, ?, 1, 1, 1)`,
+       ) VALUES (?, ?, ?, 'local', 'owned', ?, ?, ?, ?, 1, 1, 1)`,
     )
     .run(
       appId,
       name,
       name.toLowerCase(),
       options.installed === undefined ? 0 : options.installed,
+      options.stateFlags ?? null,
       options.playtime ?? 0,
       options.lastPlayed ?? null,
     );
@@ -244,6 +246,26 @@ function group(
   return Array.from({ length: index + 1 }, (_, position) =>
     position === index ? { options, union } : {},
   );
+}
+
+async function withHostPlatform<T>(
+  platform: NodeJS.Platform,
+  action: () => Promise<T>,
+): Promise<T> {
+  const descriptor = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", {
+    value: platform,
+    configurable: true,
+    enumerable: true,
+    writable: false,
+  });
+  try {
+    return await action();
+  } finally {
+    if (descriptor !== undefined) {
+      Object.defineProperty(process, "platform", descriptor);
+    }
+  }
 }
 
 async function gamesFor(app: ReturnType<typeof createHttpApp>, id: string, query = "") {
@@ -624,6 +646,43 @@ describe("Best-Effort Membership API", () => {
     expect((await gamesFor(app, "uc-unplayed")).ids).toEqual([10, 30]);
   });
 
+  it("supports ReadyToPlay from manifest state flags", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { installed: 1, stateFlags: 4 });
+    seedGame(db, 20, { installed: 1, stateFlags: 2 });
+    seedGame(db, 30, { installed: 0, stateFlags: 4 });
+    seedCollection(db, {
+      id: "uc-ready",
+      name: "Ready to play",
+      filterSpec: filterSpec(group(1, [2])),
+    });
+
+    expect((await gamesFor(app, "uc-ready")).ids).toEqual([10]);
+  });
+
+  it("evaluates ValidPlatform against the host platform, including non-Linux hosts", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { platforms: { windows: true } });
+    seedGame(db, 20, { platforms: { mac: true } });
+    seedGame(db, 30, { platforms: { linux: true } });
+    seedGame(db, 40, { platforms: { windows: true, linux: true } });
+    seedCollection(db, {
+      id: "uc-platform",
+      name: "Valid platform",
+      filterSpec: filterSpec(group(1, [5])),
+    });
+
+    expect(await withHostPlatform("win32", () => gamesFor(app, "uc-platform"))).toMatchObject({
+      ids: [10, 40],
+    });
+    expect(await withHostPlatform("darwin", () => gamesFor(app, "uc-platform"))).toMatchObject({
+      ids: [20],
+    });
+    expect(await withHostPlatform("linux", () => gamesFor(app, "uc-platform"))).toMatchObject({
+      ids: [30, 40],
+    });
+  });
+
   it("supports features, language map, accessibility categories, and reports gaps deterministically", async () => {
     const { db, app } = harness();
     seedGame(db, 10, {
@@ -655,24 +714,36 @@ describe("Best-Effort Membership API", () => {
       filterSpec: filterSpec(group(8, [64])),
     });
     seedCollection(db, {
+      id: "uc-access-mixed",
+      name: "Known and unknown accessibility",
+      filterSpec: filterSpec(group(8, [64, 999])),
+    });
+    seedCollection(db, {
       id: "uc-gap-mix",
       name: "Gaps",
       filterSpec: filterSpec([
         {},
         {},
-        { options: [12, 99] },
+        { options: [1, 12, 99] },
         {},
         { options: [19] },
         { options: [4000] },
         { options: [12345] },
-        {},
-        {},
+        { options: [999] },
+        { options: [999] },
       ]),
     });
 
     expect((await gamesFor(app, "uc-controller")).ids).toEqual([10]);
     expect((await gamesFor(app, "uc-lang")).ids).toEqual([10]);
     expect((await gamesFor(app, "uc-access")).ids).toEqual([10]);
+    expect((await gamesFor(app, "uc-access-mixed")).ids).toEqual([10]);
+    expect((await gamesFor(app, "uc-gap-mix")).ids).toEqual([10]);
+
+    const accessSummary = await get(app, "/api/steam-collections/uc-access-mixed");
+    expect(
+      (accessSummary.json() as { data: SteamCollectionSummary }).data.unappliedCriteria,
+    ).toEqual(["Accessibility"]);
 
     const gapSummary = await get(app, "/api/steam-collections/uc-gap-mix");
     expect((gapSummary.json() as { data: SteamCollectionSummary }).data.unappliedCriteria).toEqual([
@@ -681,7 +752,46 @@ describe("Best-Effort Membership API", () => {
       "Store tags",
       "Partner subscription",
       "Friends",
+      "Language",
+      "Accessibility",
     ]);
+  });
+
+  it("treats unmapped language and accessibility option IDs as unapplied gaps, not false", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, {
+      categories: ["Single-player"],
+      categoryIds: [2, 64],
+      supportedLanguages: "English",
+    });
+    seedGame(db, 20, {
+      categories: ["Single-player"],
+      categoryIds: [2],
+      supportedLanguages: "German",
+    });
+    seedCollection(db, {
+      id: "uc-unknown-language",
+      name: "Unknown language",
+      filterSpec: filterSpec([{}, {}, { options: [7] }, {}, {}, {}, {}, { options: [999] }]),
+    });
+    seedCollection(db, {
+      id: "uc-unknown-accessibility",
+      name: "Unknown accessibility",
+      filterSpec: filterSpec([{}, {}, { options: [7] }, {}, {}, {}, {}, {}, { options: [999] }]),
+    });
+
+    expect((await gamesFor(app, "uc-unknown-language")).ids).toEqual([10, 20]);
+    expect((await gamesFor(app, "uc-unknown-accessibility")).ids).toEqual([10, 20]);
+
+    for (const [id, expected] of [
+      ["uc-unknown-language", ["Language"]],
+      ["uc-unknown-accessibility", ["Accessibility"]],
+    ] as const) {
+      const summary = await get(app, `/api/steam-collections/${id}`);
+      expect((summary.json() as { data: SteamCollectionSummary }).data.unappliedCriteria).toEqual(
+        expected,
+      );
+    }
   });
 
   it("treats missing Metadata as false for supported predicates while keeping manual pins", async () => {

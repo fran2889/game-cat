@@ -96,7 +96,7 @@ test("an empty dynamic Collection shows the normal empty state and disclosure", 
   await expect(page.getByRole("heading", { name: "Empty picks" })).toBeVisible();
   await expect(page.getByText("dynamic · best effort", { exact: true })).toBeVisible();
   await expect(page.getByText("Not applied: Store tags.", { exact: true })).toBeVisible();
-  await expect(page.getByText("This Steam Collection is empty")).toBeVisible();
+  await expect(page.getByText("This Steam Collection is empty.", { exact: true })).toBeVisible();
   await expect(
     page.locator('.side-item[href="/steam/uc-dynamic-empty"] [data-position="right"]'),
   ).toHaveText("0");
