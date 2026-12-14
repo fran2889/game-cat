@@ -43,6 +43,14 @@ _Avoid_: license, entitlement
 A grouping of Games persisted by Steam itself, locally cached in Steam's cloud-storage JSON. Includes user collections, Favorites, and Hidden. game-cat reads Steam Collections in v1 but never writes them.
 _Avoid_: Steam category, tag
 
+**Dynamic Steam Collection**:
+A Steam Collection whose membership Steam computes from a stored `filterSpec` rather than storing it Game by Game. Its membership is the filter's matches, plus manually added Games, minus removed Games. game-cat evaluates it as Best-Effort Membership.
+_Avoid_: smart Steam collection, saved filter
+
+**Best-Effort Membership**:
+The membership game-cat computes for a Dynamic Steam Collection when it cannot evaluate every part of the filter: it applies the criteria it can, ignores the rest, treats missing Game data as not matching, and still applies manually added and removed Games.
+_Avoid_: exact membership, mirrored membership, approximation
+
 **Legacy Category**:
 A per-app grouping from Steam's pre-2019 model, stored in `sharedconfig.vdf`. game-cat does not use Legacy Categories.
 _Avoid_: category, Steam category
