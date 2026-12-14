@@ -5,8 +5,8 @@ import { APP_VERSION } from "../../shared/app.ts";
  *
  * It uses the site's own unauthenticated JSON flow with an honest User-Agent,
  * serial 2 s pacing, and a short-lived token. It never impersonates a browser,
- * never uses a headless browser, and never follows a redirect off
- * `howlongtobeat.com`. It confirms the Steam App ID from the game page's
+ * never uses a headless browser, and refuses every redirect, including
+ * same-host ones. It confirms the Steam App ID from the game page's
  * `profile_steam`; a title-only guess is never stored.
  */
 

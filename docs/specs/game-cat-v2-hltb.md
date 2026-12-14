@@ -780,7 +780,8 @@ There is no paste box, no per-Game editor, and no import action.
 - The run updates `hltb_lookup_runs` after every Game, so the progress poll moves at the lookup pace. `close()` signals the loop to stop; the
   next startup marks a still-running record `INTERRUPTED`.
 - The live path uses an honest `game-cat/<version> (local Steam library app)` User-Agent. It never
-  impersonates a browser, follows a redirect off `howlongtobeat.com`, or retries a challenge.
+  impersonates a browser, never follows any redirect (same-host redirects are refused too), and never
+  retries a challenge.
 
 ### 8.3 Writes and transactions
 
