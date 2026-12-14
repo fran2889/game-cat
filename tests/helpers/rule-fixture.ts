@@ -363,7 +363,7 @@ export const WORKED_CASES: readonly WorkedCase[] = [
     number: 24,
     rules: [rule("AND", "steamCollection", "has", "uc-dynamic")],
     matches: [],
-    proves: "Dynamic Collection never matches",
+    proves: "Dynamic Collection with no applicable criteria is empty",
   },
   {
     number: 25,

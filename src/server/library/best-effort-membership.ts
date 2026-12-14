@@ -40,6 +40,39 @@ export interface CollectionMembership {
   unappliedCriteria: string[];
 }
 
+/** Read every dynamic Steam Collection for Best-Effort Membership evaluation. */
+export function readDynamicCollections(db: BetterSqlite3.Database): MembershipCollection[] {
+  const rows = allSync<{
+    id: string;
+    name: string;
+    kind: SteamCollectionKind;
+    filter_spec_json: string | null;
+    raw_value_json: string;
+  }>(
+    db,
+    queryFor(db)
+      .selectFrom("steam_collections")
+      .select([
+        "id as id",
+        "name as name",
+        "kind as kind",
+        "filter_spec_json as filter_spec_json",
+        "raw_value_json as raw_value_json",
+      ])
+      .where("is_dynamic", "=", 1)
+      .orderBy("id", "asc")
+      .compile(),
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    isDynamic: true,
+    filterSpecJson: row.filter_spec_json,
+    rawValueJson: row.raw_value_json,
+  }));
+}
+
 interface FilterGroup {
   options: unknown[];
   union: boolean;

@@ -10,6 +10,11 @@ import {
   type GamesRow,
 } from "./games.ts";
 import { allSync, queryFor } from "../db/query.ts";
+import {
+  evaluateMembership,
+  readDynamicCollections,
+  readMembershipSnapshot,
+} from "./best-effort-membership.ts";
 import { pagination } from "./pagination.ts";
 import { compileRules, type RuleTarget } from "./rule-evaluator.ts";
 
@@ -138,9 +143,13 @@ export interface RuleLibrary {
   targets: Map<number, RuleTarget>;
 }
 
-/** Read the Library projection once, including Tags and static membership. */
+/**
+ * Read the Library projection once, including Tags, static membership rows,
+ * and computed Best-Effort Membership for dynamic Steam Collections.
+ */
 export function readLibrary(db: BetterSqlite3.Database): RuleLibrary {
-  const rows = allSync<GamesRow>(db, queryFor(db).selectFrom("v_games_hltb").selectAll().compile());
+  const snapshot = readMembershipSnapshot(db);
+  const rows = snapshot.games.map((game) => game.row);
   const tags = readTagsForGames(
     db,
     rows.map((row) => row.app_id),
@@ -160,6 +169,15 @@ export function readLibrary(db: BetterSqlite3.Database): RuleLibrary {
     const ids = collections.get(row.app_id) ?? [];
     ids.push(row.steam_collection_id);
     collections.set(row.app_id, ids);
+  }
+
+  for (const collection of readDynamicCollections(db)) {
+    const dynamicMembership = evaluateMembership(snapshot, collection);
+    for (const appId of dynamicMembership.appIds) {
+      const ids = collections.get(appId) ?? [];
+      ids.push(collection.id);
+      collections.set(appId, ids);
+    }
   }
 
   const targets = new Map<number, RuleTarget>();
