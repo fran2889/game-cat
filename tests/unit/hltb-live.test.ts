@@ -81,6 +81,27 @@ describe("HltbLiveSource", () => {
     expect(urls[2]).toBe("https://howlongtobeat.com/game/7231");
   });
 
+  it("sends Unicode title terms instead of treating them as empty", async () => {
+    const bodies: unknown[] = [];
+    const source = sourceWith((url, init) => {
+      if (url.includes("/init")) return json({ token: "test-token" });
+      if (url.endsWith("/api/search/site")) {
+        bodies.push(JSON.parse(String(init?.body)));
+        return json({ data: [SEARCH_ROW] });
+      }
+      return new Response(detailPage(620), {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    });
+
+    await source.lookup(620, "Ведьмак 3 — 狂野狩猎");
+
+    expect(bodies).toEqual([
+      expect.objectContaining({ searchTerms: ["ведьмак", "3", "狂野狩猎"] }),
+    ]);
+  });
+
   it("does not store a title-only match", async () => {
     const source = sourceWith((url) => {
       if (url.includes("/init")) return json({ token: "test-token" });

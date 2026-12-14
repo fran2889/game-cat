@@ -233,7 +233,7 @@ export class HltbLiveSource {
     const token = await this.getToken();
     const terms = name
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim()
       .split(" ")
       .filter((term) => term !== "")
