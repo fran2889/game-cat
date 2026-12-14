@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOutletContext } from "react-router-dom";
 import {
@@ -30,6 +30,7 @@ import {
   type ConfigPatch,
 } from "../api.ts";
 import { useToast } from "../components/ToastProvider.tsx";
+import { activeHltbLookupId } from "../hltb-lookup.ts";
 import { LOG_LEVELS, type LogLevel, type Status } from "../../shared/types.ts";
 import type { ShellContext } from "../shell-context.ts";
 
@@ -354,7 +355,12 @@ function HltbSettingsCard({
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
-  const [lookupId, setLookupId] = useState<string | null>(null);
+  const [startedLookupId, setStartedLookupId] = useState<string | null>(null);
+  const finishedLookupId = useRef<string | null>(null);
+  const hltb = status?.hltb ?? null;
+  // A run already in flight when this page loads is adopted from Status, so
+  // progress and polling survive reloads and navigation.
+  const lookupId = startedLookupId ?? activeHltbLookupId(hltb);
 
   const lookupQuery = useQuery({
     queryKey: ["hltb-lookup", lookupId],
@@ -368,15 +374,15 @@ function HltbSettingsCard({
     if (
       lookupId !== null &&
       lookup !== null &&
-      (lookup.status === "succeeded" || lookup.status === "partial" || lookup.status === "failed")
+      (lookup.status === "succeeded" || lookup.status === "partial" || lookup.status === "failed") &&
+      finishedLookupId.current !== lookupId
     ) {
-      setLookupId(null);
+      finishedLookupId.current = lookupId;
+      setStartedLookupId(null);
       reloadStatus();
       void queryClient.invalidateQueries();
     }
   }, [lookup, lookupId, queryClient, reloadStatus]);
-
-  const hltb = status?.hltb ?? null;
   const refresh = () => {
     reloadStatus();
     void queryClient.invalidateQueries();
@@ -410,7 +416,7 @@ function HltbSettingsCard({
     setBusy("lookup");
     try {
       const run = await lookupHltb();
-      setLookupId(run.id);
+      setStartedLookupId(run.id);
       showToast("HLTB lookup started. It runs in the background.");
       reloadStatus();
     } catch (error) {
