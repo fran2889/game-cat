@@ -246,10 +246,12 @@ export class HltbService {
       .prepare(`INSERT INTO hltb_lookup_runs (status, started_at, total) VALUES ('queued', ?, ?)`)
       .run(at, games.length);
     const id = Number(info.lastInsertRowid);
+    // The source keeps its last recorded health until this run has an outcome;
+    // queueing is not a partial failure.
     this.db
       .prepare(
         `UPDATE hltb_source_state
-            SET status = 'partial', last_attempt_at = ?, retry_after_at = NULL
+            SET last_attempt_at = ?, retry_after_at = NULL
           WHERE singleton = 1`,
       )
       .run(at);

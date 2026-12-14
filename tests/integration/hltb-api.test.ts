@@ -291,6 +291,29 @@ describe("HLTB dataset matching and API", () => {
     expect(started.json()).toMatchObject({ error: { code: "HLTB_LOOKUP_DISABLED" } });
   });
 
+  it("keeps the recorded source status while a lookup is running", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { app, db, hltb } = harness({ live: true, liveGate: gate });
+    db.raw.prepare(`UPDATE hltb_source_state SET status = 'ok' WHERE singleton = 1`).run();
+    await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700] },
+    });
+
+    const status = (await get(app, "/api/status")).json() as {
+      data: { hltb: { source: { status: string } } };
+    };
+    expect(status.data.hltb.source.status).toBe("ok");
+
+    release();
+    await hltb.whenIdle();
+  });
+
   it("stops writing once shutdown is signalled and recovers as INTERRUPTED", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
