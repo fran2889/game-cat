@@ -5,6 +5,8 @@ import pino from "pino";
 import { openAppDatabase, type AppDatabase } from "../../src/server/db/database.ts";
 import { createHttpApp } from "../../src/server/http/app.ts";
 import type { ConfigRoutes } from "../../src/server/http/api-routes.ts";
+import { HltbLiveSource } from "../../src/server/hltb/live.ts";
+import { HltbService } from "../../src/server/hltb/service.ts";
 import { SteamCollectionsRepository } from "../../src/server/library/collections.ts";
 import { GamesRepository } from "../../src/server/library/games.ts";
 import { RulePreviewRepository } from "../../src/server/library/rule-preview.ts";
@@ -35,6 +37,7 @@ export interface ContractServer {
   db: AppDatabase;
   app: ReturnType<typeof createHttpApp>;
   refresh: RefreshService;
+  hltb: HltbService;
   close(): Promise<void>;
 }
 
@@ -71,6 +74,36 @@ export function startContractServer(): ContractServer {
     sources: [],
     sleep: async () => {},
   });
+  const liveSource = new HltbLiveSource({
+    sleep: async () => {},
+    nowMs: () => 1_700_000_000_000,
+    fetch: (input) => {
+      const url = String(input);
+      if (url.includes("/init")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ token: "contract-token" }), {
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/search/site")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ data: [] }), {
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      }
+      return Promise.resolve(new Response("", { status: 500 }));
+    },
+  });
+  const hltb = new HltbService({
+    db: db.raw,
+    datasetPath: null,
+    liveSource,
+    now: () => 1_700_000_000,
+  });
+  hltb.initialize();
+
   const app = createHttpApp({
     port: PORT,
     clientDir: null,
@@ -82,6 +115,7 @@ export function startContractServer(): ContractServer {
         configuredSteamId64: TEST_STEAM_ID64,
         schemaVersion: db.schemaVersion,
         db: db.raw,
+        hltb,
       }),
     library: {
       games: new GamesRepository(db.raw),
@@ -91,6 +125,7 @@ export function startContractServer(): ContractServer {
       smartCollections: new SmartCollectionsRepository(db.raw),
       tags: new TagsRepository(db.raw),
       refresh,
+      hltb,
     },
     config: configRoutes,
   });
@@ -99,7 +134,9 @@ export function startContractServer(): ContractServer {
     db,
     app,
     refresh,
+    hltb,
     async close() {
+      hltb.close();
       await refresh.shutdown();
       await app.close();
       db.close();
@@ -170,6 +207,10 @@ export const CONTRACT_RESPONSE_NAMES = [
   "smart-collection-delete-again",
   "refresh-start",
   "refresh-run",
+  "hltb-match",
+  "hltb-lookup-start",
+  "hltb-lookup-run",
+  "hltb-clear",
   "not-found",
   "validation-error",
   "smart-collection-not-found",
@@ -368,6 +409,24 @@ export async function captureContractResponses(): Promise<CapturedResponses> {
 
     await server.refresh.waitForIdle();
     await record("refresh-run", "refreshRunResponse", call(server, `/api/refresh/${refreshId}`));
+
+    await record(
+      "hltb-match",
+      "hltbMatchResponse",
+      call(server, "/api/hltb/match", { method: "POST", payload: {} }),
+    );
+    const hltbLookup = (await record(
+      "hltb-lookup-start",
+      "hltbLookupRunResponse",
+      call(server, "/api/hltb/lookup", { method: "POST", payload: { appIds: [800] } }),
+    )) as { data: { id: string } };
+    await server.hltb.whenIdle();
+    await record(
+      "hltb-lookup-run",
+      "hltbLookupRunResponse",
+      call(server, `/api/hltb/lookup/${hltbLookup.data.id}`),
+    );
+    await record("hltb-clear", null, call(server, "/api/hltb", { method: "DELETE" }));
 
     await record("not-found", "errorResponse", call(server, "/api/games/999999"));
     await record(

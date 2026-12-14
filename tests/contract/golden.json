@@ -102,14 +102,14 @@
           }
         ],
         "hltb": {
-          "withTimes": 0,
-          "withoutTimes": 0,
+          "withTimes": 3,
+          "withoutTimes": 4,
           "confidence": {
-            "exact": 0,
-            "high": 0,
-            "medium": 0
+            "exact": 1,
+            "high": 1,
+            "medium": 1
           },
-          "lastUpdatedAt": null,
+          "lastUpdatedAt": "2000-01-01T00:00:00Z",
           "dataset": {
             "rows": 0,
             "version": null,
@@ -307,7 +307,15 @@
               "votes": 5700
             }
           ],
-          "hltb": null,
+          "hltb": {
+            "mainStoryMinutes": 1440,
+            "mainExtrasMinutes": 1800,
+            "completionistMinutes": 2400,
+            "confidence": "high",
+            "hltbId": 1001,
+            "hltbUrl": "https://howlongtobeat.com/game/1001",
+            "updatedAt": "2000-01-01T00:00:00Z"
+          },
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -342,7 +350,15 @@
               "votes": 6200
             }
           ],
-          "hltb": null,
+          "hltb": {
+            "mainStoryMinutes": 720,
+            "mainExtrasMinutes": 1080,
+            "completionistMinutes": 1440,
+            "confidence": "exact",
+            "hltbId": 7231,
+            "hltbUrl": "https://howlongtobeat.com/game/7231",
+            "updatedAt": "2000-01-01T00:00:00Z"
+          },
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -399,7 +415,15 @@
               "votes": 7000
             }
           ],
-          "hltb": null,
+          "hltb": {
+            "mainStoryMinutes": 60,
+            "mainExtrasMinutes": null,
+            "completionistMinutes": null,
+            "confidence": "medium",
+            "hltbId": null,
+            "hltbUrl": null,
+            "updatedAt": "2000-01-01T00:00:00Z"
+          },
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -745,7 +769,15 @@
               "votes": 6200
             }
           ],
-          "hltb": null,
+          "hltb": {
+            "mainStoryMinutes": 720,
+            "mainExtrasMinutes": 1080,
+            "completionistMinutes": 1440,
+            "confidence": "exact",
+            "hltbId": 7231,
+            "hltbUrl": "https://howlongtobeat.com/game/7231",
+            "updatedAt": "2000-01-01T00:00:00Z"
+          },
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -815,7 +847,15 @@
               "votes": 6200
             }
           ],
-          "hltb": null,
+          "hltb": {
+            "mainStoryMinutes": 720,
+            "mainExtrasMinutes": 1080,
+            "completionistMinutes": 1440,
+            "confidence": "exact",
+            "hltbId": 7231,
+            "hltbUrl": "https://howlongtobeat.com/game/7231",
+            "updatedAt": "2000-01-01T00:00:00Z"
+          },
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -949,7 +989,15 @@
               "votes": 6200
             }
           ],
-          "hltb": null,
+          "hltb": {
+            "mainStoryMinutes": 720,
+            "mainExtrasMinutes": 1080,
+            "completionistMinutes": 1440,
+            "confidence": "exact",
+            "hltbId": 7231,
+            "hltbUrl": "https://howlongtobeat.com/game/7231",
+            "updatedAt": "2000-01-01T00:00:00Z"
+          },
           "metadata": {
             "tagsStatus": "ok",
             "storeStatus": "ok",
@@ -1066,6 +1114,58 @@
         "error": null
       }
     }
+  },
+  "hltb-match": {
+    "schema": "hltbMatchResponse",
+    "statusCode": 200,
+    "body": {
+      "data": {
+        "considered": 4,
+        "matched": 0
+      }
+    }
+  },
+  "hltb-lookup-start": {
+    "schema": "hltbLookupRunResponse",
+    "statusCode": 202,
+    "headers": {
+      "location": "/api/hltb/lookup/1"
+    },
+    "body": {
+      "data": {
+        "id": "1",
+        "status": "queued",
+        "startedAt": "2000-01-01T00:00:00Z",
+        "finishedAt": null,
+        "total": 1,
+        "done": 0,
+        "matched": 0,
+        "unmatched": 0,
+        "failed": 0,
+        "error": null
+      }
+    }
+  },
+  "hltb-lookup-run": {
+    "schema": "hltbLookupRunResponse",
+    "statusCode": 200,
+    "body": {
+      "data": {
+        "id": "1",
+        "status": "succeeded",
+        "startedAt": "2000-01-01T00:00:00Z",
+        "finishedAt": "2000-01-01T00:00:00Z",
+        "total": 1,
+        "done": 1,
+        "matched": 0,
+        "unmatched": 1,
+        "failed": 0,
+        "error": null
+      }
+    }
+  },
+  "hltb-clear": {
+    "statusCode": 204
   },
   "not-found": {
     "schema": "errorResponse",

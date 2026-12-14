@@ -434,6 +434,16 @@ const metadataCounters = {
   additionalProperties: false,
 };
 
+const hltbMatchResult = {
+  type: "object",
+  required: ["considered", "matched"],
+  properties: {
+    considered: { type: "integer", minimum: 0 },
+    matched: { type: "integer", minimum: 0 },
+  },
+  additionalProperties: false,
+};
+
 const hltbLookupRun = {
   type: "object",
   required: [
@@ -662,6 +672,7 @@ export const httpSchemaDefinitions = {
   gamePlatforms,
   gameMetadata,
   hltbTimes,
+  hltbMatchResult,
   hltbLookupRun,
   hltbStatus,
   gameSummary,
@@ -798,17 +809,7 @@ export const smartCollectionGamesResponseSchema = response({
 export const hltbMatchResponseSchema = response({
   type: "object",
   required: ["data"],
-  properties: {
-    data: {
-      type: "object",
-      required: ["considered", "matched"],
-      properties: {
-        considered: { type: "integer", minimum: 0 },
-        matched: { type: "integer", minimum: 0 },
-      },
-      additionalProperties: false,
-    },
-  },
+  properties: { data: { $ref: "#/definitions/hltbMatchResult" } },
   additionalProperties: false,
 });
 
@@ -906,6 +907,8 @@ export const responseSchemas = {
   smartCollectionGamesResponse: smartCollectionGamesResponseSchema,
   refreshRunResponse: refreshRunResponseSchema,
   refreshStartResponse: refreshStartResponseSchema,
+  hltbMatchResponse: hltbMatchResponseSchema,
+  hltbLookupRunResponse: hltbLookupRunResponseSchema,
   statusResponse: statusResponseSchema,
   configResponse: configResponseSchema,
   configPatchResponse: configPatchResponseSchema,
