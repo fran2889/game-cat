@@ -65,8 +65,8 @@ function parseIntOrNull(value: string | undefined): number | null {
 
 /**
  * Read the compact TSV and its meta file. A missing or malformed snapshot is a
- * skipped feature, not a startup failure: HLTB Time remains editable by hand
- * and the live lookup can still fill gaps.
+ * skipped feature, not a startup failure: snapshot matching is skipped and the
+ * live lookup can still fill gaps.
  */
 export function loadHltbDataset(
   datasetPath = defaultHltbDatasetPath(),
@@ -191,8 +191,8 @@ type DatasetCandidate = HltbCandidate;
  * Matching is title-first: the normalized title is the lookup key, and when
  * several HLTB records share it the closest release year wins. A gap over
  * `HLTB_MAX_YEAR_DISTANCE`, or several candidates with no Steam year, is left
- * to the explicit live lookup. Existing rows — manual, import, dataset, or
- * scraper — are never overwritten.
+ * to the explicit live lookup. Existing rows are never overwritten, regardless
+ * of how they were written.
  */
 export function matchLibraryHltb(
   db: BetterSqlite3.Database,
