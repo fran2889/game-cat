@@ -177,7 +177,7 @@ export function SteamCollectionView() {
           >
             <Stack gap="sm">
               <Title order={2} id="empty-collection-heading">
-                This Steam Collection is empty
+                This Steam Collection is empty.
               </Title>
               <Text c="gray.5">This Collection has no members in the current Library.</Text>
             </Stack>
