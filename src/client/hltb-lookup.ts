@@ -22,10 +22,7 @@ export function hltbRetryAt(hltb: HltbStatus | null | undefined): number | null 
 }
 
 /** True while the recorded rate-limit or block deadline is still ahead. */
-export function hltbLookupDeferred(
-  hltb: HltbStatus | null | undefined,
-  now: number,
-): boolean {
+export function hltbLookupDeferred(hltb: HltbStatus | null | undefined, now: number): boolean {
   const at = hltbRetryAt(hltb);
   return at !== null && at > now;
 }
