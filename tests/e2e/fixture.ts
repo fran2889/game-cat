@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { RunningServer } from "../../src/server/index.ts";
 import { createServer } from "../../src/server/index.ts";
+import type { HltbLiveSource } from "../../src/server/hltb/live.ts";
 import type { MetadataSource } from "../../src/server/refresh/sources.ts";
 import type { SteamOwnershipSource } from "../../src/server/steam/ownership.ts";
 import { SteamFixture, TEST_STEAM_ID64 } from "../helpers/steam-fixture.ts";
@@ -30,6 +31,10 @@ export interface StartAppOptions {
   metadataSources?: readonly MetadataSource[];
   /** Inject an ownership adapter instead of the default empty roster. */
   ownershipSource?: SteamOwnershipSource;
+  /** Override the bundled HLTB snapshot path; `null` disables it. */
+  hltbDatasetPath?: string | null;
+  /** Inject a fake HLTB live source instead of the real network client. */
+  hltbLiveSource?: HltbLiveSource | null;
 }
 
 export interface TestApp {
@@ -166,6 +171,8 @@ export async function startTestApp(options: StartAppOptions = {}): Promise<TestA
     // Pacing and backoff never wait in the E2E loop.
     sleep: async () => {},
     ...(options.metadataSources === undefined ? {} : { metadataSources: options.metadataSources }),
+    ...(options.hltbDatasetPath === undefined ? {} : { hltbDatasetPath: options.hltbDatasetPath }),
+    ...(options.hltbLiveSource === undefined ? {} : { hltbLiveSource: options.hltbLiveSource }),
     ownershipSource: options.ownershipSource ?? {
       async fetchOwnedGames() {
         return { kind: "empty", gameCount: 0, games: [] };
