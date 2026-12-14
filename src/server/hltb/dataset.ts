@@ -48,7 +48,10 @@ export function defaultHltbDatasetPath(): string {
 }
 
 export function defaultHltbDatasetMetaPath(datasetPath = defaultHltbDatasetPath()): string {
-  return datasetPath.replace(/\.tsv$/, ".meta.json");
+  const slash = Math.max(datasetPath.lastIndexOf("/"), datasetPath.lastIndexOf("\\"));
+  const dot = datasetPath.lastIndexOf(".");
+  const stem = dot > slash ? datasetPath.slice(0, dot) : datasetPath;
+  return `${stem}.meta.json`;
 }
 
 function parseIntOrNull(value: string | undefined): number | null {
@@ -82,8 +85,15 @@ export function loadHltbDataset(
     return null;
   }
 
+  let text: string;
+  try {
+    text = readFileSync(datasetPath, "utf8");
+  } catch {
+    return null;
+  }
+
   const rows: HltbDatasetRow[] = [];
-  const lines = readFileSync(datasetPath, "utf8").split("\n");
+  const lines = text.split("\n");
   for (let index = 1; index < lines.length; index += 1) {
     const line = lines[index];
     if (line === undefined || line === "") {
