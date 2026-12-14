@@ -198,12 +198,13 @@ test("the table has the documented columns, sortable headers, and null cells", a
   await selectTableLayout(page);
 
   const headers = page.locator(".game-table thead th");
-  await expect(headers).toHaveCount(8);
+  await expect(headers).toHaveCount(9);
   for (const label of [
     "Game",
     "Installed",
     "Playtime",
     "Last played",
+    "HLTB main",
     "Review",
     "Released",
     "Tags",
@@ -230,18 +231,18 @@ test("the table has the documented columns, sortable headers, and null cells", a
   await page.getByRole("searchbox", { name: "Search game names" }).fill("Dota");
   const dotaRow = page.locator(".game-table tbody tr", { hasText: "Dota 2" });
   await expect(dotaRow.locator("td").nth(4)).toHaveText("—");
-  await expect(dotaRow.locator("td").nth(6)).toHaveText("—");
+  await expect(dotaRow.locator("td").nth(7)).toHaveText("—");
 
   await page.getByRole("searchbox", { name: "Search game names" }).fill("Portal");
   const portalRow = page.locator(".game-table tbody tr", { hasText: "Portal 2" });
   await expect(portalRow.locator("td").nth(4)).toHaveText(/(days|mo|yr) ago/);
-  const reviewCell = portalRow.locator("td").nth(5);
+  const reviewCell = portalRow.locator("td").nth(6);
   await expect(reviewCell.locator(".review-score")).toHaveText("98%");
   await expect(reviewCell.locator(".review-score")).toHaveAttribute(
     "title",
     "98% · Overwhelmingly Positive · 1,000 reviews",
   );
-  await expect(portalRow.locator("td").nth(6)).toHaveText("2011");
+  await expect(portalRow.locator("td").nth(7)).toHaveText("2011");
 
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("metacritic");
   await expect(gameHeader).toHaveAttribute("aria-sort", "none");
@@ -260,7 +261,6 @@ test("table rows use a 30x40 initials tile instead of squeezing the header art",
   await page.goto(app.url);
   await page.getByRole("searchbox", { name: "Search game names" }).fill("portal");
   await expect(page.locator(".game-card")).toHaveCount(1);
-
   // The grid's cover is lazy, so its capsule (and the header fallback after the
   // blocked capsule) can land at any point. Wait for both before resetting;
   // otherwise the reset races the grid and counts its requests as the table's.

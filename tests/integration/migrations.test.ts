@@ -85,13 +85,13 @@ function startupCode(fn: () => unknown): StartupError {
 }
 
 describe("migration 0001", () => {
-  it("AC-S1 applies a fresh database and records version 1", () => {
+  it("AC-S1 applies a fresh database and records version 2", () => {
     const dataDir = tempDir();
     const db = database(dataDir);
 
-    expect(db.schemaVersion).toBe(1);
+    expect(db.schemaVersion).toBe(2);
     expect(DB_SCHEMA_VERSION).toBe(loadMigrations().at(-1)?.version);
-    expect(db.raw.pragma("user_version", { simple: true })).toBe(1);
+    expect(db.raw.pragma("user_version", { simple: true })).toBe(2);
 
     const rows = db.raw
       .prepare("SELECT version, name, applied_at FROM schema_migrations")
@@ -100,9 +100,11 @@ describe("migration 0001", () => {
       name: string;
       applied_at: number;
     }>;
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2);
     expect(rows[0]?.version).toBe(1);
     expect(rows[0]?.name).toBe("initial");
+    expect(rows[1]?.version).toBe(2);
+    expect(rows[1]?.name).toBe("hltb");
     expect(rows[0]?.applied_at).toBeGreaterThan(1_600_000_000);
     expect(Number.isInteger(rows[0]?.applied_at)).toBe(true);
     expect(existsSync(join(dataDir, "game-cat.sqlite"))).toBe(true);
@@ -128,6 +130,11 @@ describe("migration 0001", () => {
         "rules",
         "refresh_runs",
         "source_state",
+        "hltb_times",
+        "hltb_dataset",
+        "hltb_dataset_meta",
+        "hltb_lookup_runs",
+        "hltb_source_state",
       ].sort(),
     );
 
@@ -148,9 +155,14 @@ describe("migration 0001", () => {
         "idx_storefront_status",
         "idx_steam_reviews_status",
         "idx_steam_reviews_total",
+        "idx_hltb_confidence",
+        "idx_hltb_main_story",
+        "idx_hltb_dataset_key",
+        "idx_hltb_lookup_runs_started",
+        "idx_hltb_lookup_runs_active",
       ].sort(),
     );
-    expect(viewNames(db.raw)).toEqual(["v_games"]);
+    expect(viewNames(db.raw)).toEqual(["v_games", "v_games_hltb"]);
 
     expect(db.raw.pragma("journal_mode", { simple: true })).toBe("wal");
     expect(db.raw.pragma("foreign_keys", { simple: true })).toBe(1);
@@ -440,21 +452,21 @@ describe("migration runner", () => {
     const newer = raw(path);
     newer
       .prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)")
-      .run(2, "future", 1_700_000_000);
-    newer.pragma("user_version = 2");
+      .run(3, "future", 1_700_000_000);
+    newer.pragma("user_version = 3");
     newer.close();
 
     const before = readFileSync(path);
     const error = startupCode(() => openAppDatabase({ dataDir, steamWebApiConfigured: false }));
     expect(error.code).toBe("DB_SCHEMA_TOO_NEW");
+    expect(error.message).toContain("3");
     expect(error.message).toContain("2");
-    expect(error.message).toContain("1");
-    expect(error.details).toMatchObject({ databaseVersion: 2, bundledVersion: 1 });
+    expect(error.details).toMatchObject({ databaseVersion: 3, bundledVersion: 2 });
     expect(readFileSync(path).equals(before)).toBe(true);
 
     const reopened = raw(path);
     expect(reopened.prepare("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({
-      v: 2,
+      v: 3,
     });
     reopened.close();
   });
@@ -470,7 +482,7 @@ describe("migration runner", () => {
     const failing: Migration[] = [
       ...bundle,
       {
-        version: 2,
+        version: 3,
         name: "broken",
         sql: "CREATE TABLE broken (id INTEGER);\nINSERT INTO missing_table (id) VALUES (1);",
       },
@@ -480,12 +492,12 @@ describe("migration runner", () => {
       openAppDatabase({ dataDir, steamWebApiConfigured: false, migrations: failing }),
     );
     expect(error.code).toBe("DB_MIGRATION_FAILED");
-    expect(error.message).toContain("2");
-    expect(error.details).toMatchObject({ version: 2, name: "broken" });
+    expect(error.message).toContain("3");
+    expect(error.details).toMatchObject({ version: 3, name: "broken" });
 
     const data = raw(join(dataDir, "game-cat.sqlite"));
-    expect(data.prepare("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({ v: 1 });
-    expect(data.pragma("user_version", { simple: true })).toBe(1);
+    expect(data.prepare("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({ v: 2 });
+    expect(data.pragma("user_version", { simple: true })).toBe(2);
     expect(data.prepare("SELECT COUNT(*) AS n FROM games").get()).toEqual({ n: 1 });
     expect(
       data.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'broken'").get(),
@@ -493,12 +505,12 @@ describe("migration runner", () => {
     data.close();
 
     const backups = readdirSync(join(dataDir, "backups")).filter((name) =>
-      /^game-cat\.pre-v2-\d+\.sqlite$/.test(name),
+      /^game-cat\.pre-v3-\d+\.sqlite$/.test(name),
     );
     expect(backups).toHaveLength(1);
     const backup = raw(join(dataDir, "backups", backups[0]!));
     expect(backup.prepare("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({
-      v: 1,
+      v: 2,
     });
     expect(backup.prepare("SELECT COUNT(*) AS n FROM games").get()).toEqual({ n: 1 });
     backup.close();
@@ -540,5 +552,233 @@ describe("migration runner", () => {
     const reopened = raw(path);
     expect(tableNames(reopened)).toEqual(["someone_elses_data"]);
     reopened.close();
+  });
+});
+
+describe("migration 0002 HLTB schema", () => {
+  const validHltbTimes = {
+    appId: 620,
+    hltbId: 7231,
+    main: 512 as number | null,
+    extras: 826 as number | null,
+    completionist: 1378 as number | null,
+    confidence: "high",
+    method: "dataset",
+  };
+
+  function insertHltbTimes(
+    db: Database.Database,
+    overrides: Partial<typeof validHltbTimes> = {},
+  ): void {
+    const row = { ...validHltbTimes, ...overrides };
+    db.prepare(
+      `INSERT INTO hltb_times (
+         app_id, hltb_id, main_story_minutes, main_extras_minutes, completionist_minutes,
+         confidence, method, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1)`,
+    ).run(
+      row.appId,
+      row.hltbId,
+      row.main,
+      row.extras,
+      row.completionist,
+      row.confidence,
+      row.method,
+    );
+  }
+
+  function insertDatasetRow(
+    db: Database.Database,
+    overrides: Partial<{
+      hltbId: number;
+      matchKey: string;
+      year: number | null;
+      kind: string;
+      main: number | null;
+      extras: number | null;
+      completionist: number | null;
+    }> = {},
+  ): void {
+    const row = {
+      hltbId: 7231,
+      matchKey: "portal 2",
+      year: 2011 as number | null,
+      kind: "game",
+      main: 512 as number | null,
+      extras: 826 as number | null,
+      completionist: 1378 as number | null,
+      ...overrides,
+    };
+    db.prepare(
+      `INSERT INTO hltb_dataset (
+         hltb_id, match_key, release_year, kind, main_story_minutes,
+         main_extras_minutes, completionist_minutes
+       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(row.hltbId, row.matchKey, row.year, row.kind, row.main, row.extras, row.completionist);
+  }
+
+  it("AC-H1 seeds the HLTB source state and exposes the v_games_hltb join", () => {
+    const db = database(tempDir());
+    insertGame(db.raw, 620);
+    expect(
+      db.raw.prepare("SELECT status FROM hltb_source_state WHERE singleton = 1").get(),
+    ).toEqual({ status: "unknown" });
+
+    const without = db.raw
+      .prepare(
+        "SELECT app_id, has_hltb, hltb_main_story_minutes FROM v_games_hltb WHERE app_id = 620",
+      )
+      .get();
+    expect(without).toEqual({ app_id: 620, has_hltb: 0, hltb_main_story_minutes: null });
+
+    insertHltbTimes(db.raw);
+    expect(
+      db.raw
+        .prepare(
+          `SELECT has_hltb, hltb_id, hltb_main_story_minutes, hltb_main_extras_minutes,
+                  hltb_completionist_minutes, hltb_confidence
+           FROM v_games_hltb WHERE app_id = 620`,
+        )
+        .get(),
+    ).toEqual({
+      has_hltb: 1,
+      hltb_id: 7231,
+      hltb_main_story_minutes: 512,
+      hltb_main_extras_minutes: 826,
+      hltb_completionist_minutes: 1378,
+      hltb_confidence: "high",
+    });
+  });
+
+  it("enforces the hltb_times value, enum, presence, and monotonic constraints", () => {
+    const db = database(tempDir());
+    insertHltbTimes(db.raw, { extras: null, completionist: null });
+    insertHltbTimes(db.raw, { appId: 621, main: 600, extras: 600, completionist: 600 });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM hltb_times").get()).toEqual({ n: 2 });
+
+    const invalid: Array<[Partial<typeof validHltbTimes>, string]> = [
+      [{ appId: 0 }, "app_id 0"],
+      [{ appId: -5 }, "negative app_id"],
+      [{ hltbId: 0 }, "hltb_id 0"],
+      [{ hltbId: 2_147_483_648 }, "hltb_id too large"],
+      [{ main: 0 }, "zero main"],
+      [{ main: -1 }, "negative main"],
+      [{ main: 100_001 }, "main too large"],
+      [{ extras: 0 }, "zero extras"],
+      [{ extras: 100_001 }, "extras too large"],
+      [{ completionist: -1 }, "negative completionist"],
+      [{ completionist: 100_001 }, "completionist too large"],
+      [{ main: null, extras: null, completionist: null }, "all estimates missing"],
+      [{ confidence: "low" }, "low confidence"],
+      [{ confidence: "unknown" }, "unknown confidence"],
+      [{ method: "manual" }, "unknown method"],
+      [{ main: 900, extras: 800 }, "main over extras"],
+      [{ extras: 900, completionist: 800 }, "extras over completionist"],
+      [{ main: 900, extras: null, completionist: 800 }, "main over completionist"],
+    ];
+    for (const [overrides, label] of invalid) {
+      expect(() => insertHltbTimes(db.raw, overrides), label).toThrow(/CHECK constraint failed/);
+    }
+    expect(() =>
+      insertHltbTimes(db.raw, {
+        confidence: null as unknown as string,
+      }),
+    ).toThrow(/NOT NULL constraint failed/);
+  });
+
+  it("enforces the hltb_dataset and meta constraints", () => {
+    const db = database(tempDir());
+    insertDatasetRow(db.raw);
+    insertDatasetRow(db.raw, {
+      hltbId: 2,
+      matchKey: "only extras",
+      year: null,
+      main: null,
+      extras: 90,
+      completionist: null,
+    });
+
+    const invalid: Array<[Parameters<typeof insertDatasetRow>[1], string]> = [
+      [{ hltbId: 0 }, "hltb_id 0"],
+      [{ matchKey: "" }, "empty match key"],
+      [{ year: 999 }, "year below range"],
+      [{ year: 10_000 }, "year above range"],
+      [{ kind: "" }, "empty kind"],
+      [{ main: 0 }, "zero main"],
+      [{ main: 100_001 }, "main too large"],
+      [{ extras: 0 }, "zero extras"],
+      [{ completionist: 100_001 }, "completionist too large"],
+      [{ main: null, extras: null, completionist: null }, "all estimates missing"],
+      [{ main: 900, extras: 800 }, "main over extras"],
+      [{ extras: 900, completionist: 800 }, "extras over completionist"],
+      [{ main: 900, extras: null, completionist: 800 }, "main over completionist"],
+    ];
+    for (const [overrides, label] of invalid) {
+      expect(() => insertDatasetRow(db.raw, overrides), label).toThrow(/CHECK constraint failed/);
+    }
+
+    expect(() =>
+      db.raw
+        .prepare(
+          "INSERT INTO hltb_dataset_meta (singleton, version, source, seeded_at, row_count) VALUES (2, 'v', 's', 1, 1)",
+        )
+        .run(),
+    ).toThrow(/CHECK constraint failed/);
+    expect(() =>
+      db.raw
+        .prepare(
+          "INSERT INTO hltb_dataset_meta (singleton, version, source, seeded_at, row_count) VALUES (1, 'v', 's', 1, -1)",
+        )
+        .run(),
+    ).toThrow(/CHECK constraint failed/);
+  });
+
+  it("enforces lookup run and source state constraints", () => {
+    const db = database(tempDir());
+    const insertRun = db.raw.prepare(
+      "INSERT INTO hltb_lookup_runs (status, started_at, done) VALUES (?, 1, ?)",
+    );
+    expect(() => insertRun.run("queued", 0)).not.toThrow();
+    for (const [status, done] of [
+      ["unknown", 0],
+      ["queued", -1],
+    ] as const) {
+      expect(() => insertRun.run(status, done), `${status} ${done}`).toThrow(
+        /CHECK constraint failed/,
+      );
+    }
+    expect(() =>
+      db.raw.prepare("UPDATE hltb_source_state SET status = 'nonsense' WHERE singleton = 1").run(),
+    ).toThrow(/CHECK constraint failed/);
+    expect(() =>
+      db.raw.prepare("INSERT INTO hltb_source_state (singleton, status) VALUES (2, 'ok')").run(),
+    ).toThrow(/CHECK constraint failed/);
+  });
+
+  it("AC-H1 upgrades a v1 database without changing existing data", () => {
+    const dataDir = tempDir();
+    const bundle = loadMigrations();
+    const v1 = database(dataDir, { migrations: bundle.filter((entry) => entry.version === 1) });
+    insertGame(v1.raw, 620);
+    v1.close();
+    open.pop();
+
+    const upgraded = database(dataDir);
+    expect(upgraded.schemaVersion).toBe(2);
+    expect(upgraded.raw.prepare("SELECT app_id, name FROM games WHERE app_id = 620").get()).toEqual(
+      {
+        app_id: 620,
+        name: "Game 620",
+      },
+    );
+    expect(tableNames(upgraded.raw)).toEqual(
+      expect.arrayContaining([
+        "hltb_times",
+        "hltb_dataset",
+        "hltb_dataset_meta",
+        "hltb_lookup_runs",
+        "hltb_source_state",
+      ]),
+    );
   });
 });

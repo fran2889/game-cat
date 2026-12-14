@@ -1,5 +1,6 @@
 import type BetterSqlite3 from "better-sqlite3";
 import { normalizeNameKey } from "../../shared/names.ts";
+import { hltbUrl, type HltbConfidence, type HltbTimes } from "../../shared/hltb.ts";
 import {
   GAME_SORTS,
   type GameDetail,
@@ -31,6 +32,8 @@ export interface GamesQuery {
   tagsFetched: boolean | null;
   storeFetched: boolean | null;
   reviewFetched: boolean | null;
+  hasHltb: boolean | null;
+  hltbConfidence: HltbConfidence | null;
   page: number;
   pageSize: number;
 }
@@ -41,6 +44,7 @@ const SORT_COLUMNS: Record<GameSort, string> = {
   lastPlayed: "last_played_at",
   releaseYear: "release_year",
   metacritic: "metacritic_score",
+  hltbMain: "hltb_main_story_minutes",
   appId: "app_id",
 };
 
@@ -86,6 +90,13 @@ export interface GamesRow {
   review_total: number | null;
   review_tier: string | null;
   review_score: number | null;
+  has_hltb: number;
+  hltb_id: number | null;
+  hltb_main_story_minutes: number | null;
+  hltb_main_extras_minutes: number | null;
+  hltb_completionist_minutes: number | null;
+  hltb_confidence: string | null;
+  hltb_updated_at: number | null;
 }
 
 function parseJsonArray(raw: string | null): string[] {
@@ -124,6 +135,21 @@ function parsePlatforms(raw: string | null): GamePlatforms | null {
   }
 }
 
+function toHltbTimes(row: GamesRow): HltbTimes | null {
+  if (row.has_hltb !== 1 || row.hltb_confidence === null || row.hltb_updated_at === null) {
+    return null;
+  }
+  return {
+    mainStoryMinutes: row.hltb_main_story_minutes,
+    mainExtrasMinutes: row.hltb_main_extras_minutes,
+    completionistMinutes: row.hltb_completionist_minutes,
+    confidence: row.hltb_confidence as HltbConfidence,
+    hltbId: row.hltb_id,
+    hltbUrl: hltbUrl(row.hltb_id),
+    updatedAt: toIso(row.hltb_updated_at) as string,
+  };
+}
+
 export function toGameSummary(row: GamesRow, tags: GameTag[] = []): GameSummary {
   return {
     appId: row.app_id,
@@ -141,6 +167,7 @@ export function toGameSummary(row: GamesRow, tags: GameTag[] = []): GameSummary 
     platforms: parsePlatforms(row.platforms_json),
     // GameSummary carries at most three Tags (§4.2); GameDetail carries all.
     tags: tags.slice(0, 3),
+    hltb: toHltbTimes(row),
     metadata: {
       tagsStatus: row.tags_status,
       storeStatus: row.store_status,
@@ -354,7 +381,7 @@ export function readDataAsOf(db: BetterSqlite3.Database): string | null {
   return toIso(row?.at ?? null);
 }
 
-type GamesSelect = SelectQueryBuilder<DatabaseSchema, "v_games", object>;
+type GamesSelect = SelectQueryBuilder<DatabaseSchema, "v_games_hltb", object>;
 
 /** Apply the documented Library filters through the typed builder. */
 function withGameFilters<T extends GamesSelect>(builder: T, query: GamesQuery): T {
@@ -390,6 +417,12 @@ function withGameFilters<T extends GamesSelect>(builder: T, query: GamesQuery): 
       ) as T;
     }
   }
+  if (query.hasHltb !== null) {
+    next = next.where("has_hltb", "=", query.hasHltb ? 1 : 0) as T;
+  }
+  if (query.hltbConfidence !== null) {
+    next = next.where("hltb_confidence", "=", query.hltbConfidence) as T;
+  }
   return next;
 }
 
@@ -401,7 +434,7 @@ export class GamesRepository {
       this.db,
       withGameFilters(
         queryFor(this.db)
-          .selectFrom("v_games")
+          .selectFrom("v_games_hltb")
           .select((expression) => expression.fn.countAll().as("count")),
         query,
       ).compile(),
@@ -409,7 +442,7 @@ export class GamesRepository {
     const total = Number(count?.count ?? 0);
 
     const rowsQuery = applyGameOrder(
-      withGameFilters(queryFor(this.db).selectFrom("v_games").selectAll(), query),
+      withGameFilters(queryFor(this.db).selectFrom("v_games_hltb").selectAll(), query),
       query.sort,
       query.order,
     );
@@ -436,7 +469,11 @@ export class GamesRepository {
   get(appId: number): GameDetail | null {
     const row = firstSync<GamesRow>(
       this.db,
-      queryFor(this.db).selectFrom("v_games").selectAll().where("app_id", "=", appId).compile(),
+      queryFor(this.db)
+        .selectFrom("v_games_hltb")
+        .selectAll()
+        .where("app_id", "=", appId)
+        .compile(),
     );
     if (row === undefined) {
       return null;

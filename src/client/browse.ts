@@ -70,7 +70,13 @@ export function viewKindForPath(pathname: string): ViewKind {
   return "library";
 }
 
-export const TABLE_SORT_FIELDS = ["name", "playtime", "lastPlayed", "releaseYear"] as const;
+export const TABLE_SORT_FIELDS = [
+  "name",
+  "playtime",
+  "lastPlayed",
+  "releaseYear",
+  "hltbMain",
+] as const;
 export type TableSortField = (typeof TABLE_SORT_FIELDS)[number];
 
 export function nextTableSort(

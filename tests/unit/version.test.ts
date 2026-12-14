@@ -14,7 +14,7 @@ describe("application identity", () => {
   });
 
   it("keeps the database schema version independent of the package version", () => {
-    expect(DB_SCHEMA_VERSION).toBe(1);
+    expect(DB_SCHEMA_VERSION).toBe(2);
     expect(MIN_NODE_MAJOR).toBeGreaterThanOrEqual(24);
   });
 });

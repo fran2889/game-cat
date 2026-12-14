@@ -27,6 +27,11 @@ function game(overrides: Partial<RuleTarget>): RuleTarget {
     reviewTier: null,
     reviewCount: null,
     storefrontType: null,
+    hltbMain: null,
+    hltbMainExtras: null,
+    hltbCompletionist: null,
+    hltbConfidence: null,
+    hasHltb: false,
     platforms: [],
     genres: [],
     categories: [],
@@ -165,6 +170,11 @@ describe("missing and unknown values", () => {
       rule("AND", "reviewScore", "lt", 100),
       rule("AND", "reviewTier", "is", "Very Positive"),
       rule("AND", "reviewCount", "lt", 10),
+      rule("AND", "hltbMain", "lt", 9999),
+      rule("AND", "hltbMainExtras", "lt", 9999),
+      rule("AND", "hltbCompletionist", "lt", 9999),
+      rule("AND", "hltbConfidence", "is", "exact"),
+      rule("AND", "hasHltb", "is", true),
       rule("AND", "storefrontType", "is", "game"),
       rule("AND", "platform", "has", "windows"),
       rule("AND", "genre", "has", "Action"),
@@ -189,6 +199,10 @@ describe("missing and unknown values", () => {
       rule("NOT", "reviewScore", "lt", 100),
       rule("NOT", "reviewTier", "is", "Very Positive"),
       rule("NOT", "reviewCount", "lt", 10),
+      rule("NOT", "hltbMain", "lt", 9999),
+      rule("NOT", "hltbMainExtras", "lt", 9999),
+      rule("NOT", "hltbCompletionist", "lt", 9999),
+      rule("NOT", "hltbConfidence", "is", "exact"),
       rule("NOT", "storefrontType", "is", "game"),
       rule("NOT", "platform", "has", "windows"),
       rule("NOT", "genre", "has", "Action"),
@@ -222,6 +236,28 @@ describe("missing and unknown values", () => {
     expect(
       gameMatchesRules([rule("NOT", "reviewCount", "lt", 10)], game({ reviewCount: null })),
     ).toBe(true);
+  });
+
+  it("matches HLTB confidence case-insensitively and keeps hasHltb non-nullable", () => {
+    const target = game({
+      hltbMain: 60,
+      hltbConfidence: "medium",
+      hasHltb: true,
+    });
+    expect(gameMatchesRules([rule("AND", "hltbConfidence", "is", "MEDIUM")], target)).toBe(true);
+    expect(gameMatchesRules([rule("AND", "hltbConfidence", "is", " Exact ")], target)).toBe(false);
+    expect(gameMatchesRules([rule("AND", "hasHltb", "is", true)], target)).toBe(true);
+    expect(gameMatchesRules([rule("AND", "hasHltb", "is", false)], target)).toBe(false);
+    expect(gameMatchesRules([rule("NOT", "hasHltb", "is", false)], target)).toBe(true);
+  });
+
+  it("makes NOT hasHltb is false equivalent to hasHltb is true", () => {
+    const withHltb = game({ hltbMain: 60, hltbConfidence: "high", hasHltb: true });
+    const withoutHltb = game({ hasHltb: false });
+    expect(gameMatchesRules([rule("NOT", "hasHltb", "is", false)], withHltb)).toBe(true);
+    expect(gameMatchesRules([rule("NOT", "hasHltb", "is", false)], withoutHltb)).toBe(false);
+    expect(gameMatchesRules([rule("AND", "hasHltb", "is", true)], withHltb)).toBe(true);
+    expect(gameMatchesRules([rule("AND", "hasHltb", "is", true)], withoutHltb)).toBe(false);
   });
 
   it("treats playtime 0 as a real value, not as missing", () => {

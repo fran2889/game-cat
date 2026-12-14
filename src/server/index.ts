@@ -16,6 +16,8 @@ import {
 } from "./db/database.ts";
 import { isStartupError, StartupError } from "./errors.ts";
 import { createHttpApp } from "./http/app.ts";
+import { HltbLiveSource } from "./hltb/live.ts";
+import { HltbService } from "./hltb/service.ts";
 import { GamesRepository } from "./library/games.ts";
 import { SteamCollectionsRepository } from "./library/collections.ts";
 import { RulePreviewRepository } from "./library/rule-preview.ts";
@@ -84,6 +86,10 @@ export interface ServerOptions {
    * interrupted runs still happens.
    */
   startupRefresh?: boolean;
+  /** `null` disables the bundled HLTB snapshot; tests use a fixture path. */
+  hltbDatasetPath?: string | null;
+  /** `null` disables live HLTB lookup; tests inject a fake source. */
+  hltbLiveSource?: HltbLiveSource | null;
   /**
    * Replaceable Steam Web API key storage (§8.10 item 8). Defaults to the
    * `steamApiKey` field in `<data-dir>/config.json`.
@@ -186,6 +192,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Running
   let appLogger: AppLogger | null = null;
   let app: FastifyInstance | null = null;
   let database: AppDatabase | null = null;
+  let hltbService: HltbService | null = null;
 
   try {
     // The lock is taken before any database work. #22 opens SQLite after this.
@@ -221,6 +228,15 @@ export async function createServer(options: ServerOptions = {}): Promise<Running
       steamWebApiConfigured: initialApiKey !== null && selectedSteamId64 !== null,
       selectedSteamId64,
     });
+
+    hltbService = new HltbService({
+      db: database.raw,
+      logger,
+      ...(options.hltbDatasetPath === undefined ? {} : { datasetPath: options.hltbDatasetPath }),
+      liveSource:
+        options.hltbLiveSource === undefined ? new HltbLiveSource() : options.hltbLiveSource,
+    });
+    hltbService.initialize();
 
     let refreshService: RefreshService | null = null;
     const configStore = new ConfigStore({
@@ -277,6 +293,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Running
       ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
       ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
       onWarn: (message, details) => logger.warn({ ...details, warning: message }, "scan warning"),
+      onRunFinished: () => hltbService?.matchLibrary(),
     });
     refreshService = refresh;
 
@@ -288,6 +305,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Running
         schemaVersion: database!.schemaVersion,
         version: APP_VERSION,
         db: database!.raw,
+        ...(hltbService === null ? {} : { hltb: hltbService }),
       });
 
     const portRef = { value: resolved.port };
@@ -296,7 +314,16 @@ export async function createServer(options: ServerOptions = {}): Promise<Running
       clientDir: options.clientDir === undefined ? defaultClientDir() : options.clientDir,
       logger,
       status: statusForRequest,
-      library: { games, collections, ruleValues, rulePreview, smartCollections, tags, refresh },
+      library: {
+        games,
+        collections,
+        ruleValues,
+        rulePreview,
+        smartCollections,
+        tags,
+        refresh,
+        hltb: hltbService!,
+      },
       config: configStore,
     });
 
@@ -374,6 +401,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Running
           return;
         }
         closed = true;
+        hltbService?.close();
         // §8.9: stop accepting, abort upstream work, let the active run be
         // marked (or finish), then close SQLite, release the lock, and flush
         // the log. Every step runs even when an earlier one fails so a caller

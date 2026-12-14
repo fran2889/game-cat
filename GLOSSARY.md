@@ -166,7 +166,21 @@ _Avoid_: review state
 Whether a Game's content is present on the local disk, derived from Steam's app manifest.
 
 **HLTB Time**:
-A How Long To Beat completion estimate for a Game. A v2 Field.
+A How Long To Beat completion estimate for a Game, in one of three estimates: Main Story, Main +
+Extras, or Completionist. A v2 Field, stored in integer minutes. It is not Metadata: the bundled
+snapshot or an explicit, opt-in live lookup fills it. There is no manual entry.
+_Avoid_: HLTB hours, completion time, HLTB playtime
+
+**HLTB Match**:
+The link between a Game and one How Long To Beat record. Its confidence is exposed as an HLTB
+Confidence; it may reference an HLTB game ID and page.
+_Avoid_: HLTB link, HLTB entry, HLTB record
+
+**HLTB Confidence**:
+The band describing how an HLTB Match was established: `exact` (a live Steam App ID match), `high` (a
+snapshot title match with an exact, unique release year), or `medium` (a near or tied snapshot year,
+or an unanchored single title). Missing means the Game has no HLTB Time.
+_Avoid_: match score, match quality
 
 **v1 / v2 / v3 / v4**:
 v1 reads the local library and evaluates Smart Collections over it. v2 adds HLTB Time. v3 adds writing Steam Collections back. v4 wraps the app as a desktop application.

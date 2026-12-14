@@ -7,7 +7,9 @@
  */
 
 import { RULE_FIELDS, RULE_OPERATORS, RULE_PREFIXES } from "./rules.ts";
+import { HLTB_CONFIDENCES } from "./hltb.ts";
 import {
+  HLTB_SOURCE_STATUSES,
   LIBRARY_SCAN_STATUSES,
   LOG_LEVELS,
   OWNERSHIP_STATES,
@@ -141,6 +143,29 @@ const gameMetadata = {
   additionalProperties: false,
 };
 
+const hltbTimes = {
+  type: "object",
+  required: [
+    "mainStoryMinutes",
+    "mainExtrasMinutes",
+    "completionistMinutes",
+    "confidence",
+    "hltbId",
+    "hltbUrl",
+    "updatedAt",
+  ],
+  properties: {
+    mainStoryMinutes: { type: ["integer", "null"], minimum: 1, maximum: 100000 },
+    mainExtrasMinutes: { type: ["integer", "null"], minimum: 1, maximum: 100000 },
+    completionistMinutes: { type: ["integer", "null"], minimum: 1, maximum: 100000 },
+    confidence: { type: "string", enum: [...HLTB_CONFIDENCES] },
+    hltbId: { type: ["integer", "null"], minimum: 1, maximum: 2147483647 },
+    hltbUrl: { type: ["string", "null"] },
+    updatedAt: { $ref: "#/definitions/timestamp" },
+  },
+  additionalProperties: false,
+};
+
 const gameSummary = {
   type: "object",
   required: [
@@ -158,6 +183,7 @@ const gameSummary = {
     "type",
     "platforms",
     "tags",
+    "hltb",
     "metadata",
   ],
   properties: {
@@ -180,6 +206,9 @@ const gameSummary = {
       type: "array",
       maxItems: 3,
       items: { $ref: "#/definitions/gameTag" },
+    },
+    hltb: {
+      anyOf: [{ $ref: "#/definitions/hltbTimes" }, { type: "null" }],
     },
     metadata: { $ref: "#/definitions/gameMetadata" },
   },
@@ -405,6 +434,105 @@ const metadataCounters = {
   additionalProperties: false,
 };
 
+const hltbMatchResult = {
+  type: "object",
+  required: ["considered", "matched"],
+  properties: {
+    considered: { type: "integer", minimum: 0 },
+    matched: { type: "integer", minimum: 0 },
+  },
+  additionalProperties: false,
+};
+
+const hltbLookupRun = {
+  type: "object",
+  required: [
+    "id",
+    "status",
+    "startedAt",
+    "finishedAt",
+    "total",
+    "done",
+    "matched",
+    "unmatched",
+    "failed",
+    "error",
+  ],
+  properties: {
+    id: { type: "string", pattern: "^\\d+$" },
+    status: { type: "string", enum: [...REFRESH_STATUSES] },
+    startedAt: { $ref: "#/definitions/timestamp" },
+    finishedAt: { $ref: "#/definitions/nullableTimestamp" },
+    total: { type: "integer", minimum: 0 },
+    done: { type: "integer", minimum: 0 },
+    matched: { type: "integer", minimum: 0 },
+    unmatched: { type: "integer", minimum: 0 },
+    failed: { type: "integer", minimum: 0 },
+    error: {
+      anyOf: [{ $ref: "#/definitions/errorDetail" }, { type: "null" }],
+    },
+  },
+  additionalProperties: false,
+};
+
+const hltbStatus = {
+  type: "object",
+  required: [
+    "withTimes",
+    "withoutTimes",
+    "confidence",
+    "lastUpdatedAt",
+    "dataset",
+    "source",
+    "activeLookup",
+    "lastLookup",
+  ],
+  properties: {
+    withTimes: { type: "integer", minimum: 0 },
+    withoutTimes: { type: "integer", minimum: 0 },
+    confidence: {
+      type: "object",
+      required: ["exact", "high", "medium"],
+      properties: {
+        exact: { type: "integer", minimum: 0 },
+        high: { type: "integer", minimum: 0 },
+        medium: { type: "integer", minimum: 0 },
+      },
+      additionalProperties: false,
+    },
+    lastUpdatedAt: { $ref: "#/definitions/nullableTimestamp" },
+    dataset: {
+      type: "object",
+      required: ["rows", "version", "crawledAt"],
+      properties: {
+        rows: { type: "integer", minimum: 0 },
+        version: { type: ["string", "null"] },
+        crawledAt: { type: ["string", "null"] },
+      },
+      additionalProperties: false,
+    },
+    source: {
+      type: "object",
+      required: ["status", "lastSuccessAt", "lastAttemptAt", "retryAfterAt", "lastError"],
+      properties: {
+        status: { type: "string", enum: [...HLTB_SOURCE_STATUSES] },
+        lastSuccessAt: { $ref: "#/definitions/nullableTimestamp" },
+        lastAttemptAt: { $ref: "#/definitions/nullableTimestamp" },
+        retryAfterAt: { $ref: "#/definitions/nullableTimestamp" },
+        lastError: { type: ["string", "null"] },
+      },
+      additionalProperties: false,
+    },
+    activeLookup: {
+      anyOf: [{ $ref: "#/definitions/hltbLookupRun" }, { type: "null" }],
+    },
+    lastLookup: {
+      anyOf: [{ $ref: "#/definitions/hltbLookupRun" }, { type: "null" }],
+    },
+  },
+  additionalProperties: false,
+};
+
 const status = {
   type: "object",
   required: [
@@ -414,6 +542,7 @@ const status = {
     "library",
     "metadata",
     "sources",
+    "hltb",
     "activeRefresh",
     "lastRefresh",
   ],
@@ -492,6 +621,7 @@ const status = {
       maxItems: 5,
       items: { $ref: "#/definitions/sourceHealth" },
     },
+    hltb: { $ref: "#/definitions/hltbStatus" },
     activeRefresh: {
       anyOf: [{ $ref: "#/definitions/refreshRun" }, { type: "null" }],
     },
@@ -541,6 +671,10 @@ export const httpSchemaDefinitions = {
   rule,
   gamePlatforms,
   gameMetadata,
+  hltbTimes,
+  hltbMatchResult,
+  hltbLookupRun,
+  hltbStatus,
   gameSummary,
   gameDetail,
   smartCollection,
@@ -672,6 +806,20 @@ export const smartCollectionGamesResponseSchema = response({
   additionalProperties: false,
 });
 
+export const hltbMatchResponseSchema = response({
+  type: "object",
+  required: ["data"],
+  properties: { data: { $ref: "#/definitions/hltbMatchResult" } },
+  additionalProperties: false,
+});
+
+export const hltbLookupRunResponseSchema = response({
+  type: "object",
+  required: ["data"],
+  properties: { data: { $ref: "#/definitions/hltbLookupRun" } },
+  additionalProperties: false,
+});
+
 export const refreshRunResponseSchema = response({
   type: "object",
   required: ["data"],
@@ -759,6 +907,8 @@ export const responseSchemas = {
   smartCollectionGamesResponse: smartCollectionGamesResponseSchema,
   refreshRunResponse: refreshRunResponseSchema,
   refreshStartResponse: refreshStartResponseSchema,
+  hltbMatchResponse: hltbMatchResponseSchema,
+  hltbLookupRunResponse: hltbLookupRunResponseSchema,
   statusResponse: statusResponseSchema,
   configResponse: configResponseSchema,
   configPatchResponse: configPatchResponseSchema,

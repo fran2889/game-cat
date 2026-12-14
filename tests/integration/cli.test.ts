@@ -114,7 +114,7 @@ describe("CLI", () => {
     const result = await runCli([arg]);
     expect(result.code).toBe(0);
     expect(result.stdout).toContain(APP_VERSION);
-    expect(result.stdout).toContain("schema 1");
+    expect(result.stdout).toContain("schema 2");
   });
 
   it.each(["--help", "-h"])("%s lists the flags", async (arg) => {

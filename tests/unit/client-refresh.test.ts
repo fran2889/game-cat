@@ -54,6 +54,22 @@ function status(overrides: Partial<Status> = {}): Status {
       lastSuccessAt: null,
     },
     sources: [],
+    hltb: {
+      withTimes: 0,
+      withoutTimes: 0,
+      confidence: { exact: 0, high: 0, medium: 0 },
+      lastUpdatedAt: null,
+      dataset: { rows: 0, version: null, crawledAt: null },
+      source: {
+        status: "unknown",
+        lastSuccessAt: null,
+        lastAttemptAt: null,
+        retryAfterAt: null,
+        lastError: null,
+      },
+      activeLookup: null,
+      lastLookup: null,
+    },
     activeRefresh: null,
     lastRefresh: null,
   };
@@ -284,6 +300,7 @@ function gameSummary(appId: number): GamesResponse["data"][number] {
     type: null,
     platforms: null,
     tags: [],
+    hltb: null,
     metadata: { tagsStatus: "stale", storeStatus: "ok", reviewStatus: "ok" },
   };
 }

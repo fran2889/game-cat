@@ -1,4 +1,5 @@
 import type BetterSqlite3 from "better-sqlite3";
+import type { HltbConfidence } from "../../shared/hltb.ts";
 import type { GameSummary, GameOrder, GameSort } from "../../shared/types.ts";
 import type { Rule } from "../../shared/rules.ts";
 import {
@@ -74,6 +75,11 @@ class LibraryRuleTarget implements RuleTarget {
   readonly reviewTier: string | null;
   readonly reviewCount: number | null;
   readonly storefrontType: string | null;
+  readonly hltbMain: number | null;
+  readonly hltbMainExtras: number | null;
+  readonly hltbCompletionist: number | null;
+  readonly hltbConfidence: HltbConfidence | null;
+  readonly hasHltb: boolean;
   readonly tags: readonly string[];
   readonly steamCollections: readonly string[];
   private readonly row: GamesRow;
@@ -97,6 +103,11 @@ class LibraryRuleTarget implements RuleTarget {
     this.reviewTier = row.review_tier;
     this.reviewCount = row.review_total;
     this.storefrontType = row.type;
+    this.hltbMain = row.hltb_main_story_minutes;
+    this.hltbMainExtras = row.hltb_main_extras_minutes;
+    this.hltbCompletionist = row.hltb_completionist_minutes;
+    this.hltbConfidence = row.hltb_confidence as HltbConfidence | null;
+    this.hasHltb = row.has_hltb === 1;
     this.tags = tags;
     this.steamCollections = steamCollections;
   }
@@ -129,7 +140,7 @@ export interface RuleLibrary {
 
 /** Read the Library projection once, including Tags and static membership. */
 export function readLibrary(db: BetterSqlite3.Database): RuleLibrary {
-  const rows = allSync<GamesRow>(db, queryFor(db).selectFrom("v_games").selectAll().compile());
+  const rows = allSync<GamesRow>(db, queryFor(db).selectFrom("v_games_hltb").selectAll().compile());
   const tags = readTagsForGames(
     db,
     rows.map((row) => row.app_id),

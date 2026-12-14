@@ -4,6 +4,7 @@ import {
   deleteSmartCollection,
   fetchGames,
   fetchStatus,
+  matchHltbDataset,
   patchConfig,
   startRefresh,
 } from "../../src/client/api.ts";
@@ -74,6 +75,21 @@ describe("API client request shape", () => {
         "content-type": "application/json",
       },
       body: JSON.stringify({ scope: "ownership" }),
+    });
+  });
+
+  it("posts the empty JSON body the HLTB match route requires", async () => {
+    const requests = recordRequests(() => json({ data: { considered: 2, matched: 1 } }));
+
+    await expect(matchHltbDataset()).resolves.toEqual({ considered: 2, matched: 1 });
+    expect(requests[0]).toMatchObject({
+      url: "/api/hltb/match",
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({}),
     });
   });
 

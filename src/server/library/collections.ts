@@ -114,7 +114,7 @@ export class SteamCollectionsRepository {
     const total = Number(count?.count ?? 0);
     const gamesQuery = applyGameOrder(
       queryFor(this.db)
-        .selectFrom("v_games as vg")
+        .selectFrom("v_games_hltb as vg")
         .innerJoin("steam_collection_games as scg", "scg.app_id", "vg.app_id")
         .selectAll("vg")
         .where("scg.steam_collection_id", "=", id),

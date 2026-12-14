@@ -44,6 +44,11 @@ export function formatPlaytime(minutes: number): string {
   return remainder === 0 ? `${hours} h` : `${hours} h ${remainder} m`;
 }
 
+/** HLTB estimates are always positive; a missing value is an em dash. */
+export function formatHltbTime(minutes: number | null): string {
+  return minutes === null ? "—" : formatPlaytime(minutes);
+}
+
 export function formatBytes(bytes: number | null): string {
   if (bytes === null || bytes < 0) {
     return "—";

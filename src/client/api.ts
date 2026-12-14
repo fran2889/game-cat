@@ -4,6 +4,7 @@ import type {
   ConfigPatchResponse,
   GameDetailResponse,
   GameOrder,
+  HltbLookupRun,
   GameSort,
   GamesResponse,
   RefreshMode,
@@ -79,7 +80,7 @@ async function readJson<T>(response: Response): Promise<T> {
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   signal?: AbortSignal;
 }
@@ -418,4 +419,29 @@ export function smartCollectionQueryOptions(id: string) {
 
 export function rulesPreviewQueryOptions(body: PreviewRulesBody) {
   return defineQuery(["rules-preview", body] as const, (signal) => previewRules(body, signal));
+}
+
+export async function matchHltbDataset(): Promise<{ considered: number; matched: number }> {
+  const result = await requestJson<{ data: { considered: number; matched: number } }>(
+    "/api/hltb/match",
+    { method: "POST", body: {} },
+  );
+  return result.data;
+}
+
+export async function lookupHltb(appIds?: number[]): Promise<HltbLookupRun> {
+  const result = await requestJson<{ data: HltbLookupRun }>("/api/hltb/lookup", {
+    method: "POST",
+    body: appIds === undefined ? {} : { appIds },
+  });
+  return result.data;
+}
+
+export async function fetchHltbLookup(id: string): Promise<HltbLookupRun> {
+  const result = await requestJson<{ data: HltbLookupRun }>(`/api/hltb/lookup/${id}`);
+  return result.data;
+}
+
+export async function clearAllHltb(): Promise<void> {
+  await requestNone("/api/hltb", { method: "DELETE" });
 }

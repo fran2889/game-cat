@@ -94,6 +94,60 @@ export function seedWorkedLibrary(db: BetterSqlite3.Database): void {
       );
     }
 
+    const hltbRows = [
+      {
+        appId: 570,
+        hltbId: 1001,
+        main: 1440,
+        extras: 1800,
+        completionist: 2400,
+        confidence: "high",
+        method: "dataset",
+      },
+      {
+        appId: 620,
+        hltbId: 7231,
+        main: 720,
+        extras: 1080,
+        completionist: 1440,
+        confidence: "exact",
+        method: "steam_app_id",
+      },
+      {
+        appId: 700,
+        hltbId: null,
+        main: 60,
+        extras: null,
+        completionist: null,
+        confidence: "medium",
+        method: "dataset",
+      },
+    ];
+    for (const row of hltbRows) {
+      db.prepare(
+        `INSERT INTO hltb_times (
+           app_id, hltb_id, main_story_minutes, main_extras_minutes, completionist_minutes,
+           confidence, method, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        row.appId,
+        row.hltbId,
+        row.main,
+        row.extras,
+        row.completionist,
+        row.confidence,
+        row.method,
+        FETCHED_AT,
+        FETCHED_AT,
+      );
+    }
+    // An orphan row for a Game no longer in the Library; it must stay invisible.
+    db.prepare(
+      `INSERT INTO hltb_times (
+         app_id, hltb_id, main_story_minutes, confidence, method, created_at, updated_at
+       ) VALUES (4040, 4040, 90, 'medium', 'dataset', ?, ?)`,
+    ).run(FETCHED_AT, FETCHED_AT);
+
     for (const collection of WORKED_STEAM_COLLECTIONS) {
       db.prepare(
         `INSERT INTO steam_collections (

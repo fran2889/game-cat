@@ -40,6 +40,11 @@ describe("Rule field registry", () => {
       "reviewScore",
       "reviewTier",
       "reviewCount",
+      "hltbMain",
+      "hltbMainExtras",
+      "hltbCompletionist",
+      "hltbConfidence",
+      "hasHltb",
       "storefrontType",
       "platform",
       "genre",
@@ -67,6 +72,11 @@ describe("Rule field registry", () => {
       reviewScore: ["lt", "lte", "gt", "gte"],
       reviewTier: ["is"],
       reviewCount: ["lt", "lte", "gt", "gte"],
+      hltbMain: ["lt", "lte", "gt", "gte"],
+      hltbMainExtras: ["lt", "lte", "gt", "gte"],
+      hltbCompletionist: ["lt", "lte", "gt", "gte"],
+      hltbConfidence: ["is"],
+      hasHltb: ["is"],
       storefrontType: ["is"],
       platform: ["has"],
       genre: ["has"],
@@ -104,6 +114,11 @@ describe("validateRules", () => {
       { prefix: "AND", field: "reviewScore", operator: "gte", value: 90 },
       { prefix: "AND", field: "reviewTier", operator: "is", value: "Very Positive" },
       { prefix: "AND", field: "reviewCount", operator: "lt", value: 10 },
+      { prefix: "AND", field: "hltbMain", operator: "lt", value: 600 },
+      { prefix: "AND", field: "hltbMainExtras", operator: "lte", value: 1_500 },
+      { prefix: "NOT", field: "hltbCompletionist", operator: "gte", value: 2_400 },
+      { prefix: "AND", field: "hltbConfidence", operator: "is", value: "MEDIUM" },
+      { prefix: "AND", field: "hasHltb", operator: "is", value: true },
       { prefix: "AND", field: "storefrontType", operator: "is", value: "game" },
       { prefix: "AND", field: "platform", operator: "has", value: "Linux" },
       { prefix: "AND", field: "genre", operator: "has", value: "Action" },
@@ -188,6 +203,10 @@ describe("validateRules", () => {
       { prefix: "AND", field: "reviewScore", operator: "lt", value: 101 },
       { prefix: "AND", field: "reviewCount", operator: "lt", value: -1 },
       { prefix: "AND", field: "reviewCount", operator: "lt", value: 1.2 },
+      { prefix: "AND", field: "hltbMain", operator: "lt", value: 0 },
+      { prefix: "AND", field: "hltbMain", operator: "lt", value: -1 },
+      { prefix: "AND", field: "hltbMainExtras", operator: "lt", value: 1.5 },
+      { prefix: "AND", field: "hltbCompletionist", operator: "lt", value: 100_001 },
     ];
     for (const rule of cases) {
       expect(errorsFor([rule]), JSON.stringify(rule)).toEqual({
@@ -206,6 +225,52 @@ describe("validateRules", () => {
     expect(
       errorsFor([{ prefix: "AND", field: "releaseYear", operator: "lte", value: 9999 }]),
     ).toEqual({});
+    expect(errorsFor([{ prefix: "AND", field: "hltbMain", operator: "lt", value: 1 }])).toEqual({});
+    expect(
+      errorsFor([{ prefix: "AND", field: "hltbCompletionist", operator: "gte", value: 100_000 }]),
+    ).toEqual({});
+  });
+
+  it("validates HLTB confidence, boolean, and operator rules", () => {
+    for (const value of ["exact", "high", "medium", "EXACT", " High "]) {
+      expect(
+        errorsFor([{ prefix: "AND", field: "hltbConfidence", operator: "is", value }]),
+        value,
+      ).toEqual({});
+    }
+    for (const value of ["low", "unknown", "", 1]) {
+      expect(
+        errorsFor([{ prefix: "AND", field: "hltbConfidence", operator: "is", value }]),
+        JSON.stringify(value),
+      ).toEqual({ "rules.0.value": expect.any(String) });
+    }
+    expect(
+      errorsFor([{ prefix: "AND", field: "hltbConfidence", operator: "is", value: "low" }]),
+    ).toEqual({ "rules.0.value": expect.any(String) });
+    for (const value of [true, false]) {
+      expect(
+        errorsFor([{ prefix: "AND", field: "hasHltb", operator: "is", value }]),
+        String(value),
+      ).toEqual({});
+    }
+    for (const value of ["true", 1, null]) {
+      expect(
+        errorsFor([{ prefix: "AND", field: "hasHltb", operator: "is", value }]),
+        JSON.stringify(value),
+      ).toEqual({ "rules.0.value": expect.any(String) });
+    }
+    for (const [field, operator, value] of [
+      ["hltbMain", "is", 600],
+      ["hltbMainExtras", "contains", 600],
+      ["hltbCompletionist", "has", 600],
+      ["hltbConfidence", "lt", "medium"],
+      ["hasHltb", "gt", true],
+    ] as const) {
+      expect(
+        errorsFor([{ prefix: "AND", field, operator, value }]),
+        `${field} ${operator}`,
+      ).toEqual({ "rules.0.operator": expect.any(String) });
+    }
   });
 
   it("rejects a lastPlayed value that is not a real UTC date", () => {

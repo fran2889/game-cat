@@ -36,6 +36,22 @@ const status: Status = {
     lastSuccessAt: null,
   },
   sources: [],
+  hltb: {
+    withTimes: 0,
+    withoutTimes: 0,
+    confidence: { exact: 0, high: 0, medium: 0 },
+    lastUpdatedAt: null,
+    dataset: { rows: 0, version: null, crawledAt: null },
+    source: {
+      status: "unknown",
+      lastSuccessAt: null,
+      lastAttemptAt: null,
+      retryAfterAt: null,
+      lastError: null,
+    },
+    activeLookup: null,
+    lastLookup: null,
+  },
   activeRefresh: null,
   lastRefresh: null,
 };

@@ -12,6 +12,7 @@ import {
   RULE_PREFIXES,
   RULE_VALUE_FIELDS,
 } from "../../shared/rules.ts";
+import { HLTB_CONFIDENCES, type HltbConfidence } from "../../shared/hltb.ts";
 import {
   GAME_SORTS,
   LOG_LEVELS,
@@ -59,6 +60,8 @@ export const gamesListQuerySchema = {
     tagsFetched: emptyIsAbsent({ type: "boolean" }),
     storeFetched: emptyIsAbsent({ type: "boolean" }),
     reviewFetched: emptyIsAbsent({ type: "boolean" }),
+    hasHltb: emptyIsAbsent({ type: "boolean" }),
+    hltbConfidence: { type: "string", enum: [...HLTB_CONFIDENCES, EMPTY] },
     page: {
       ...emptyIsAbsent({
         type: "integer",
@@ -86,6 +89,8 @@ export interface GamesListQuery {
   tagsFetched?: boolean | Empty;
   storeFetched?: boolean | Empty;
   reviewFetched?: boolean | Empty;
+  hasHltb?: boolean | Empty;
+  hltbConfidence?: HltbConfidence | Empty;
   page: number | Empty;
   pageSize: number | Empty;
 }
@@ -291,3 +296,30 @@ export type RefreshBody = {
   mode?: unknown;
   appIds?: unknown;
 };
+
+export const hltbLookupBodySchema = {
+  type: "object",
+  properties: {
+    appIds: {
+      type: "array",
+      minItems: 1,
+      maxItems: 5000,
+      uniqueItems: true,
+      items: { type: "integer", minimum: 1 },
+    },
+  },
+  additionalProperties: false,
+};
+
+export const hltbLookupParamsSchema = {
+  type: "object",
+  required: ["id"],
+  properties: {
+    id: { type: "string", pattern: "^[1-9][0-9]*$" },
+  },
+  additionalProperties: false,
+};
+
+export interface HltbLookupBody {
+  appIds?: number[];
+}

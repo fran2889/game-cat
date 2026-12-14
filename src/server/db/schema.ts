@@ -152,6 +152,60 @@ export interface RulesTable {
   value_json: string;
 }
 
+export interface HltbTimesTable {
+  app_id: number;
+  hltb_id: number | null;
+  main_story_minutes: number | null;
+  main_extras_minutes: number | null;
+  completionist_minutes: number | null;
+  confidence: string;
+  method: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface HltbDatasetTable {
+  hltb_id: number;
+  match_key: string;
+  release_year: number | null;
+  kind: string;
+  main_story_minutes: number | null;
+  main_extras_minutes: number | null;
+  completionist_minutes: number | null;
+}
+
+export interface HltbDatasetMetaTable {
+  singleton: number;
+  version: string;
+  source: string;
+  crawled_at: string | null;
+  seeded_at: number;
+  row_count: number;
+}
+
+export interface HltbLookupRunsTable {
+  id: Generated<number>;
+  status: string;
+  started_at: number;
+  finished_at: number | null;
+  total: Generated<number>;
+  done: Generated<number>;
+  matched: Generated<number>;
+  unmatched: Generated<number>;
+  failed: Generated<number>;
+  error_code: string | null;
+  error_message: string | null;
+}
+
+export interface HltbSourceStateTable {
+  singleton: number;
+  status: string;
+  last_success_at: number | null;
+  last_attempt_at: number | null;
+  retry_after_at: number | null;
+  last_error: string | null;
+}
+
 export interface DatabaseSchema {
   account_state: AccountStateTable;
   games: GamesTable;
@@ -162,7 +216,13 @@ export interface DatabaseSchema {
   refresh_runs: RefreshRunsTable;
   smart_collections: SmartCollectionsTable;
   rules: RulesTable;
+  hltb_times: HltbTimesTable;
+  hltb_dataset: HltbDatasetTable;
+  hltb_dataset_meta: HltbDatasetMetaTable;
+  hltb_lookup_runs: HltbLookupRunsTable;
+  hltb_source_state: HltbSourceStateTable;
   v_games: GamesRow;
+  v_games_hltb: GamesRow;
   tags: TagsTable;
   game_tags: GameTagsTable;
   steam_collections: SteamCollectionsTable;

@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Box,
   Button,
@@ -14,6 +15,7 @@ import {
   Stack,
   Text,
   Title,
+  VisuallyHidden,
 } from "@mantine/core";
 import {
   IconCheck,
@@ -30,6 +32,7 @@ import {
   formatBytes,
   formatCount,
   formatDate,
+  formatHltbTime,
   formatLastPlayed,
   formatPlaytime,
   formatTimestamp,
@@ -353,6 +356,53 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
                     />
                   </Box>
 
+                  <DetailSection title="How long to beat">
+                    {detail.hltb === null ? (
+                      <Text c="gray.5" size="sm">
+                        No HLTB times yet. Matches come from the bundled snapshot or an explicit
+                        live lookup.
+                      </Text>
+                    ) : (
+                      <Stack gap={6}>
+                        <Group gap={6}>
+                          <Badge
+                            className="badge"
+                            variant="light"
+                            color={hltbConfidenceColor(detail.hltb.confidence)}
+                          >
+                            {hltbConfidenceLabel(detail.hltb.confidence)}
+                          </Badge>
+                          {detail.hltb.hltbUrl !== null && (
+                            <Anchor
+                              href={detail.hltb.hltbUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              size="xs"
+                            >
+                              Open on How Long To Beat
+                              <VisuallyHidden> ({detail.name})</VisuallyHidden>
+                            </Anchor>
+                          )}
+                        </Group>
+                        <Group grow gap="xs">
+                          <HltbValue label="Main story" minutes={detail.hltb.mainStoryMinutes} />
+                          <HltbValue
+                            label="Main + extras"
+                            minutes={detail.hltb.mainExtrasMinutes}
+                          />
+                          <HltbValue
+                            label="Completionist"
+                            minutes={detail.hltb.completionistMinutes}
+                          />
+                        </Group>
+                      </Stack>
+                    )}
+                    <Text size="xs" c="gray.5" mt={6}>
+                      Times from How Long To Beat, matched from the bundled snapshot or an explicit
+                      live lookup. game-cat does not fetch HLTB automatically.
+                    </Text>
+                  </DetailSection>
+
                   <DetailSection title="Developers">
                     <ChipRow values={detail.developers} />
                   </DetailSection>
@@ -506,6 +556,23 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
         </Drawer.Body>
       </Drawer.Content>
     </Drawer.Root>
+  );
+}
+
+function hltbConfidenceLabel(confidence: "exact" | "high" | "medium"): string {
+  return confidence === "exact" ? "Exact" : confidence === "high" ? "Likely match" : "Unconfirmed";
+}
+
+function hltbConfidenceColor(confidence: "exact" | "high" | "medium"): string {
+  return confidence === "exact" ? "green" : confidence === "high" ? "blue" : "yellow";
+}
+
+function HltbValue({ label, minutes }: { label: string; minutes: number | null }) {
+  return (
+    <Box className="stat-cell">
+      <Text className="stat-label">{label}</Text>
+      <Text className="stat-value">{formatHltbTime(minutes)}</Text>
+    </Box>
   );
 }
 
