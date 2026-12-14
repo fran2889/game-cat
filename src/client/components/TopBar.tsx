@@ -78,16 +78,16 @@ export function TopBar({ status, sidebarOpen, onOpenSidebar, onRetryStatus }: To
   const location = useLocation();
   const inEditor = isEditorPath(location.pathname);
   const pathBreadcrumb = breadcrumbFor(location.pathname);
-  // The editor owns the collection name and the live rule/match counts, which
-  // the path cannot know.
+  // The route owns the heading when it knows more than the path does (the
+  // editor's collection name and live counts); the provider scopes it to the
+  // current route, so the path fallback only covers routes that publish none.
   const pageHeading = usePageHeadingValue();
-  const title = inEditor && pageHeading !== null ? pageHeading.title : pathBreadcrumb.title;
+  const title = pageHeading?.title ?? pathBreadcrumb.title;
   const subtitle =
-    inEditor && pageHeading !== null
-      ? pageHeading.subtitle
-      : location.pathname === "/onboarding"
-        ? "Steam folder, Account, key, and scan"
-        : `${status?.library.gameCount ?? 0} games`;
+    pageHeading?.subtitle ??
+    (location.pathname === "/onboarding"
+      ? "Steam folder, Account, key, and scan"
+      : `${status?.library.gameCount ?? 0} games`);
   const {
     viewKind,
     layout,
