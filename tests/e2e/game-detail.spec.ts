@@ -44,6 +44,10 @@ test("a deep link opens the detail dialog over the Library with every documented
   await expect(dialog.getByText("Valve", { exact: true }).first()).toBeVisible();
   await expect(dialog.locator(".tag-chip").filter({ hasText: "Puzzle" })).toContainText("31,415");
   await expect(dialog.getByText("Favorites", { exact: true })).toBeVisible();
+  // Dynamic Collections appear alongside static ones without raw filter data.
+  await expect(dialog.getByText("Ready picks", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Empty picks", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("Store tags", { exact: true })).toHaveCount(0);
   await expect(dialog.getByText("13.2 GB")).toBeVisible();
   await expect(dialog.getByText(/Tags:.*ok/)).toBeVisible();
   await expect(dialog.getByText(/Storefront:.*ok/)).toBeVisible();
@@ -232,6 +236,26 @@ test("clicking outside the dialog closes it and restores focus", async ({ page }
 
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".game-card .card-open").first()).toBeFocused();
+});
+
+test("Game detail shows dynamic Collections containing the Game and omits the rest", async ({
+  page,
+}) => {
+  await page.goto(`${app.url}games/570`);
+  const dialog = page.locator('[role="dialog"].detail-dialog');
+  await expect(dialog).toBeVisible();
+
+  await expect(dialog.getByRole("heading", { name: "Steam Collections" })).toBeVisible();
+  // Unplayed picks: play-state membership. Ready picks: installed membership.
+  await expect(dialog.getByText("Unplayed picks", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Favorites", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Ready picks", { exact: true })).toHaveCount(0);
+  // Only an unapplied criterion resolves to no members.
+  await expect(dialog.getByText("Empty picks", { exact: true })).toHaveCount(0);
+  const dialogText = (await dialog.textContent()) ?? "";
+  expect(dialogText).not.toContain("Store tags");
+  expect(dialogText).not.toContain("filterGroups");
+  expect(dialogText).not.toContain("nFormatVersion");
 });
 
 test("Launch is disabled for a Game that is not installed", async ({ page }) => {

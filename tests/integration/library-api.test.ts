@@ -903,7 +903,7 @@ describe("Steam Collection API", () => {
     expect(missing.statusCode).toBe(404);
   });
 
-  it("includes only static Collections in GameDetail", async () => {
+  it("includes static and dynamic Collections in GameDetail without raw payloads", async () => {
     const test = await collectionHarness();
 
     const response = await get(test.app, "/api/games/620");
@@ -911,10 +911,11 @@ describe("Steam Collection API", () => {
 
     expect(detail.steamCollections).toEqual([
       { id: "uc-alpha2", name: "Alpha", kind: "user" },
+      { id: "uc-dynamic", name: "Dynamic", kind: "user" },
       { id: "favorite", name: "Favorites", kind: "favorite" },
     ]);
-    expect(detail).not.toHaveProperty("filterSpec");
-    expect(detail).not.toHaveProperty("rawValueJson");
+    expect(response.body).not.toContain("filterSpec");
+    expect(response.body).not.toContain("rawValueJson");
   });
 
   it("validates page and pageSize", async () => {
