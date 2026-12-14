@@ -21,6 +21,7 @@ import type {
   SmartCollectionsResponse,
 } from "../../src/shared/smart-collections.ts";
 import type {
+  GameDetail,
   GameSummary,
   GamesResponse,
   SteamCollectionGamesResponse,
@@ -664,6 +665,77 @@ describe("Best-Effort Membership API", () => {
       .prepare("SELECT COUNT(*) AS count FROM steam_collection_games")
       .get() as { count: number };
     expect(membersAfter.count).toBe(0);
+  });
+
+  it("includes dynamic Collections in GameDetail using the shared membership and matches their Games view", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, {
+      name: "Alpha",
+      installed: 1,
+      categories: ["Single-player"],
+      categoryIds: [2],
+    });
+    seedGame(db, 20, {
+      name: "Beta",
+      installed: 0,
+      categories: ["Steam Achievements"],
+      categoryIds: [22],
+    });
+    seedGame(db, 30, { name: "Gamma", installed: 0, categories: [], categoryIds: [] });
+    seedCollection(db, { id: "favorite", name: "Favorites", staticAdded: [10, 30] });
+    // Supported Single-player (7) plus unsupported Store tags (19): the supported
+    // criterion still resolves through Best-Effort Membership.
+    seedCollection(db, {
+      id: "uc-ready",
+      name: "Ready picks",
+      filterSpec: filterSpec([
+        {},
+        {},
+        { options: [7], union: false },
+        {},
+        { options: [19], union: false },
+      ]),
+    });
+    // Only unsupported criteria: computed matches are empty, so membership falls
+    // back to added minus removed.
+    seedCollection(db, {
+      id: "uc-gaps",
+      name: "Gaps",
+      added: [20, 30],
+      removed: [30],
+      filterSpec: filterSpec([{}, {}, {}, {}, { options: [19] }]),
+    });
+
+    const detailFor = async (appId: number) => {
+      const response = await get(app, `/api/games/${appId}`);
+      expect(response.statusCode).toBe(200);
+      expect(response.body).not.toContain("filterGroups");
+      expect(response.body).not.toContain("nFormatVersion");
+      expect(response.body).not.toContain("rawValueJson");
+      const detail = (response.json() as { data: GameDetail }).data;
+      for (const collection of detail.steamCollections) {
+        expect(Object.keys(collection).sort()).toEqual(["id", "kind", "name"]);
+      }
+      return detail.steamCollections;
+    };
+
+    expect(await detailFor(10)).toEqual([
+      { id: "favorite", name: "Favorites", kind: "favorite" },
+      { id: "uc-ready", name: "Ready picks", kind: "user" },
+    ]);
+    expect(await detailFor(20)).toEqual([{ id: "uc-gaps", name: "Gaps", kind: "user" }]);
+    expect(await detailFor(30)).toEqual([{ id: "favorite", name: "Favorites", kind: "favorite" }]);
+
+    for (const collectionId of ["favorite", "uc-ready", "uc-gaps"]) {
+      const members = (await gamesFor(app, collectionId)).ids;
+      for (const appId of [10, 20, 30]) {
+        const detailCollections = await detailFor(appId);
+        expect(
+          detailCollections.some((collection) => collection.id === collectionId),
+          `${appId} in ${collectionId}`,
+        ).toBe(members.includes(appId));
+      }
+    }
   });
 });
 

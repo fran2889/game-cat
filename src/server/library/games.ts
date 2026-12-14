@@ -10,12 +10,18 @@ import {
   type GameSummary,
   type GameTag,
   type Pagination,
+  type SteamCollectionKind,
 } from "../../shared/types.ts";
 import { sql, type RawBuilder, type SelectQueryBuilder, type SqlBool } from "kysely";
 import { allSync, firstSync, queryFor } from "../db/query.ts";
 import type { DatabaseSchema } from "../db/schema.ts";
 import { METADATA_SOURCE_NAMES } from "../../shared/types.ts";
 import { toIsoTimestamp as toIso } from "../timestamps.ts";
+import {
+  evaluateMembership,
+  readMembershipSnapshot,
+  type MembershipSnapshot,
+} from "./best-effort-membership.ts";
 import { pagination } from "./pagination.ts";
 
 export { GAME_SORTS };
@@ -485,20 +491,67 @@ export class GamesRepository {
     );
   }
 
-  /** Static Steam Collections containing the Game, for GameDetail. */
+  /**
+   * Steam Collections containing the Game, for GameDetail: static membership
+   * rows plus dynamic Collections whose Best-Effort Membership includes it.
+   */
   collectionsFor(appId: number): Array<{ id: string; name: string; kind: string }> {
-    return allSync<{ id: string; name: string; kind: string }>(
+    const staticMembership = new Set(
+      allSync<{ steam_collection_id: string }>(
+        this.db,
+        queryFor(this.db)
+          .selectFrom("steam_collection_games")
+          .select("steam_collection_id")
+          .where("app_id", "=", appId)
+          .compile(),
+      ).map((row) => row.steam_collection_id),
+    );
+    const rows = allSync<{
+      id: string;
+      name: string;
+      kind: string;
+      is_dynamic: number;
+      filter_spec_json: string | null;
+      raw_value_json: string;
+    }>(
       this.db,
       queryFor(this.db)
         .selectFrom("steam_collections as c")
-        .innerJoin("steam_collection_games as scg", "scg.steam_collection_id", "c.id")
-        .select(["c.id as id", "c.name as name", "c.kind as kind"])
-        .where("scg.app_id", "=", appId)
-        .where("c.is_dynamic", "=", 0)
+        .select([
+          "c.id as id",
+          "c.name as name",
+          "c.kind as kind",
+          "c.is_dynamic as is_dynamic",
+          "c.filter_spec_json as filter_spec_json",
+          "c.raw_value_json as raw_value_json",
+        ])
         .orderBy("c.name", "asc")
         .orderBy("c.id", "asc")
         .compile(),
     );
+    let snapshot: MembershipSnapshot | null = null;
+    const collections: Array<{ id: string; name: string; kind: string }> = [];
+    for (const row of rows) {
+      if (row.is_dynamic !== 1) {
+        if (staticMembership.has(row.id)) {
+          collections.push({ id: row.id, name: row.name, kind: row.kind });
+        }
+        continue;
+      }
+      snapshot ??= readMembershipSnapshot(this.db);
+      const membership = evaluateMembership(snapshot, {
+        id: row.id,
+        name: row.name,
+        kind: row.kind as SteamCollectionKind,
+        isDynamic: true,
+        filterSpecJson: row.filter_spec_json,
+        rawValueJson: row.raw_value_json,
+      });
+      if (membership.appIdSet.has(appId)) {
+        collections.push({ id: row.id, name: row.name, kind: row.kind });
+      }
+    }
+    return collections;
   }
 
   counts(): LibraryCounts {
