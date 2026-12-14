@@ -22,23 +22,12 @@ of browsing its items.
 
 ## Decision
 
-Adopt **Best-Effort Membership** as defined in [GLOSSARY.md](../../GLOSSARY.md) and the contract in
-[spec §2.4](../specs/game-cat-v1.md#24-steam-collections):
-
-- Compute dynamic membership at read time with one shared evaluator, not stored membership rows and
-  not during Refresh. The same membership drives collection lists and counts, the collection Games
-  view, Game detail, and the `steamCollection` Rule Field.
-- Apply every supported criterion using Steam's group combinator. Ignore unsupported options within a
-  group rather than skipping the whole group when one option cannot be applied. Missing per-Game
-  Metadata makes a supported predicate false.
-- Apply `strSearchText` as a normalized substring constraint, then Steam's persisted precedence:
-  `(filter matches ∪ added) \ removed`. If no applicable constraint remains, computed filter matches
-  are empty and membership falls back to `added \ removed`, matching Steam's empty-filter behaviour.
-- Expand coverage only from data already stored in SQLite and raw payloads, plus small static mapping
-  tables for language and feature option IDs. Do not add new upstream sources for store tags,
-  partner subscriptions, friends' libraries, or Deck compatibility; report those as unapplied gaps.
-- Keep the UI honest: mark dynamic Collections `dynamic · best effort` and expose the unapplied
-  criteria through `SteamCollectionSummary.unappliedCriteria`; never present the result as exact.
+Adopt **Best-Effort Membership** as defined in [GLOSSARY.md](../../GLOSSARY.md) and implement the
+normative contract in [spec §2.4](../specs/game-cat-v1.md#24-steam-collections). Dynamic membership
+is computed at read time by one shared evaluator over the existing Library projection and raw
+payloads, with static option-ID maps only where stored data already supports the criterion. Criteria
+that cannot be evaluated remain visible as unapplied gaps, and no new upstream source is added merely
+to close a gap.
 
 ## Consequences
 
