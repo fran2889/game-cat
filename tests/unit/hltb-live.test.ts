@@ -125,6 +125,25 @@ describe("HltbLiveSource", () => {
     } satisfies Partial<HltbRateLimitedError>);
   });
 
+  it("computes an HTTP-date Retry-After from the injected clock", async () => {
+    const now = Date.parse("2026-12-14T10:00:00Z");
+    const source = new HltbLiveSource({
+      fetch: () =>
+        Promise.resolve(
+          new Response("", {
+            status: 429,
+            headers: { "retry-after": "Mon, 14 Dec 2026 10:01:30 GMT" },
+          }),
+        ),
+      sleep: () => Promise.resolve(),
+      nowMs: () => now,
+    });
+    await expect(source.lookup(620, "Portal 2")).rejects.toMatchObject({
+      name: "HltbRateLimitedError",
+      retryAfterSeconds: 90,
+    });
+  });
+
   it("raises a blocked error for the Fastly challenge page", async () => {
     const source = sourceWith(
       () =>

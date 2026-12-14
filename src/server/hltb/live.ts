@@ -128,7 +128,7 @@ function gameRecord(data: unknown): Record<string, unknown> | undefined {
   return typeof game === "object" && game !== null ? (game as Record<string, unknown>) : undefined;
 }
 
-function parseRetryAfter(value: string | null): number | null {
+function parseRetryAfter(value: string | null, nowMs: number): number | null {
   if (value === null || value.trim() === "") {
     return null;
   }
@@ -140,7 +140,7 @@ function parseRetryAfter(value: string | null): number | null {
   if (Number.isNaN(date)) {
     return null;
   }
-  return Math.max(0, Math.ceil((date - Date.now()) / 1_000));
+  return Math.max(0, Math.ceil((date - nowMs) / 1_000));
 }
 
 export class HltbLiveSource {
@@ -187,7 +187,9 @@ export class HltbLiveSource {
       throw new HltbUnavailableError("How Long To Beat could not be reached", { cause: error });
     }
     if (response.status === 429) {
-      throw new HltbRateLimitedError(parseRetryAfter(response.headers.get("retry-after")));
+      throw new HltbRateLimitedError(
+        parseRetryAfter(response.headers.get("retry-after"), this.nowMs()),
+      );
     }
     if (response.status === 403) {
       throw new HltbBlockedError();
