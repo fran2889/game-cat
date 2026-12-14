@@ -361,6 +361,7 @@ export class HltbService {
           consecutiveFailures = 0;
         } catch (error) {
           if (error instanceof HltbRateLimitedError) {
+            done += 1;
             runError = {
               code: "HLTB_RATE_LIMITED",
               message: "How Long To Beat rate-limited the lookup. Retry later.",
@@ -374,6 +375,7 @@ export class HltbService {
             return;
           }
           if (error instanceof HltbBlockedError) {
+            done += 1;
             runError = {
               code: "HLTB_BLOCKED",
               message: "How Long To Beat returned its client challenge. The lookup stopped.",

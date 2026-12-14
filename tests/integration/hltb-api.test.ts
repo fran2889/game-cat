@@ -85,7 +85,7 @@ interface Harness {
   app: ReturnType<typeof createHttpApp>;
 }
 
-function harness(options: { live?: boolean } = {}): Harness {
+function harness(options: { live?: boolean; liveSource?: HltbLiveSource } = {}): Harness {
   const dir = mkdtempSync(join(tmpdir(), "game-cat-hltb-api-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
@@ -97,54 +97,56 @@ function harness(options: { live?: boolean } = {}): Harness {
     { key: "portal 2", year: 2016, id: 9999, main: 900 },
   ]);
 
-  const liveSource = options.live
-    ? new HltbLiveSource({
-        sleep: () => Promise.resolve(),
-        nowMs: () => 0,
-        fetch: (input) => {
-          const url = String(input);
-          if (url.includes("/init")) {
-            return Promise.resolve(
-              new Response(JSON.stringify({ token: "t" }), {
-                headers: { "content-type": "application/json" },
-              }),
-            );
-          }
-          if (url.endsWith("/api/search/site")) {
-            return Promise.resolve(
-              new Response(
-                JSON.stringify({
-                  data: [{ game_id: 42, game_type: "game", comp_main: 3600 }],
+  const liveSource =
+    options.liveSource ??
+    (options.live
+      ? new HltbLiveSource({
+          sleep: () => Promise.resolve(),
+          nowMs: () => 0,
+          fetch: (input) => {
+            const url = String(input);
+            if (url.includes("/init")) {
+              return Promise.resolve(
+                new Response(JSON.stringify({ token: "t" }), {
+                  headers: { "content-type": "application/json" },
                 }),
-                { headers: { "content-type": "application/json" } },
-              ),
-            );
-          }
-          const data = {
-            props: {
-              pageProps: {
-                game: {
-                  data: {
-                    game: {
-                      profile_steam: 700,
-                      comp_main: 3600,
-                      comp_plus: 5400,
-                      comp_100: 7200,
+              );
+            }
+            if (url.endsWith("/api/search/site")) {
+              return Promise.resolve(
+                new Response(
+                  JSON.stringify({
+                    data: [{ game_id: 42, game_type: "game", comp_main: 3600 }],
+                  }),
+                  { headers: { "content-type": "application/json" } },
+                ),
+              );
+            }
+            const data = {
+              props: {
+                pageProps: {
+                  game: {
+                    data: {
+                      game: {
+                        profile_steam: 700,
+                        comp_main: 3600,
+                        comp_plus: 5400,
+                        comp_100: 7200,
+                      },
                     },
                   },
                 },
               },
-            },
-          };
-          return Promise.resolve(
-            new Response(
-              `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script>`,
-              { headers: { "content-type": "text/html" } },
-            ),
-          );
-        },
-      })
-    : null;
+            };
+            return Promise.resolve(
+              new Response(
+                `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script>`,
+                { headers: { "content-type": "text/html" } },
+              ),
+            );
+          },
+        })
+      : null);
   const hltb = new HltbService({
     db: db.raw,
     datasetPath: null,
@@ -284,6 +286,75 @@ describe("HLTB dataset matching and API", () => {
     });
     expect(started.statusCode).toBe(409);
     expect(started.json()).toMatchObject({ error: { code: "HLTB_LOOKUP_DISABLED" } });
+  });
+
+  it("counts the attempted Game when a 429 stops the run", async () => {
+    const source = new HltbLiveSource({
+      sleep: () => Promise.resolve(),
+      nowMs: () => 0,
+      fetch: () =>
+        Promise.resolve(new Response("", { status: 429, headers: { "retry-after": "90" } })),
+    });
+    const { app, hltb } = harness({ liveSource: source });
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700] },
+    });
+    const run = (started.json() as { data: { id: string } }).data;
+    await hltb.whenIdle();
+
+    const finished = await get(app, `/api/hltb/lookup/${run.id}`);
+    expect(finished.json()).toMatchObject({
+      data: {
+        status: "partial",
+        total: 1,
+        done: 1,
+        failed: 0,
+        matched: 0,
+        unmatched: 0,
+        error: { code: "HLTB_RATE_LIMITED" },
+      },
+    });
+    const status = (await get(app, "/api/status")).json() as {
+      data: { hltb: { source: { status: string; retryAfterAt: string | null } } };
+    };
+    expect(status.data.hltb.source.status).toBe("rate_limited");
+    expect(status.data.hltb.source.retryAfterAt).not.toBeNull();
+  });
+
+  it("counts the attempted Game when a 403 stops the run", async () => {
+    const source = new HltbLiveSource({
+      sleep: () => Promise.resolve(),
+      nowMs: () => 0,
+      fetch: () => Promise.resolve(new Response("", { status: 403 })),
+    });
+    const { app, hltb } = harness({ liveSource: source });
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700] },
+    });
+    const run = (started.json() as { data: { id: string } }).data;
+    await hltb.whenIdle();
+
+    const finished = await get(app, `/api/hltb/lookup/${run.id}`);
+    expect(finished.json()).toMatchObject({
+      data: {
+        status: "partial",
+        total: 1,
+        done: 1,
+        failed: 0,
+        error: { code: "HLTB_BLOCKED" },
+      },
+    });
+    const status = (await get(app, "/api/status")).json() as {
+      data: { hltb: { source: { status: string; retryAfterAt: string | null } } };
+    };
+    expect(status.data.hltb.source.status).toBe("blocked");
+    expect(status.data.hltb.source.retryAfterAt).not.toBeNull();
   });
 
   it("defers a new lookup until the recorded backoff has passed", async () => {
