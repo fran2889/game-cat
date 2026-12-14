@@ -261,7 +261,13 @@ test("table rows use a 30x40 initials tile instead of squeezing the header art",
   await page.getByRole("searchbox", { name: "Search game names" }).fill("portal");
   await expect(page.locator(".game-card")).toHaveCount(1);
 
-  // Ignore the grid's capsule request; only the table's choice matters here.
+  // The grid's cover is lazy, so its capsule (and the header fallback after the
+  // blocked capsule) can land at any point. Wait for both before resetting;
+  // otherwise the reset races the grid and counts its requests as the table's.
+  await expect
+    .poll(() => coverRequests.some((url) => url.includes("/620/library_600x900.jpg")))
+    .toBe(true);
+  await expect.poll(() => coverRequests.some((url) => url.includes("/620/header.jpg"))).toBe(true);
   coverRequests.length = 0;
   await selectTableLayout(page);
   const thumb = page.locator(".game-table .table-thumb");
@@ -270,7 +276,9 @@ test("table rows use a 30x40 initials tile instead of squeezing the header art",
   const box = await thumb.boundingBox();
   expect(Math.round(box?.width ?? 0)).toBe(30);
   expect(Math.round(box?.height ?? 0)).toBe(40);
-  // No portrait image request: the tile is the initials fallback on its own.
+  // No per-row image: the tile is the initials fallback on its own, so the
+  // table renders no `<img>` and makes no cover request.
+  await expect(page.locator(".game-table img")).toHaveCount(0);
   expect(coverRequests).toEqual([]);
 });
 
