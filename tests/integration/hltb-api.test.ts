@@ -291,6 +291,40 @@ describe("HLTB dataset matching and API", () => {
     expect(started.json()).toMatchObject({ error: { code: "HLTB_LOOKUP_DISABLED" } });
   });
 
+  it("stops writing once shutdown is signalled and recovers as INTERRUPTED", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { app, db, hltb } = harness({ live: true, liveGate: gate });
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700] },
+    });
+    const run = (started.json() as { data: { id: string } }).data;
+    hltb.close();
+    release();
+    await hltb.whenIdle();
+
+    expect(
+      db.raw.prepare("SELECT status FROM hltb_lookup_runs WHERE id = ?").get(Number(run.id)),
+    ).toEqual({ status: "running" });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM hltb_times WHERE app_id = 700").get()).toEqual(
+      {
+        n: 0,
+      },
+    );
+
+    const restarted = new HltbService({ db: db.raw, datasetPath: null });
+    restarted.initialize();
+    expect(hltb.lookupRun(Number(run.id))).toMatchObject({
+      status: "failed",
+      error: { code: "INTERRUPTED" },
+    });
+  });
+
   it("does not count a live match when a snapshot row already exists", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {

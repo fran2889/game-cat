@@ -343,16 +343,8 @@ export class HltbService {
     try {
       for (const game of games) {
         if (this.closed) {
-          runError = {
-            code: "INTERRUPTED",
-            message: "The HLTB lookup was interrupted by shutdown.",
-          };
-          sourceError = {
-            status: "partial",
-            retryAfterAt: null,
-            message: runError.message,
-          };
-          finish("failed");
+          // The next startup marks the still-running record INTERRUPTED; SQLite
+          // may already be closed by the time an in-flight request returns.
           return;
         }
         let result: HltbLiveResult;
@@ -360,6 +352,9 @@ export class HltbService {
           result = await this.liveSource.lookup(game.app_id, game.name);
           consecutiveFailures = 0;
         } catch (error) {
+          if (this.closed) {
+            return;
+          }
           if (error instanceof HltbRateLimitedError) {
             done += 1;
             runError = {
@@ -405,6 +400,10 @@ export class HltbService {
             return;
           }
           continue;
+        }
+
+        if (this.closed) {
+          return;
         }
 
         if (result.status === "matched") {
