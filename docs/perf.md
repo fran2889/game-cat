@@ -16,17 +16,23 @@ informational rather than a release gate.
 
 ## What is measured
 
-| Measurement                                             | Budget (p95) |
-| ------------------------------------------------------- | ------------ |
-| Rule evaluator, 20,000 Games × 100 Rules                | 500 ms       |
-| `POST /api/rules/preview`, same fixture                 | 750 ms       |
-| `GET /api/games`, 1,300 Games, page size 60             | 200 ms       |
-| `GET /api/smart-collections`, 20 Collections over 1,300 | 1.0 s        |
-| Smart Collection PATCH with 100 Rules                   | 300 ms       |
-| Autosave PATCH round trip on loopback                   | 350 ms       |
-| First Library page LCP after `/api/status` 200          | 2.5 s        |
-| Startup to `/api/status` 200 with an existing database  | 2.0 s        |
-| Fetch scheduler overhead per Game/source                | 5 ms         |
+| Measurement                                                              | Budget (p95) |
+| ------------------------------------------------------------------------ | ------------ |
+| Rule evaluator, 20,000 Games × 100 Rules                                 | 500 ms       |
+| Rule evaluator, 20,000 Games, dynamic `steamCollection` Rule             | 500 ms       |
+| `POST /api/rules/preview`, same fixture                                  | 750 ms       |
+| `POST /api/rules/preview`, 20,000 Games, dynamic `steamCollection` Rule  | 750 ms       |
+| `GET /api/games`, 1,300 Games, page size 60                              | 200 ms       |
+| `GET /api/steam-collections`, dynamic summaries over 1,300 Games         | 1.0 s        |
+| `GET /api/steam-collections/{dynamic}/games`, 1,300 Games, page size 60  | 200 ms       |
+| `GET /api/steam-collections`, dynamic summaries over 20,000 Games        | 1.0 s        |
+| `GET /api/steam-collections/{dynamic}/games`, 20,000 Games, page size 60 | 750 ms       |
+| `GET /api/smart-collections`, 20 Collections over 1,300 Games            | 1.0 s        |
+| Smart Collection PATCH with 100 Rules                                    | 300 ms       |
+| Autosave PATCH round trip on loopback                                    | 350 ms       |
+| First Library page LCP after `/api/status` 200                           | 2.5 s        |
+| Startup to `/api/status` 200 with an existing database                   | 2.0 s        |
+| Fetch scheduler overhead per Game/source                                 | 5 ms         |
 
 The API rows use a real loopback HTTP server. The evaluator row times only the pure in-memory
 evaluation, after the Library projection is loaded. The LCP row uses Chromium and also asserts the
@@ -52,6 +58,13 @@ NOT Rules. It deliberately references Tags that do not exist, so OR and NOT do n
 and the evaluator performs the full per-Game work. The list/UI fixture also seeds 20 saved Smart
 Collections.
 
+Both Libraries seed the same five static Steam Collections plus seven realistic dynamic Steam
+Collections whose version 2 `filterSpec` values cover supported play-state, feature, language,
+search-text, and system app-type criteria, manual `added`/`removed` pins, and unapplied Steam Deck,
+Store tags, Partner subscription, and Friends criteria. The performance checks assert that dynamic
+summary counts, dynamic member-list totals, Game detail, and `steamCollection` Rule evaluation and
+preview agree.
+
 Regenerate or verify the fixtures with:
 
 ```sh
@@ -64,21 +77,27 @@ and must be an explicit, reviewed change.
 
 ## Recorded results
 
-Recorded on 2026-11-15 with Node 26.13.1 on an 8 vCPU / 7 GB Linux machine. This is **not** the
+Recorded on 2026-12-15 with Node 24.18.0 on an 8 vCPU / 15 GB Linux machine. This is **not** the
 reference runner; it has twice the vCPU count, so treat the margin as a smoke check rather than the
 release gate. The reference machine must run the same command before AC-Q3 is signed off.
 
-| Measurement                                             | p50      | p95       | Budget |
-| ------------------------------------------------------- | -------- | --------- | ------ |
-| Rule evaluator, 20,000 Games × 100 Rules                | 80.7 ms  | 95.3 ms   | 500 ms |
-| `POST /api/rules/preview`, same fixture                 | 314.9 ms | 374.4 ms  | 750 ms |
-| `GET /api/games`, 1,300 Games, page size 60             | 6.9 ms   | 16.0 ms   | 200 ms |
-| `GET /api/smart-collections`, 20 Collections over 1,300 | 25.8 ms  | 35.7 ms   | 1.0 s  |
-| Smart Collection PATCH with 100 Rules                   | 1.7 ms   | 2.6 ms    | 300 ms |
-| Autosave PATCH round trip on loopback                   | 4.0 ms   | 4.9 ms    | 350 ms |
-| Fetch scheduler overhead per Game/source                | < 0.1 ms | < 0.1 ms  | 5 ms   |
-| Startup to `/api/status` 200 with an existing database  | 506.8 ms | 766.0 ms  | 2.0 s  |
-| First Library page LCP after `/api/status` 200          | 696.0 ms | 1040.0 ms | 2.5 s  |
+| Measurement                                                              | p50      | p95      | Budget |
+| ------------------------------------------------------------------------ | -------- | -------- | ------ |
+| Rule evaluator, 20,000 Games × 100 Rules                                 | 70.6 ms  | 81.4 ms  | 500 ms |
+| Rule evaluator, 20,000 Games, dynamic `steamCollection` Rule             | 8.0 ms   | 16.0 ms  | 500 ms |
+| `POST /api/rules/preview`, same fixture                                  | 444.6 ms | 533.4 ms | 750 ms |
+| `POST /api/rules/preview`, 20,000 Games, dynamic `steamCollection` Rule  | 425.8 ms | 465.0 ms | 750 ms |
+| `GET /api/games`, 1,300 Games, page size 60                              | 8.7 ms   | 9.7 ms   | 200 ms |
+| `GET /api/steam-collections`, dynamic summaries over 1,300 Games         | 17.5 ms  | 26.9 ms  | 1.0 s  |
+| `GET /api/steam-collections/{dynamic}/games`, 1,300 Games, page size 60  | 17.0 ms  | 28.9 ms  | 200 ms |
+| `GET /api/steam-collections`, dynamic summaries over 20,000 Games        | 238.7 ms | 293.4 ms | 1.0 s  |
+| `GET /api/steam-collections/{dynamic}/games`, 20,000 Games, page size 60 | 217.6 ms | 266.1 ms | 750 ms |
+| `GET /api/smart-collections`, 20 Collections over 1,300 Games            | 34.7 ms  | 44.7 ms  | 1.0 s  |
+| Smart Collection PATCH with 100 Rules                                    | 1.7 ms   | 2.4 ms   | 300 ms |
+| Autosave PATCH round trip on loopback                                    | 5.2 ms   | 7.5 ms   | 350 ms |
+| Fetch scheduler overhead per Game/source                                 | < 0.1 ms | < 0.1 ms | 5 ms   |
+| Startup to `/api/status` 200 with an existing database                   | 917.1 ms | 957.4 ms | 2.0 s  |
+| First Library page LCP after `/api/status` 200                           | 544.0 ms | 552.0 ms | 2.5 s  |
 
 ## Continuous integration
 
@@ -107,5 +126,10 @@ The optimizations that keep the budgets green do not change membership or orderi
   a Field never parses it; the values when read are identical.
 - `GET /api/games` pages in SQL before loading Tags for the visible page, and `matchCount` reads the
   Library once per list request. Pagination is never moved to the client.
+- Dynamic Steam Collection membership is computed from one membership snapshot per request. A
+  Collection list evaluates all dynamic Collections in one shared pass (sharing name normalization),
+  Rules evaluate them in the same Library pass, and Game detail tests only the requested Game. Summary
+  counts, member lists, Game detail, and Rule matches therefore agree without per-Collection N+1
+  evaluation.
 
 The schema and the API contract are unchanged.

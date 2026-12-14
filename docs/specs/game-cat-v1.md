@@ -3999,17 +3999,23 @@ checklist and is not marked done until that checklist is recorded.
 
 The reference machine is 4 vCPU, 8 GB RAM, local SSD, Node 24. Budgets are p95 unless stated.
 
-| Path                                                      | Budget |
-| --------------------------------------------------------- | ------ |
-| Rule evaluator, 20,000 Games x 100 Rules                  | 500 ms |
-| `POST /api/rules/preview`, 20,000 Games x 100 Rules       | 750 ms |
-| `GET /api/games`, 1,300 Games, page size 60               | 200 ms |
-| `GET /api/smart-collections`, 20 Collections, 1,300 Games | 1.0 s  |
-| Smart Collection PATCH with 100 Rules                     | 300 ms |
-| Autosave PATCH round trip on loopback                     | 350 ms |
-| First Library page LCP after `/api/status` is 200         | 2.5 s  |
-| Startup to `/api/status` 200 with an existing DB          | 2.0 s  |
-| Fetch scheduler overhead per Game/source                  | 5 ms   |
+| Path                                                                     | Budget |
+| ------------------------------------------------------------------------ | ------ |
+| Rule evaluator, 20,000 Games x 100 Rules                                 | 500 ms |
+| Rule evaluator, 20,000 Games, dynamic `steamCollection` Rule             | 500 ms |
+| `POST /api/rules/preview`, 20,000 Games x 100 Rules                      | 750 ms |
+| `POST /api/rules/preview`, 20,000 Games, dynamic `steamCollection` Rule  | 750 ms |
+| `GET /api/games`, 1,300 Games, page size 60                              | 200 ms |
+| `GET /api/steam-collections`, dynamic summaries over 1,300 Games         | 1.0 s  |
+| `GET /api/steam-collections/{dynamic}/games`, 1,300 Games, page size 60  | 200 ms |
+| `GET /api/steam-collections`, dynamic summaries over 20,000 Games        | 1.0 s  |
+| `GET /api/steam-collections/{dynamic}/games`, 20,000 Games, page size 60 | 750 ms |
+| `GET /api/smart-collections`, 20 Collections, 1,300 Games                | 1.0 s  |
+| Smart Collection PATCH with 100 Rules                                    | 300 ms |
+| Autosave PATCH round trip on loopback                                    | 350 ms |
+| First Library page LCP after `/api/status` is 200                        | 2.5 s  |
+| Startup to `/api/status` 200 with an existing DB                         | 2.0 s  |
+| Fetch scheduler overhead per Game/source                                 | 5 ms   |
 
 The evaluator budget is deliberately conservative; the reference implementation is in memory. If it
 fails, the mitigation is SQL compilation or a cached membership table, but v1 must first prove the

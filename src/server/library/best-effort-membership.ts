@@ -1,7 +1,7 @@
 import type BetterSqlite3 from "better-sqlite3";
 import { normalizeNameKey } from "../../shared/names.ts";
 import type { SteamCollectionKind } from "../../shared/types.ts";
-import { allSync, queryFor } from "../db/query.ts";
+import { allSync, firstSync, queryFor } from "../db/query.ts";
 import type { GamesRow } from "./games.ts";
 
 /**
@@ -386,43 +386,62 @@ function hostPlatform(): "windows" | "mac" | "linux" | null {
   return process.platform === "linux" ? "linux" : null;
 }
 
+type MembershipRow = GamesRow & {
+  raw_store_json: string | null;
+  raw_steamspy_json: string | null;
+};
+
+const MEMBERSHIP_SELECT = (db: BetterSqlite3.Database) =>
+  queryFor(db)
+    .selectFrom("v_games_hltb as vg")
+    .leftJoin("storefront_appdetails as sf", "sf.app_id", "vg.app_id")
+    .leftJoin("steamspy_appdetails as sp", "sp.app_id", "vg.app_id")
+    .selectAll("vg")
+    .select(["sf.raw_store_json as raw_store_json", "sp.raw_steamspy_json as raw_steamspy_json"]);
+
+function toMembershipGame(row: MembershipRow): MembershipGame {
+  const rawStore = parseJsonObject(row.raw_store_json);
+  const rawSteamspy = parseJsonObject(row.raw_steamspy_json);
+  const categoryIds = parseCategoryIds(rawStore);
+  addDescriptionCategoryIds(categoryIds, rawStore, row.categories_json);
+  if (rawStore?.vr_supported === true) {
+    categoryIds.add(31);
+  }
+  const languages = new Set<string>();
+  parseLanguageTokens(rawStore?.supported_languages, languages);
+  parseLanguageTokens(rawStore?.languages, languages);
+  parseLanguageTokens(rawSteamspy?.languages, languages);
+  return {
+    row,
+    categoryIds,
+    controllerSupport: parseControllerSupport(rawStore, categoryIds),
+    languages,
+    platforms: parsePlatforms(row.platforms_json),
+  };
+}
+
 /** Read the one Library projection dynamic membership evaluates against. */
 export function readMembershipSnapshot(db: BetterSqlite3.Database): MembershipSnapshot {
-  const rows = allSync<
-    GamesRow & { raw_store_json: string | null; raw_steamspy_json: string | null }
-  >(
+  const rows = allSync<MembershipRow>(db, MEMBERSHIP_SELECT(db).compile());
+  return { games: rows.map(toMembershipGame), hostPlatform: hostPlatform() };
+}
+
+/**
+ * Read the membership projection for one Game. Game detail only needs to test
+ * that Game, so it does not load the whole Library snapshot.
+ */
+export function readMembershipSnapshotForGame(
+  db: BetterSqlite3.Database,
+  appId: number,
+): MembershipSnapshot {
+  const row = firstSync<MembershipRow>(
     db,
-    queryFor(db)
-      .selectFrom("v_games_hltb as vg")
-      .leftJoin("storefront_appdetails as sf", "sf.app_id", "vg.app_id")
-      .leftJoin("steamspy_appdetails as sp", "sp.app_id", "vg.app_id")
-      .selectAll("vg")
-      .select(["sf.raw_store_json as raw_store_json", "sp.raw_steamspy_json as raw_steamspy_json"])
-      .compile(),
+    MEMBERSHIP_SELECT(db).where("vg.app_id", "=", appId).compile(),
   );
-
-  const games: MembershipGame[] = rows.map((row) => {
-    const rawStore = parseJsonObject(row.raw_store_json);
-    const rawSteamspy = parseJsonObject(row.raw_steamspy_json);
-    const categoryIds = parseCategoryIds(rawStore);
-    addDescriptionCategoryIds(categoryIds, rawStore, row.categories_json);
-    if (rawStore?.vr_supported === true) {
-      categoryIds.add(31);
-    }
-    const languages = new Set<string>();
-    parseLanguageTokens(rawStore?.supported_languages, languages);
-    parseLanguageTokens(rawStore?.languages, languages);
-    parseLanguageTokens(rawSteamspy?.languages, languages);
-    return {
-      row,
-      categoryIds,
-      controllerSupport: parseControllerSupport(rawStore, categoryIds),
-      languages,
-      platforms: parsePlatforms(row.platforms_json),
-    };
-  });
-
-  return { games, hostPlatform: hostPlatform() };
+  return {
+    games: row === undefined ? [] : [toMembershipGame(row)],
+    hostPlatform: hostPlatform(),
+  };
 }
 
 function parseFilterSpec(raw: string | null): ParsedFilterSpec {
@@ -626,29 +645,38 @@ function orderedUnapplied(labels: ReadonlySet<CriterionLabel>): string[] {
   return CRITERION_ORDER.filter((label) => labels.has(label));
 }
 
-/**
- * Compute one dynamic Collection's Best-Effort Membership. Static Collection
- * behavior is handled by the repository's stored membership rows.
- */
-export function evaluateMembership(
-  snapshot: MembershipSnapshot,
+interface CompiledMembership {
+  collectionId: string;
+  added: ReadonlySet<number>;
+  removed: ReadonlySet<number>;
+  hasConstraint: boolean;
+  hasSearch: boolean;
+  searchText: string;
+  groupPredicates: Array<(game: MembershipGame) => boolean>;
+  unappliedCriteria: string[];
+}
+
+function compileMembership(
+  host: MembershipSnapshot["hostPlatform"],
   collection: MembershipCollection,
-): CollectionMembership {
+): CompiledMembership {
   const raw = parseJsonObject(collection.rawValueJson);
   const added = raw === null ? new Set<number>() : parseAppIds(raw, "added");
   const removed = raw === null ? new Set<number>() : parseAppIds(raw, "removed");
 
   if (!collection.isDynamic) {
-    const staticSet = new Set<number>();
-    for (const game of snapshot.games) {
-      if (added.has(game.row.app_id)) {
-        staticSet.add(game.row.app_id);
-      }
-    }
-    const appIds = snapshot.games
-      .filter((game) => staticSet.has(game.row.app_id))
-      .map((game) => game.row.app_id);
-    return { appIds, appIdSet: staticSet, count: appIds.length, unappliedCriteria: [] };
+    // Static Collections use their stored `added` membership and ignore
+    // `removed`, matching the Steam client.
+    return {
+      collectionId: collection.id,
+      added,
+      removed: new Set(),
+      hasConstraint: false,
+      hasSearch: false,
+      searchText: "",
+      groupPredicates: [],
+      unappliedCriteria: [],
+    };
   }
 
   const spec = parseFilterSpec(collection.filterSpecJson);
@@ -658,7 +686,7 @@ export function evaluateMembership(
 
   for (let index = 0; index < spec.groups.length; index += 1) {
     const group = spec.groups[index]!;
-    const evaluation = evaluateGroup(index, group, collection.kind, snapshot.hostPlatform);
+    const evaluation = evaluateGroup(index, group, collection.kind, host);
     for (const gap of evaluation.unsupported) {
       gaps.add(gap);
     }
@@ -674,45 +702,91 @@ export function evaluateMembership(
     );
   }
 
-  const normalizedSearch = normalizeNameKey(spec.searchText);
-  const hasSearch = normalizedSearch !== "";
-  const hasConstraint = hasSupportedOption || hasSearch;
-
-  const included = new Set<number>();
-  if (hasConstraint) {
-    for (const game of snapshot.games) {
-      const matchesSearch =
-        !hasSearch ||
-        normalizeNameKey(game.row.name).includes(normalizedSearch) ||
-        String(game.row.app_id).includes(normalizedSearch);
-      if (!matchesSearch) {
-        continue;
-      }
-      if (groupPredicates.every((predicate) => predicate(game))) {
-        included.add(game.row.app_id);
-      }
-    }
-  }
-  for (const appId of added) {
-    included.add(appId);
-  }
-  for (const appId of removed) {
-    included.delete(appId);
-  }
-
-  const appIds: number[] = [];
-  const appIdSet = new Set<number>();
-  for (const game of snapshot.games) {
-    if (included.has(game.row.app_id)) {
-      appIds.push(game.row.app_id);
-      appIdSet.add(game.row.app_id);
-    }
-  }
-
+  const searchText = normalizeNameKey(spec.searchText);
+  const hasSearch = searchText !== "";
   return {
-    appIds,
-    appIdSet,
-    count: appIds.length,
+    collectionId: collection.id,
+    added,
+    removed,
+    hasConstraint: hasSupportedOption || hasSearch,
+    hasSearch,
+    searchText,
+    groupPredicates,
     unappliedCriteria: orderedUnapplied(gaps),
   };
+}
+
+/**
+ * Compute Best-Effort Membership for many Collections over one shared snapshot
+ * in one pass. Search normalization is shared across Collections.
+ */
+export function evaluateMemberships(
+  snapshot: MembershipSnapshot,
+  collections: readonly MembershipCollection[],
+): Map<string, CollectionMembership> {
+  const entries = collections.map((collection) => {
+    const compiled = compileMembership(snapshot.hostPlatform, collection);
+    return {
+      compiled,
+      appIds: [] as number[],
+      appIdSet: new Set<number>(),
+    };
+  });
+  const hasAnySearch = entries.some((entry) => entry.compiled.hasSearch);
+
+  for (const game of snapshot.games) {
+    const appId = game.row.app_id;
+    const appIdText = hasAnySearch ? String(appId) : "";
+    let normalizedName: string | undefined;
+    for (const entry of entries) {
+      const { compiled, appIds, appIdSet } = entry;
+      if (compiled.removed.has(appId)) {
+        continue;
+      }
+      let included = compiled.added.has(appId);
+      if (!included && compiled.hasConstraint) {
+        if (compiled.hasSearch) {
+          normalizedName ??= normalizeNameKey(game.row.name);
+          if (
+            !normalizedName.includes(compiled.searchText) &&
+            !appIdText.includes(compiled.searchText)
+          ) {
+            continue;
+          }
+        }
+        included = compiled.groupPredicates.every((predicate) => predicate(game));
+      }
+      if (included) {
+        appIds.push(appId);
+        appIdSet.add(appId);
+      }
+    }
+  }
+
+  const results = new Map<string, CollectionMembership>();
+  for (const { compiled, appIds, appIdSet } of entries) {
+    results.set(compiled.collectionId, {
+      appIds,
+      appIdSet,
+      count: appIds.length,
+      unappliedCriteria: compiled.unappliedCriteria,
+    });
+  }
+  return results;
+}
+
+/**
+ * Compute one Collection's membership. Static Collection behavior is handled
+ * by the repository's stored membership rows; this preserves the same result
+ * for callers that only need a single Collection.
+ */
+export function evaluateMembership(
+  snapshot: MembershipSnapshot,
+  collection: MembershipCollection,
+): CollectionMembership {
+  const membership = evaluateMemberships(snapshot, [collection]).get(collection.id);
+  if (membership === undefined) {
+    throw new Error(`Membership for Collection ${collection.id} was not evaluated.`);
+  }
+  return membership;
 }

@@ -405,6 +405,103 @@ describe("Best-Effort Membership API", () => {
     expect(missing.statusCode).toBe(404);
   });
 
+  it("keeps summary counts, member lists, Game detail, and Rule matches consistent across dynamic Collections", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, {
+      name: "Alpha",
+      installed: 1,
+      type: "game",
+      categories: ["Single-player", "Steam Achievements"],
+      categoryIds: [2, 22],
+      supportedLanguages: "English, French",
+    });
+    seedGame(db, 20, {
+      name: "Beta",
+      installed: 0,
+      type: "game",
+      categories: ["Single-player"],
+      categoryIds: [2],
+      supportedLanguages: "German",
+    });
+    seedGame(db, 30, {
+      name: "Gamma",
+      installed: 1,
+      type: "dlc",
+      categories: ["Steam Achievements"],
+      categoryIds: [22],
+      supportedLanguages: "English",
+    });
+    seedCollection(db, {
+      id: "uc-single",
+      name: "Single",
+      filterSpec: filterSpec(group(2, [7])),
+    });
+    seedCollection(db, {
+      id: "uc-installed-english",
+      name: "Installed English",
+      added: [20],
+      removed: [10],
+      filterSpec: filterSpec([{}, { options: [1] }, {}, {}, {}, {}, {}, { options: [0] }]),
+    });
+    seedCollection(db, {
+      id: "uc-gaps",
+      name: "Gaps",
+      added: [20, 30],
+      removed: [30],
+      filterSpec: filterSpec([{}, {}, {}, {}, { options: [19] }, { options: [4000] }]),
+    });
+
+    const list = await get(app, "/api/steam-collections?pageSize=200");
+    expect(list.statusCode).toBe(200);
+    const summaries = new Map(
+      (list.json() as SteamCollectionsResponse).data.map((collection) => [
+        collection.id,
+        collection,
+      ]),
+    );
+    expect(summaries.get("uc-single")).toMatchObject({
+      gameCount: 2,
+      isDynamic: true,
+      unappliedCriteria: [],
+    });
+    expect(summaries.get("uc-installed-english")).toMatchObject({
+      gameCount: 2,
+      isDynamic: true,
+      unappliedCriteria: [],
+    });
+    expect(summaries.get("uc-gaps")).toMatchObject({
+      gameCount: 1,
+      isDynamic: true,
+      unappliedCriteria: ["Store tags", "Partner subscription"],
+    });
+
+    const dynamicIds = ["uc-single", "uc-installed-english", "uc-gaps"];
+    const memberIds = new Map<string, number[]>();
+    for (const id of dynamicIds) {
+      const games = await gamesFor(app, id, "?pageSize=200&sort=appId&order=asc");
+      const summary = summaries.get(id)!;
+      expect(games.ids).toEqual(
+        id === "uc-single" ? [10, 20] : id === "uc-installed-english" ? [20, 30] : [20],
+      );
+      expect(games.body.pagination.totalItems).toBe(summary.gameCount);
+      const preview = await previewIds(app, [collectionRule(id)]);
+      expect(preview).toEqual({ ids: games.ids, totalItems: summary.gameCount });
+      memberIds.set(id, games.ids);
+    }
+
+    for (const appId of [10, 20, 30]) {
+      const detailResponse = await get(app, `/api/games/${appId}`);
+      expect(detailResponse.statusCode).toBe(200);
+      const detail = (detailResponse.json() as { data: GameDetail }).data;
+      const detailDynamicIds = detail.steamCollections
+        .map((collection) => collection.id)
+        .filter((id) => dynamicIds.includes(id))
+        .sort();
+      const expectedIds = dynamicIds.filter((id) => memberIds.get(id)!.includes(appId)).sort();
+      expect(detailDynamicIds).toEqual(expectedIds);
+    }
+  });
+
   it("returns the normal empty state for an empty static or dynamic Collection", async () => {
     const { db, app } = harness();
     seedGame(db, 10, { name: "Alpha" });

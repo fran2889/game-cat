@@ -12,12 +12,15 @@ import { readLibrary } from "../../src/server/library/rule-library.ts";
 import { evaluateRuleIds } from "../../src/server/library/rule-evaluator.ts";
 import { RefreshService } from "../../src/server/refresh/service.ts";
 import type { MetadataSource } from "../../src/server/refresh/sources.ts";
+import type { Rule } from "../../src/shared/rules.ts";
 import {
   fixtureChecksum,
   generatePerfGames,
   generatePerfSmartCollections,
   PERF_1300,
   PERF_20000,
+  PERF_DYNAMIC_COLLECTION_IDS,
+  PERF_STEAM_COLLECTIONS,
   readRulesFixture,
   seedPerfLibrary,
   type PerfGame,
@@ -120,6 +123,44 @@ function patchRequest(rules: unknown): RequestInit {
     headers: { accept: "application/json", "content-type": "application/json" },
     body: JSON.stringify({ rules }),
   };
+}
+
+interface SteamCollectionSummaryBody {
+  id: string;
+  isDynamic: boolean;
+  gameCount: number;
+  unappliedCriteria: string[];
+}
+
+interface SteamCollectionsListBody {
+  data: SteamCollectionSummaryBody[];
+}
+
+interface SteamCollectionGamesBody {
+  pagination: { totalItems: number };
+  meta: { dynamic: boolean };
+}
+
+function dynamicSummary(body: SteamCollectionsListBody, id: string): SteamCollectionSummaryBody {
+  const summary = body.data.find((collection) => collection.id === id);
+  if (summary === undefined) {
+    throw new Error(`Steam Collection ${id} was not listed`);
+  }
+  if (!summary.isDynamic) {
+    throw new Error(`Steam Collection ${id} unexpectedly reported isDynamic false`);
+  }
+  return summary;
+}
+
+function summaryListUrl(server: RunningServer): string {
+  return new URL("api/steam-collections?page=1&pageSize=60", server.url).toString();
+}
+
+function collectionGamesUrl(server: RunningServer, id: string): string {
+  return new URL(
+    `api/steam-collections/${encodeURIComponent(id)}/games?page=1&pageSize=60`,
+    server.url,
+  ).toString();
 }
 
 function freePort(): Promise<number> {
@@ -343,6 +384,44 @@ async function main(): Promise<void> {
       throw new Error(`Expected ${PERF_20000.games} evaluator targets, got ${targets.length}`);
     }
 
+    const summary20000 = await jsonRequest<SteamCollectionsListBody>(summaryListUrl(server20000));
+    const summary1300 = await jsonRequest<SteamCollectionsListBody>(summaryListUrl(server1300));
+    for (const body of [summary20000, summary1300]) {
+      if (body.data.length !== PERF_STEAM_COLLECTIONS.length) {
+        throw new Error(
+          `GET /api/steam-collections returned ${body.data.length} Collections, expected ${PERF_STEAM_COLLECTIONS.length}`,
+        );
+      }
+    }
+    const mixed20000 = dynamicSummary(summary20000, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps);
+    const mixed1300 = dynamicSummary(summary1300, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps);
+    if (mixed20000.gameCount === 0 || mixed1300.gameCount === 0) {
+      throw new Error("The mixed-gap dynamic Collection unexpectedly matched no Games");
+    }
+    const expectedGaps = [
+      "Steam Deck compatibility",
+      "Store tags",
+      "Partner subscription",
+      "Friends",
+    ];
+    if (JSON.stringify(mixed20000.unappliedCriteria) !== JSON.stringify(expectedGaps)) {
+      throw new Error(
+        `Unexpected dynamic unappliedCriteria: ${JSON.stringify(mixed20000.unappliedCriteria)}`,
+      );
+    }
+    const fallback20000 = dynamicSummary(summary20000, PERF_DYNAMIC_COLLECTION_IDS.gapsFallback);
+    if (fallback20000.gameCount !== 1) {
+      throw new Error(`Gap-fallback dynamic Collection count ${fallback20000.gameCount}`);
+    }
+    const dynamicIdentityRule: Rule[] = [
+      {
+        prefix: "AND",
+        field: "steamCollection",
+        operator: "has",
+        value: PERF_DYNAMIC_COLLECTION_IDS.mixedGaps,
+      },
+    ];
+
     const specs: MeasurementSpec[] = [];
 
     specs.push({
@@ -351,6 +430,20 @@ async function main(): Promise<void> {
       run: async () =>
         timeSync(1, 10, () => {
           evaluateRuleIds(rulesFixture.rules, targets);
+        }),
+    });
+
+    specs.push({
+      name: "Rule evaluator, 20,000 Games, dynamic steamCollection Rule",
+      budgetMs: 500,
+      run: async () =>
+        timeSync(1, 10, () => {
+          const ids = evaluateRuleIds(dynamicIdentityRule, targets);
+          if (ids.length !== mixed20000.gameCount) {
+            throw new Error(
+              `Dynamic Rule matched ${ids.length} Games, summary count ${mixed20000.gameCount}`,
+            );
+          }
         }),
     });
 
@@ -370,6 +463,23 @@ async function main(): Promise<void> {
     });
 
     specs.push({
+      name: "POST /api/rules/preview, 20,000 Games, dynamic steamCollection Rule",
+      budgetMs: 750,
+      run: async () =>
+        timeAsync(1, 8, async () => {
+          const body = await jsonRequest<{ pagination: { totalItems: number } }>(
+            new URL("api/rules/preview", server20000.url).toString(),
+            previewRequest(dynamicIdentityRule),
+          );
+          if (body.pagination.totalItems !== mixed20000.gameCount) {
+            throw new Error(
+              `Dynamic preview totalItems ${body.pagination.totalItems}, summary count ${mixed20000.gameCount}`,
+            );
+          }
+        }),
+    });
+
+    specs.push({
       name: "GET /api/games, 1,300 Games, pageSize 60",
       budgetMs: 200,
       run: async () =>
@@ -379,6 +489,73 @@ async function main(): Promise<void> {
           );
           if (body.pagination.totalItems !== PERF_1300.games) {
             throw new Error(`GET /api/games totalItems ${body.pagination.totalItems}`);
+          }
+        }),
+    });
+
+    specs.push({
+      name: "GET /api/steam-collections, dynamic summaries over 1,300 Games",
+      budgetMs: 1_000,
+      run: async () =>
+        timeAsync(2, 15, async () => {
+          const body = await jsonRequest<SteamCollectionsListBody>(summaryListUrl(server1300));
+          if (body.data.length !== PERF_STEAM_COLLECTIONS.length) {
+            throw new Error(
+              `GET /api/steam-collections returned ${body.data.length} Collections, expected ${PERF_STEAM_COLLECTIONS.length}`,
+            );
+          }
+          if (
+            dynamicSummary(body, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps).gameCount !==
+            mixed1300.gameCount
+          ) {
+            throw new Error("Dynamic summary count changed between reads");
+          }
+        }),
+    });
+
+    specs.push({
+      name: "GET /api/steam-collections/{dynamic}/games, 1,300 Games, pageSize 60",
+      budgetMs: 200,
+      run: async () =>
+        timeAsync(5, 30, async () => {
+          const body = await jsonRequest<SteamCollectionGamesBody>(
+            collectionGamesUrl(server1300, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps),
+          );
+          if (!body.meta.dynamic || body.pagination.totalItems !== mixed1300.gameCount) {
+            throw new Error(
+              `Dynamic member list totalItems ${body.pagination.totalItems}, summary count ${mixed1300.gameCount}`,
+            );
+          }
+        }),
+    });
+
+    specs.push({
+      name: "GET /api/steam-collections, dynamic summaries over 20,000 Games",
+      budgetMs: 1_000,
+      run: async () =>
+        timeAsync(1, 8, async () => {
+          const body = await jsonRequest<SteamCollectionsListBody>(summaryListUrl(server20000));
+          if (
+            dynamicSummary(body, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps).gameCount !==
+            mixed20000.gameCount
+          ) {
+            throw new Error("Dynamic summary count changed between reads");
+          }
+        }),
+    });
+
+    specs.push({
+      name: "GET /api/steam-collections/{dynamic}/games, 20,000 Games, pageSize 60",
+      budgetMs: 750,
+      run: async () =>
+        timeAsync(1, 8, async () => {
+          const body = await jsonRequest<SteamCollectionGamesBody>(
+            collectionGamesUrl(server20000, PERF_DYNAMIC_COLLECTION_IDS.mixedGaps),
+          );
+          if (!body.meta.dynamic || body.pagination.totalItems !== mixed20000.gameCount) {
+            throw new Error(
+              `Dynamic member list totalItems ${body.pagination.totalItems}, summary count ${mixed20000.gameCount}`,
+            );
           }
         }),
     });

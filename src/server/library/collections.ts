@@ -9,9 +9,10 @@ import type {
 import { allSync, firstSync, queryFor } from "../db/query.ts";
 import {
   evaluateMembership,
+  evaluateMemberships,
   readMembershipSnapshot,
+  type CollectionMembership,
   type MembershipCollection,
-  type MembershipSnapshot,
 } from "./best-effort-membership.ts";
 import { pagination } from "./pagination.ts";
 import {
@@ -79,18 +80,21 @@ function toMembershipCollection(row: CollectionRow): MembershipCollection {
   };
 }
 
-function toSummary(row: CollectionRow, snapshot: () => MembershipSnapshot): SteamCollectionSummary {
-  if (!row.isDynamic) {
-    return {
-      id: row.id,
-      name: row.name,
-      kind: row.kind,
-      isDynamic: false,
-      gameCount: row.gameCount,
-      unappliedCriteria: [],
-    };
-  }
-  const membership = evaluateMembership(snapshot(), toMembershipCollection(row));
+function staticSummary(row: CollectionRow): SteamCollectionSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    isDynamic: false,
+    gameCount: row.gameCount,
+    unappliedCriteria: [],
+  };
+}
+
+function dynamicSummary(
+  row: CollectionRow,
+  membership: CollectionMembership,
+): SteamCollectionSummary {
   return {
     id: row.id,
     name: row.name,
@@ -139,11 +143,26 @@ export class SteamCollectionsRepository {
         .compile(),
     ).map(fromDb);
 
-    let snapshot: MembershipSnapshot | null = null;
-    const snapshotFor = (): MembershipSnapshot => (snapshot ??= readMembershipSnapshot(this.db));
+    const dynamicRows = rows.filter((row) => row.isDynamic);
+    const memberships =
+      dynamicRows.length === 0
+        ? new Map<string, CollectionMembership>()
+        : evaluateMemberships(
+            readMembershipSnapshot(this.db),
+            dynamicRows.map(toMembershipCollection),
+          );
 
     return {
-      data: rows.map((row) => toSummary(row, snapshotFor)),
+      data: rows.map((row) => {
+        if (!row.isDynamic) {
+          return staticSummary(row);
+        }
+        const membership = memberships.get(row.id);
+        if (membership === undefined) {
+          throw new Error(`Membership for Steam Collection ${row.id} was not evaluated.`);
+        }
+        return dynamicSummary(row, membership);
+      }),
       pagination: pagination(query.page, query.pageSize, total),
     };
   }
@@ -153,8 +172,14 @@ export class SteamCollectionsRepository {
     if (row === null) {
       return null;
     }
-    let snapshot: MembershipSnapshot | null = null;
-    return toSummary(row, () => (snapshot ??= readMembershipSnapshot(this.db)));
+    if (!row.isDynamic) {
+      return staticSummary(row);
+    }
+    const membership = evaluateMembership(
+      readMembershipSnapshot(this.db),
+      toMembershipCollection(row),
+    );
+    return dynamicSummary(row, membership);
   }
 
   games(id: string, query: SteamCollectionGamesQuery): SteamCollectionGamesResponse | null {

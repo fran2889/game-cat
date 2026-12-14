@@ -4,6 +4,7 @@ import {
   generatePerfGames,
   PERF_1300,
   PERF_20000,
+  PERF_STEAM_COLLECTIONS,
   readRulesFixture,
 } from "./fixtures.ts";
 
@@ -23,6 +24,13 @@ console.log(
 console.log(`               sha256=${fixtureChecksum(games1300)}`);
 console.log(`rules          name="${rules.name}" count=${rules.rules.length}`);
 console.log(`               validationErrors=${Object.keys(validated.fieldErrors).length}`);
+const dynamicCollections = PERF_STEAM_COLLECTIONS.filter((collection) => collection.isDynamic);
+console.log(
+  `steam-collections static=${PERF_STEAM_COLLECTIONS.length - dynamicCollections.length} dynamic=${dynamicCollections.length}`,
+);
+console.log(
+  `               dynamicIds=${dynamicCollections.map((collection) => collection.id).join(",")}`,
+);
 if (
   validated.rules.length !== rules.rules.length ||
   Object.keys(validated.fieldErrors).length > 0
