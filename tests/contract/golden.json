@@ -642,42 +642,50 @@
           "name": "Co-op",
           "kind": "user",
           "isDynamic": false,
-          "gameCount": 1
+          "gameCount": 1,
+          "unappliedCriteria": []
         },
         {
           "id": "uc-dynamic",
           "name": "Dynamic picks",
           "kind": "user",
           "isDynamic": true,
-          "gameCount": null
+          "gameCount": 0,
+          "unappliedCriteria": [
+            "Store tags"
+          ]
         },
         {
           "id": "favorite",
           "name": "Favorites",
           "kind": "favorite",
           "isDynamic": false,
-          "gameCount": 2
+          "gameCount": 2,
+          "unappliedCriteria": []
         },
         {
           "id": "hidden",
           "name": "Hidden",
           "kind": "hidden",
           "isDynamic": false,
-          "gameCount": 1
+          "gameCount": 1,
+          "unappliedCriteria": []
         },
         {
           "id": "uc-moba",
           "name": "MOBA",
           "kind": "user",
           "isDynamic": false,
-          "gameCount": 1
+          "gameCount": 1,
+          "unappliedCriteria": []
         },
         {
           "id": "uc-sandbox",
           "name": "Sandbox",
           "kind": "user",
           "isDynamic": false,
-          "gameCount": 1
+          "gameCount": 1,
+          "unappliedCriteria": []
         }
       ],
       "pagination": {
@@ -697,7 +705,8 @@
         "name": "Favorites",
         "kind": "favorite",
         "isDynamic": false,
-        "gameCount": 2
+        "gameCount": 2,
+        "unappliedCriteria": []
       }
     }
   },

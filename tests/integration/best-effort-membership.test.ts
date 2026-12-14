@@ -1,0 +1,596 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import pino from "pino";
+import { afterEach, describe, expect, it } from "vitest";
+import { openAppDatabase, type AppDatabase } from "../../src/server/db/database.ts";
+import { createHttpApp } from "../../src/server/http/app.ts";
+import { SteamCollectionsRepository } from "../../src/server/library/collections.ts";
+import { GamesRepository } from "../../src/server/library/games.ts";
+import { RulePreviewRepository } from "../../src/server/library/rule-preview.ts";
+import { RuleValuesRepository } from "../../src/server/library/rule-values.ts";
+import { SmartCollectionsRepository } from "../../src/server/library/smart-collections.ts";
+import { TagsRepository } from "../../src/server/library/tags.ts";
+import { RefreshService } from "../../src/server/refresh/service.ts";
+import { buildStatus } from "../../src/server/status.ts";
+import type { SteamDiscovery } from "../../src/server/steam/discovery.ts";
+import type {
+  GameSummary,
+  SteamCollectionGamesResponse,
+  SteamCollectionSummary,
+  SteamCollectionsResponse,
+} from "../../src/shared/types.ts";
+import { TEST_STEAM_ID64 } from "../helpers/steam-fixture.ts";
+
+const PORT = 4780;
+const HOST = `127.0.0.1:${PORT}`;
+
+const dataDirs: string[] = [];
+const databases: AppDatabase[] = [];
+const apps: Array<ReturnType<typeof createHttpApp>> = [];
+
+afterEach(async () => {
+  while (apps.length > 0) {
+    await apps.pop()?.close();
+  }
+  while (databases.length > 0) {
+    databases.pop()?.close();
+  }
+  while (dataDirs.length > 0) {
+    rmSync(dataDirs.pop()!, { recursive: true, force: true });
+  }
+});
+
+const discovery: SteamDiscovery = {
+  root: "/fixture/Steam",
+  state: "ready",
+  accounts: [{ steamId64: TEST_STEAM_ID64, accountId: "39734272", personaName: "Player One" }],
+  account: {
+    steamId64: TEST_STEAM_ID64,
+    accountId: "39734272",
+    personaName: "Player One",
+  },
+  ambiguous: false,
+  error: null,
+};
+
+interface TestContext {
+  db: AppDatabase;
+  app: ReturnType<typeof createHttpApp>;
+}
+
+function harness(): TestContext {
+  const dir = mkdtempSync(join(tmpdir(), "game-cat-membership-db-"));
+  dataDirs.push(dir);
+  const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
+  databases.push(db);
+  const refresh = new RefreshService({
+    db: db.raw,
+    steamRoot: null,
+    steamId64: TEST_STEAM_ID64,
+    now: () => 1_700_000_000,
+  });
+  const app = createHttpApp({
+    port: PORT,
+    clientDir: null,
+    logger: pino({ level: "silent" }),
+    status: () =>
+      buildStatus({
+        discovery,
+        steamApiKey: null,
+        configuredSteamId64: TEST_STEAM_ID64,
+        schemaVersion: db.schemaVersion,
+        db: db.raw,
+      }),
+    library: {
+      games: new GamesRepository(db.raw),
+      collections: new SteamCollectionsRepository(db.raw),
+      ruleValues: new RuleValuesRepository(db.raw),
+      rulePreview: new RulePreviewRepository(db.raw),
+      smartCollections: new SmartCollectionsRepository(db.raw),
+      tags: new TagsRepository(db.raw),
+      refresh,
+    },
+  });
+  apps.push(app);
+  return { db, app };
+}
+
+async function get(app: ReturnType<typeof createHttpApp>, url: string) {
+  return app.inject({ method: "GET", url, headers: { host: HOST } });
+}
+
+interface SeedGameOptions {
+  name?: string;
+  installed?: number | null;
+  playtime?: number;
+  lastPlayed?: number | null;
+  type?: string | null;
+  categories?: string[];
+  categoryIds?: number[];
+  controllerSupport?: string;
+  supportedLanguages?: string;
+  metadata?: boolean;
+  platforms?: { windows?: boolean; mac?: boolean; linux?: boolean };
+}
+
+function seedGame(db: AppDatabase, appId: number, options: SeedGameOptions = {}): void {
+  const name = options.name ?? `Game ${appId}`;
+  db.raw
+    .prepare(
+      `INSERT INTO games (
+         app_id, name, name_key, name_source, ownership_status, installed,
+         playtime_minutes, manifest_last_played_at,
+         source_mask, first_seen_at, last_seen_at
+       ) VALUES (?, ?, ?, 'local', 'owned', ?, ?, ?, 1, 1, 1)`,
+    )
+    .run(
+      appId,
+      name,
+      name.toLowerCase(),
+      options.installed === undefined ? 0 : options.installed,
+      options.playtime ?? 0,
+      options.lastPlayed ?? null,
+    );
+
+  if (options.metadata === false) {
+    return;
+  }
+  const rawCategories = (options.categoryIds ?? []).map((id) => ({
+    id,
+    description: `Category ${id}`,
+  }));
+  db.raw
+    .prepare(
+      `INSERT INTO storefront_appdetails (
+         app_id, type, developers_json, publishers_json, genres_json, categories_json,
+         platforms_json, release_date_raw, release_year, metacritic_score,
+         store_status, store_fetched_at, raw_store_json, updated_at
+       ) VALUES (?, ?, '[]', '[]', '[]', ?, ?, NULL, NULL, NULL, 'ok', 1, ?, 1)`,
+    )
+    .run(
+      appId,
+      options.type ?? "game",
+      JSON.stringify(options.categories ?? []),
+      JSON.stringify(options.platforms ?? {}),
+      JSON.stringify({
+        type: options.type ?? "game",
+        categories: rawCategories,
+        ...(options.controllerSupport === undefined
+          ? {}
+          : { controller_support: options.controllerSupport }),
+        ...(options.supportedLanguages === undefined
+          ? {}
+          : { supported_languages: options.supportedLanguages }),
+      }),
+    );
+}
+
+function seedCollection(
+  db: AppDatabase,
+  input: {
+    id: string;
+    name: string;
+    kind?: string;
+    added?: number[];
+    removed?: number[];
+    filterSpec?: unknown;
+    staticAdded?: number[];
+  },
+): void {
+  const isDynamic = input.filterSpec !== undefined;
+  const filterSpec = input.filterSpec;
+  const defaultKind =
+    input.id === "favorite"
+      ? "favorite"
+      : input.id === "hidden"
+        ? "hidden"
+        : input.id.startsWith("from-tag-")
+          ? "tag"
+          : input.id.startsWith("type-")
+            ? "system"
+            : "user";
+  const rawValue = isDynamic
+    ? { added: input.added ?? [], removed: input.removed ?? [], filterSpec }
+    : { name: input.name, added: input.staticAdded ?? [], removed: input.removed ?? [] };
+  db.raw
+    .prepare(
+      `INSERT INTO steam_collections (
+         id, name, kind, is_dynamic, filter_spec_json, raw_value_json, imported_at
+       ) VALUES (?, ?, ?, ?, ?, ?, 1)`,
+    )
+    .run(
+      input.id,
+      input.name,
+      input.kind ?? defaultKind,
+      isDynamic ? 1 : 0,
+      isDynamic ? JSON.stringify(filterSpec) : null,
+      JSON.stringify(rawValue),
+    );
+  for (const appId of input.staticAdded ?? []) {
+    db.raw
+      .prepare("INSERT INTO steam_collection_games (steam_collection_id, app_id) VALUES (?, ?)")
+      .run(input.id, appId);
+  }
+}
+
+function filterSpec(
+  groups: Array<{ options?: number[]; union?: boolean }>,
+  searchText = "",
+): Record<string, unknown> {
+  return {
+    nFormatVersion: 2,
+    strSearchText: searchText,
+    filterGroups: groups.map((group) => ({
+      rgOptions: group.options ?? [],
+      bAcceptUnion: group.union ?? false,
+    })),
+  };
+}
+
+function group(
+  index: number,
+  options: number[],
+  union = false,
+): Array<{ options?: number[]; union?: boolean }> {
+  return Array.from({ length: index + 1 }, (_, position) =>
+    position === index ? { options, union } : {},
+  );
+}
+
+async function gamesFor(app: ReturnType<typeof createHttpApp>, id: string, query = "") {
+  const response = await get(app, `/api/steam-collections/${id}/games${query}`);
+  expect(response.statusCode).toBe(200);
+  const body = response.json() as SteamCollectionGamesResponse;
+  return { body, ids: body.data.map((game: GameSummary) => game.appId) };
+}
+
+describe("Best-Effort Membership API", () => {
+  it("lists dynamic summaries with computed counts and unappliedCriteria while static stays exact", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { installed: 1, categories: ["Single-player"], categoryIds: [2] });
+    seedGame(db, 20, { installed: 0, categories: ["Single-player"], categoryIds: [2] });
+    seedGame(db, 30, { installed: 1, categories: ["Single-player", "Co-op"], categoryIds: [2, 9] });
+    seedCollection(db, { id: "favorite", name: "Favorites", staticAdded: [10, 30] });
+    // Features group 2 option 7 = Single-player (category 2).
+    seedCollection(db, {
+      id: "uc-single",
+      name: "Single-player",
+      filterSpec: filterSpec(group(2, [7])),
+    });
+    // Store tags group 4 are always an unapplied gap.
+    seedCollection(db, {
+      id: "uc-tags",
+      name: "Tagged",
+      filterSpec: filterSpec([{}, {}, {}, {}, { options: [19], union: false }]),
+    });
+
+    const list = await get(app, "/api/steam-collections");
+    expect(list.statusCode).toBe(200);
+    const body = list.json() as SteamCollectionsResponse;
+    expect(body.data).toEqual([
+      {
+        id: "favorite",
+        name: "Favorites",
+        kind: "favorite",
+        isDynamic: false,
+        gameCount: 2,
+        unappliedCriteria: [],
+      },
+      {
+        id: "uc-single",
+        name: "Single-player",
+        kind: "user",
+        isDynamic: true,
+        gameCount: 3,
+        unappliedCriteria: [],
+      },
+      {
+        id: "uc-tags",
+        name: "Tagged",
+        kind: "user",
+        isDynamic: true,
+        gameCount: 0,
+        unappliedCriteria: ["Store tags"],
+      },
+    ]);
+
+    const single = await get(app, "/api/steam-collections/uc-single");
+    expect((single.json() as { data: SteamCollectionSummary }).data).toMatchObject({
+      gameCount: 3,
+      isDynamic: true,
+      unappliedCriteria: [],
+    });
+  });
+
+  it("pages, sorts, and reports meta.dynamic true for dynamic members without raw leaks", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { name: "Alpha", categories: ["Single-player"], categoryIds: [2] });
+    seedGame(db, 20, { name: "Beta", categories: ["Single-player"], categoryIds: [2] });
+    seedGame(db, 30, { name: "Gamma", categories: ["Single-player"], categoryIds: [2] });
+    seedCollection(db, {
+      id: "uc-single",
+      name: "Single-player",
+      added: [30],
+      removed: [10],
+      filterSpec: filterSpec(group(2, [7])),
+    });
+
+    const page = await gamesFor(app, "uc-single", "?page=2&pageSize=1&sort=name&order=asc");
+    expect(page.ids).toEqual([30]);
+    expect(page.body.pagination).toEqual({ page: 2, pageSize: 1, totalItems: 2, totalPages: 2 });
+    expect(page.body.meta.dynamic).toBe(true);
+
+    const summary = await get(app, "/api/steam-collections/uc-single");
+    const summaryBody = summary.json() as { data: SteamCollectionSummary };
+    expect(summaryBody.data.gameCount).toBe(2);
+    expect(summary.body).not.toContain("filterGroups");
+    expect(summary.body).not.toContain("nFormatVersion");
+    expect(summary.body).not.toContain("rawValueJson");
+
+    const missing = await get(app, "/api/steam-collections/uc-missing/games");
+    expect(missing.statusCode).toBe(404);
+  });
+
+  it("returns the normal empty state for an empty static or dynamic Collection", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { name: "Alpha" });
+    seedCollection(db, { id: "uc-empty-static", name: "Empty static" });
+    seedCollection(db, {
+      id: "uc-empty-dynamic",
+      name: "Empty dynamic",
+      filterSpec: filterSpec(group(2, [7])),
+    });
+
+    for (const id of ["uc-empty-static", "uc-empty-dynamic"]) {
+      const response = await gamesFor(app, id);
+      expect(response.body.data).toEqual([]);
+      expect(response.body.pagination.totalItems).toBe(0);
+    }
+  });
+
+  it("applies group combinators, ignores unsupported options, and falls back to added minus removed", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, {
+      categories: ["Single-player", "Steam Achievements"],
+      categoryIds: [2, 22],
+    });
+    seedGame(db, 20, { categories: ["Single-player"], categoryIds: [2] });
+    seedGame(db, 30, { categories: ["Steam Achievements"], categoryIds: [22] });
+
+    // AND: Single-player (7) AND Achievements (6), plus an unsupported option 12 (Deck).
+    seedCollection(db, {
+      id: "uc-and",
+      name: "AND",
+      filterSpec: filterSpec(group(2, [7, 6, 12], false)),
+    });
+    // OR: Single-player OR Achievements, with store tag 19 ignored.
+    seedCollection(db, {
+      id: "uc-or",
+      name: "OR",
+      filterSpec: filterSpec([
+        {},
+        {},
+        { options: [7, 6], union: true },
+        {},
+        { options: [19], union: false },
+      ]),
+    });
+    // Every option unsupported -> no constraint; falls back to added \ removed.
+    seedCollection(db, {
+      id: "uc-gaps",
+      name: "Gaps",
+      added: [10, 20],
+      removed: [20],
+      filterSpec: filterSpec([{}, { options: [6] }, { options: [99] }]),
+    });
+
+    expect((await gamesFor(app, "uc-and")).ids).toEqual([10]);
+    expect((await gamesFor(app, "uc-or")).ids).toEqual([10, 20, 30]);
+    const gaps = await gamesFor(app, "uc-gaps");
+    expect(gaps.ids).toEqual([10]);
+    const summary = await get(app, "/api/steam-collections/uc-gaps");
+    expect((summary.json() as { data: SteamCollectionSummary }).data.unappliedCriteria).toEqual([
+      "Play state",
+      "Features",
+    ]);
+  });
+
+  it("applies app type only to system Collections and reports unmapped system app types", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { type: "game" });
+    seedGame(db, 20, { type: "dlc" });
+    seedGame(db, 30, { type: "application" });
+    seedCollection(db, {
+      id: "type-games",
+      name: "Games",
+      kind: "system",
+      filterSpec: filterSpec(group(0, [1])),
+    });
+    seedCollection(db, {
+      id: "type-unknown",
+      name: "Unknown app type",
+      kind: "system",
+      filterSpec: filterSpec(group(0, [999])),
+    });
+    seedCollection(db, {
+      id: "uc-user-apptype",
+      name: "User with app type",
+      filterSpec: filterSpec(group(0, [1])),
+    });
+
+    expect((await gamesFor(app, "type-games")).ids).toEqual([10]);
+    expect((await gamesFor(app, "uc-user-apptype")).ids).toEqual([]);
+    const unknownSummary = await get(app, "/api/steam-collections/type-unknown");
+    expect(
+      (unknownSummary.json() as { data: SteamCollectionSummary }).data.unappliedCriteria,
+    ).toEqual(["App type"]);
+  });
+
+  it("supports play state and treats missing local data as false", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { installed: 1, playtime: 0, lastPlayed: null });
+    seedGame(db, 20, { installed: 1, playtime: 60, lastPlayed: 1_700_000_000 });
+    seedGame(db, 30, { installed: 0, playtime: 0, lastPlayed: null });
+    seedGame(db, 40, { installed: null, playtime: 0, lastPlayed: null });
+    seedCollection(db, {
+      id: "uc-installed",
+      name: "Installed",
+      filterSpec: filterSpec(group(1, [1])),
+    });
+    seedCollection(db, {
+      id: "uc-played",
+      name: "Played",
+      filterSpec: filterSpec(group(1, [3])),
+    });
+    seedCollection(db, {
+      id: "uc-unplayed",
+      name: "Unplayed",
+      filterSpec: filterSpec(group(1, [4])),
+    });
+
+    expect((await gamesFor(app, "uc-installed")).ids).toEqual([10, 20]);
+    expect((await gamesFor(app, "uc-played")).ids).toEqual([20]);
+    expect((await gamesFor(app, "uc-unplayed")).ids).toEqual([10, 30]);
+  });
+
+  it("supports features, language map, accessibility categories, and reports gaps deterministically", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, {
+      categories: ["Full controller support"],
+      categoryIds: [28, 64],
+      controllerSupport: "full",
+      supportedLanguages: "English<strong>*</strong>, French",
+    });
+    seedGame(db, 20, {
+      categories: ["Partial controller support"],
+      categoryIds: [18],
+      controllerSupport: "partial",
+      supportedLanguages: "German",
+    });
+
+    seedCollection(db, {
+      id: "uc-controller",
+      name: "Controller",
+      filterSpec: filterSpec(group(2, [1])),
+    });
+    seedCollection(db, {
+      id: "uc-lang",
+      name: "English",
+      filterSpec: filterSpec(group(7, [0])),
+    });
+    seedCollection(db, {
+      id: "uc-access",
+      name: "Accessible",
+      filterSpec: filterSpec(group(8, [64])),
+    });
+    seedCollection(db, {
+      id: "uc-gap-mix",
+      name: "Gaps",
+      filterSpec: filterSpec([
+        {},
+        {},
+        { options: [12, 99] },
+        {},
+        { options: [19] },
+        { options: [4000] },
+        { options: [12345] },
+        {},
+        {},
+      ]),
+    });
+
+    expect((await gamesFor(app, "uc-controller")).ids).toEqual([10]);
+    expect((await gamesFor(app, "uc-lang")).ids).toEqual([10]);
+    expect((await gamesFor(app, "uc-access")).ids).toEqual([10]);
+
+    const gapSummary = await get(app, "/api/steam-collections/uc-gap-mix");
+    expect((gapSummary.json() as { data: SteamCollectionSummary }).data.unappliedCriteria).toEqual([
+      "Features",
+      "Steam Deck compatibility",
+      "Store tags",
+      "Partner subscription",
+      "Friends",
+    ]);
+  });
+
+  it("treats missing Metadata as false for supported predicates while keeping manual pins", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { metadata: false });
+    seedGame(db, 20, {
+      categories: ["Single-player"],
+      categoryIds: [2],
+      controllerSupport: "full",
+      supportedLanguages: "English",
+      platforms: { linux: true },
+    });
+    seedCollection(db, {
+      id: "uc-single",
+      name: "Single-player",
+      added: [10],
+      filterSpec: filterSpec(group(2, [7])),
+    });
+    seedCollection(db, {
+      id: "uc-access",
+      name: "Accessible",
+      filterSpec: filterSpec(group(8, [64])),
+    });
+    seedCollection(db, {
+      id: "uc-linux",
+      name: "Linux",
+      filterSpec: filterSpec(group(1, [5])),
+    });
+
+    expect((await gamesFor(app, "uc-single")).ids).toEqual([10, 20]);
+    expect((await gamesFor(app, "uc-access")).ids).toEqual([]);
+    if (process.platform === "linux") {
+      expect((await gamesFor(app, "uc-linux")).ids).toEqual([20]);
+    }
+  });
+
+  it("narrows with strSearchText over normalized name and App ID", async () => {
+    const { db, app } = harness();
+    seedGame(db, 620, { name: "Portal 2", categories: [], categoryIds: [] });
+    seedGame(db, 730, { name: "Counter-Strike 2", categories: [], categoryIds: [] });
+    seedCollection(db, {
+      id: "uc-search-name",
+      name: "Search name",
+      filterSpec: filterSpec([], "  PORTAL "),
+    });
+    seedCollection(db, {
+      id: "uc-search-id",
+      name: "Search id",
+      filterSpec: filterSpec([], "73"),
+    });
+
+    expect((await gamesFor(app, "uc-search-name")).ids).toEqual([620]);
+    expect((await gamesFor(app, "uc-search-id")).ids).toEqual([730]);
+  });
+
+  it("reflects local and Metadata changes at read time without storing membership rows", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { categories: ["Single-player"], categoryIds: [2], installed: 0 });
+    seedCollection(db, {
+      id: "uc-single",
+      name: "Single-player",
+      filterSpec: filterSpec(group(2, [7])),
+    });
+
+    expect((await gamesFor(app, "uc-single")).ids).toEqual([10]);
+    const membersBefore = db.raw
+      .prepare("SELECT COUNT(*) AS count FROM steam_collection_games")
+      .get() as { count: number };
+    expect(membersBefore.count).toBe(0);
+
+    db.raw
+      .prepare(
+        "UPDATE storefront_appdetails SET categories_json = '[]', raw_store_json = '{}' WHERE app_id = 10",
+      )
+      .run();
+    expect((await gamesFor(app, "uc-single")).ids).toEqual([]);
+    const membersAfter = db.raw
+      .prepare("SELECT COUNT(*) AS count FROM steam_collection_games")
+      .get() as { count: number };
+    expect(membersAfter.count).toBe(0);
+  });
+});
