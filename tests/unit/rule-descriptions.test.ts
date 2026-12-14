@@ -35,6 +35,18 @@ describe("Rule descriptions", () => {
     );
   });
 
+  it("describes HLTB time, confidence, and presence Rules", () => {
+    expect(describeRule({ prefix: "AND", field: "hltbMain", operator: "lt", value: 600 })).toBe(
+      "HLTB main story < 10 h",
+    );
+    expect(
+      describeRule({ prefix: "AND", field: "hltbConfidence", operator: "is", value: "medium" }),
+    ).toBe("HLTB confidence: Unconfirmed");
+    expect(describeRule({ prefix: "AND", field: "hasHltb", operator: "is", value: false })).toBe(
+      "No HLTB times",
+    );
+  });
+
   it("resolves Steam collection names and counts Game lists", () => {
     const steam: Rule = {
       prefix: "AND",
