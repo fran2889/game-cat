@@ -42,7 +42,7 @@ export interface RuleTarget {
   developers: readonly string[];
   publishers: readonly string[];
   tags: readonly string[];
-  /** Static Steam Collection IDs only; dynamic Collections have no membership. */
+  /** Static and computed dynamic Steam Collection IDs, matched exactly. */
   steamCollections: readonly string[];
 }
 

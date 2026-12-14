@@ -222,7 +222,6 @@ export function RuleValueControl({
         ...collections.map((collection) => ({
           value: collection.id,
           label: `${collection.name}${collection.isDynamic ? " (dynamic)" : ""}`,
-          disabled: collection.isDynamic,
         })),
       ];
       return (

@@ -14,9 +14,16 @@ import { TagsRepository } from "../../src/server/library/tags.ts";
 import { RefreshService } from "../../src/server/refresh/service.ts";
 import { buildStatus } from "../../src/server/status.ts";
 import type { SteamDiscovery } from "../../src/server/steam/discovery.ts";
+import type { Rule } from "../../src/shared/rules.ts";
+import type {
+  SmartCollection,
+  SmartCollectionGamesResponse,
+  SmartCollectionsResponse,
+} from "../../src/shared/smart-collections.ts";
 import type {
   GameDetail,
   GameSummary,
+  GamesResponse,
   SteamCollectionGamesResponse,
   SteamCollectionSummary,
   SteamCollectionsResponse,
@@ -244,6 +251,71 @@ async function gamesFor(app: ReturnType<typeof createHttpApp>, id: string, query
   expect(response.statusCode).toBe(200);
   const body = response.json() as SteamCollectionGamesResponse;
   return { body, ids: body.data.map((game: GameSummary) => game.appId) };
+}
+
+async function post(app: ReturnType<typeof createHttpApp>, url: string, body: unknown) {
+  return app.inject({
+    method: "POST",
+    url,
+    headers: { host: HOST, "content-type": "application/json" },
+    payload: body as object,
+  });
+}
+
+function collectionRule(value: string): Rule {
+  return { prefix: "AND", field: "steamCollection", operator: "has", value };
+}
+
+async function previewIds(
+  app: ReturnType<typeof createHttpApp>,
+  rules: Rule[],
+): Promise<{ ids: number[]; totalItems: number }> {
+  const response = await post(app, "/api/rules/preview", {
+    rules,
+    pageSize: 200,
+    sort: "appId",
+    order: "asc",
+  });
+  expect(response.statusCode).toBe(200);
+  const body = response.json() as GamesResponse;
+  return { ids: body.data.map((game) => game.appId), totalItems: body.pagination.totalItems };
+}
+
+async function createSmartCollection(
+  app: ReturnType<typeof createHttpApp>,
+  name: string,
+  rules: Rule[],
+): Promise<SmartCollection> {
+  const response = await post(app, "/api/smart-collections", { name, rules });
+  expect(response.statusCode).toBe(201);
+  return (response.json() as { data: SmartCollection }).data;
+}
+
+async function smartCollectionGames(
+  app: ReturnType<typeof createHttpApp>,
+  id: string,
+): Promise<{ ids: number[]; totalItems: number }> {
+  const response = await get(
+    app,
+    `/api/smart-collections/${id}/games?pageSize=200&sort=appId&order=asc`,
+  );
+  expect(response.statusCode).toBe(200);
+  const body = response.json() as SmartCollectionGamesResponse;
+  return { ids: body.data.map((game) => game.appId), totalItems: body.pagination.totalItems };
+}
+
+async function smartCollectionMatchCount(
+  app: ReturnType<typeof createHttpApp>,
+  id: string,
+): Promise<number> {
+  const response = await get(app, "/api/smart-collections?pageSize=200");
+  expect(response.statusCode).toBe(200);
+  const body = response.json() as SmartCollectionsResponse;
+  const found = body.data.find((item) => item.id === id);
+  if (found === undefined) {
+    throw new Error(`Smart Collection ${id} was not listed`);
+  }
+  return found.matchCount;
 }
 
 describe("Best-Effort Membership API", () => {
@@ -664,5 +736,131 @@ describe("Best-Effort Membership API", () => {
         ).toBe(members.includes(appId));
       }
     }
+  });
+});
+
+describe("steamCollection Rules use Best-Effort Membership", () => {
+  it("previews dynamic membership alongside static membership and matches IDs case-sensitively", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { categories: ["Single-player"], categoryIds: [2] });
+    seedGame(db, 20, { categories: ["Single-player"], categoryIds: [2] });
+    seedGame(db, 30, { categories: ["Co-op"], categoryIds: [9] });
+    seedCollection(db, { id: "favorite", name: "Favorites", staticAdded: [10, 30] });
+    seedCollection(db, {
+      id: "uc-single",
+      name: "Single-player",
+      filterSpec: filterSpec(group(2, [7])),
+    });
+    // A different ID that differs only by case must be distinct.
+    seedCollection(db, {
+      id: "uc-Single",
+      name: "Case variant",
+      added: [30],
+      filterSpec: filterSpec([{}, {}, { options: [99] }]),
+    });
+
+    expect((await previewIds(app, [collectionRule("uc-single")])).ids).toEqual([10, 20]);
+    expect((await previewIds(app, [collectionRule("favorite")])).ids).toEqual([10, 30]);
+    expect((await previewIds(app, [collectionRule("uc-Single")])).ids).toEqual([30]);
+    expect((await previewIds(app, [collectionRule("UC-SINGLE")])).ids).toEqual([]);
+    expect((await previewIds(app, [collectionRule("uc-missing")])).ids).toEqual([]);
+
+    // Deleting a Collection removes it from Rule evaluation for both kinds.
+    db.raw.prepare("DELETE FROM steam_collections WHERE id IN ('uc-single', 'favorite')").run();
+    expect((await previewIds(app, [collectionRule("uc-single")])).ids).toEqual([]);
+    expect((await previewIds(app, [collectionRule("favorite")])).ids).toEqual([]);
+  });
+
+  it("agrees across preview, Collection view, saved membership, and matchCount", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { categories: ["Single-player"], categoryIds: [2] });
+    seedGame(db, 20, { categories: ["Single-player"], categoryIds: [2] });
+    seedGame(db, 30, { categories: ["Co-op"], categoryIds: [9] });
+    seedCollection(db, { id: "favorite", name: "Favorites", staticAdded: [10, 30] });
+    seedCollection(db, {
+      id: "uc-single",
+      name: "Single-player",
+      added: [30],
+      removed: [10],
+      filterSpec: filterSpec(group(2, [7])),
+    });
+
+    const collectionView = await gamesFor(app, "uc-single", "?pageSize=200&sort=appId&order=asc");
+    expect(collectionView.ids).toEqual([20, 30]);
+    expect(collectionView.body.pagination.totalItems).toBe(2);
+
+    const preview = await previewIds(app, [collectionRule("uc-single")]);
+    expect(preview).toEqual({ ids: [20, 30], totalItems: 2 });
+
+    const saved = await createSmartCollection(app, "Dynamic picks rule", [
+      collectionRule("uc-single"),
+    ]);
+    const savedGames = await smartCollectionGames(app, saved.id);
+    expect(savedGames).toEqual({ ids: [20, 30], totalItems: 2 });
+    expect(await smartCollectionMatchCount(app, saved.id)).toBe(2);
+
+    const staticView = await gamesFor(app, "favorite", "?pageSize=200&sort=appId&order=asc");
+    expect(staticView.ids).toEqual([10, 30]);
+    expect(await previewIds(app, [collectionRule("favorite")])).toEqual({
+      ids: [10, 30],
+      totalItems: 2,
+    });
+  });
+
+  it("reflects Metadata and local play-state changes on the next Rule read without membership rows", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { categories: ["Single-player"], categoryIds: [2], installed: 0 });
+    seedGame(db, 20, { categories: ["Single-player"], categoryIds: [2], installed: 1 });
+    seedCollection(db, {
+      id: "uc-single",
+      name: "Single-player",
+      filterSpec: filterSpec(group(2, [7])),
+    });
+    seedCollection(db, {
+      id: "uc-installed",
+      name: "Installed",
+      filterSpec: filterSpec(group(1, [1])),
+    });
+
+    const installedRule = await createSmartCollection(app, "Installed rule", [
+      collectionRule("uc-installed"),
+    ]);
+    const singleRule = await createSmartCollection(app, "Single-player rule", [
+      collectionRule("uc-single"),
+    ]);
+
+    const membershipRows = () =>
+      (
+        db.raw
+          .prepare(
+            "SELECT COUNT(*) AS count FROM steam_collection_games WHERE steam_collection_id IN (?, ?)",
+          )
+          .get("uc-single", "uc-installed") as { count: number }
+      ).count;
+
+    expect((await previewIds(app, [collectionRule("uc-installed")])).ids).toEqual([20]);
+    expect((await smartCollectionGames(app, installedRule.id)).ids).toEqual([20]);
+    expect(await smartCollectionMatchCount(app, installedRule.id)).toBe(1);
+    expect((await gamesFor(app, "uc-installed")).ids).toEqual([20]);
+    expect(membershipRows()).toBe(0);
+
+    // A local play-state update changes dynamic membership on the next read.
+    db.raw.prepare("UPDATE games SET installed = 1 WHERE app_id = 10").run();
+    expect((await previewIds(app, [collectionRule("uc-installed")])).ids).toEqual([10, 20]);
+    expect((await smartCollectionGames(app, installedRule.id)).ids).toEqual([10, 20]);
+    expect(await smartCollectionMatchCount(app, installedRule.id)).toBe(2);
+    expect((await gamesFor(app, "uc-installed")).ids).toEqual([10, 20]);
+
+    // A Metadata update changes dynamic membership on the next read too.
+    db.raw
+      .prepare(
+        "UPDATE storefront_appdetails SET categories_json = '[]', raw_store_json = '{}' WHERE app_id = 10",
+      )
+      .run();
+    expect((await previewIds(app, [collectionRule("uc-single")])).ids).toEqual([20]);
+    expect((await smartCollectionGames(app, singleRule.id)).ids).toEqual([20]);
+    expect(await smartCollectionMatchCount(app, singleRule.id)).toBe(1);
+    expect((await gamesFor(app, "uc-single")).ids).toEqual([20]);
+    expect(membershipRows()).toBe(0);
   });
 });

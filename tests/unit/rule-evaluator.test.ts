@@ -331,10 +331,13 @@ describe("normalization and comparison semantics", () => {
     expect(gameMatchesRules([rule("NOT", "game", "in", [1])], game({ appId: 1 }))).toBe(false);
   });
 
-  it("never matches a dynamic or unknown Steam Collection", () => {
-    const target = game({ steamCollections: ["uc-static"] });
+  it("matches dynamic membership IDs present in the target and never unknown IDs", () => {
+    const target = game({ steamCollections: ["uc-static", "uc-dynamic"] });
+    expect(gameMatchesRules([rule("AND", "steamCollection", "has", "uc-static")], target)).toBe(
+      true,
+    );
     expect(gameMatchesRules([rule("AND", "steamCollection", "has", "uc-dynamic")], target)).toBe(
-      false,
+      true,
     );
     expect(gameMatchesRules([rule("AND", "steamCollection", "has", "uc-unknown")], target)).toBe(
       false,
