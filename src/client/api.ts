@@ -424,7 +424,7 @@ export function rulesPreviewQueryOptions(body: PreviewRulesBody) {
 export async function matchHltbDataset(): Promise<{ considered: number; matched: number }> {
   const result = await requestJson<{ data: { considered: number; matched: number } }>(
     "/api/hltb/match",
-    { method: "POST" },
+    { method: "POST", body: {} },
   );
   return result.data;
 }
