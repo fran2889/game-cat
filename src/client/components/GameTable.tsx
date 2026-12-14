@@ -1,4 +1,13 @@
-import { Anchor, Box, Checkbox, Paper, Table, Text, UnstyledButton } from "@mantine/core";
+import {
+  Anchor,
+  Box,
+  Checkbox,
+  Paper,
+  Table,
+  Text,
+  UnstyledButton,
+  VisuallyHidden,
+} from "@mantine/core";
 import { IconArrowUp } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router-dom";
 import type { GameSummary } from "../../shared/types.ts";
@@ -6,24 +15,18 @@ import type { TableSortField } from "../browse.ts";
 import { useBrowse } from "../browse-context.tsx";
 import { shownSelection } from "../selection.ts";
 import {
-  formatDate,
+  formatLastPlayed,
   formatPlaytime,
+  initialsFor,
   ownershipLabel,
   reviewColor,
+  reviewScoreLabel,
   reviewSummaryLabel,
   reviewTone,
 } from "../format.ts";
-import { GameCover } from "./GameCover.tsx";
 
 export interface GameTableProps {
   games: GameSummary[];
-}
-
-function tagStatusColor(status: string): string {
-  if (status === "ok") {
-    return "green";
-  }
-  return status === "stale" || status === "error" ? "red" : "gray";
 }
 
 /** The prototype's column header: title case in the source, uppercase render. */
@@ -112,12 +115,12 @@ export function GameTable({ games }: GameTableProps) {
           <Table.Tbody>
             {games.map((game) => {
               const selected = isSelected(game.appId);
-              const review = reviewSummaryLabel(
+              const tags = game.tags.slice(0, 3).map((tag) => tag.name);
+              const reviewSummary = reviewSummaryLabel(
                 game.reviewScore,
                 game.reviewTier,
                 game.reviewCount,
               );
-              const tags = game.tags.slice(0, 3).map((tag) => tag.name);
               return (
                 <Table.Tr
                   key={game.appId}
@@ -150,7 +153,9 @@ export function GameTable({ games }: GameTableProps) {
                       display="flex"
                       style={{ alignItems: "center", gap: 9, flexWrap: "nowrap" }}
                     >
-                      <GameCover appId={game.appId} name={game.name} className="table-thumb" />
+                      <Box className="table-thumb" aria-hidden="true">
+                        {initialsFor(game.name)}
+                      </Box>
                       <Box miw={0}>
                         <Text component="span" display="block" fw={600} truncate>
                           {game.name}
@@ -167,22 +172,20 @@ export function GameTable({ games }: GameTableProps) {
                     {game.installed === true ? "Yes" : game.installed === false ? "No" : "—"}
                   </Table.Td>
                   <Table.Td className="mono">{formatPlaytime(game.playtimeMinutes)}</Table.Td>
-                  <Table.Td>{formatDate(game.lastPlayedAt)}</Table.Td>
-                  <Table.Td c={reviewColor(reviewTone(game.reviewScore))}>{review}</Table.Td>
-                  <Table.Td className="mono">{game.releaseYear ?? "—"}</Table.Td>
-                  <Table.Td>
-                    {tags.length > 0 ? tags.join(", ") : "—"}
+                  <Table.Td>{formatLastPlayed(game.lastPlayedAt)}</Table.Td>
+                  <Table.Td className="review-cell" c={reviewColor(reviewTone(game.reviewScore))}>
                     <Text
                       component="span"
-                      className={`tag-status is-${game.metadata.tagsStatus}`}
-                      title={`Tags: ${game.metadata.tagsStatus}`}
-                      size="xs"
-                      c={tagStatusColor(game.metadata.tagsStatus)}
+                      className="review-score"
+                      title={reviewSummary}
+                      aria-hidden="true"
                     >
-                      {" "}
-                      {game.metadata.tagsStatus}
+                      {reviewScoreLabel(game.reviewScore)}
                     </Text>
+                    <VisuallyHidden>{reviewSummary}</VisuallyHidden>
                   </Table.Td>
+                  <Table.Td className="mono">{game.releaseYear ?? "—"}</Table.Td>
+                  <Table.Td>{tags.length > 0 ? tags.join(", ") : "—"}</Table.Td>
                 </Table.Tr>
               );
             })}

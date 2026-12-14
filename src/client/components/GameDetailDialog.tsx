@@ -3,32 +3,42 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ActionIcon,
+  Alert,
   Badge,
   Box,
   Button,
   Drawer,
   Group,
-  Paper,
   ScrollArea,
   Skeleton,
   Stack,
   Text,
   Title,
 } from "@mantine/core";
-import { IconX } from "@tabler/icons-react";
+import {
+  IconCheck,
+  IconInfoCircle,
+  IconPlayerPlay,
+  IconShoppingCart,
+  IconX,
+} from "@tabler/icons-react";
 import type { GameDetail, ReviewTone } from "../../shared/types.ts";
 import { ApiError, gameDetailQueryOptions } from "../api.ts";
+import { useBrowse } from "../browse-context.tsx";
 import {
   dash,
   formatBytes,
   formatCount,
   formatDate,
+  formatLastPlayed,
   formatPlaytime,
   formatTimestamp,
+  ownershipHint,
   ownershipLabel,
   platformLabels,
+  reviewAvailabilityLabel,
   reviewColor,
-  reviewSummaryLabel,
+  reviewScoreLabel,
   reviewTone,
 } from "../format.ts";
 import { GameCover } from "./GameCover.tsx";
@@ -71,6 +81,7 @@ function sourceStatusLabel(
 export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { isSelected, toggleSelected } = useBrowse();
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const parsed = /^\d+$/.test(appId) ? Number.parseInt(appId, 10) : null;
   const appIdValue = parsed !== null && Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
@@ -135,12 +146,22 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
   const close = () => closeTo(background);
 
   const installed = detail?.installed === true;
-  const reviewSummary = (() => {
-    if (detail === null) {
-      return "—";
-    }
-    return reviewSummaryLabel(detail.reviewScore, detail.reviewTier, detail.reviewCount);
-  })();
+  const selected = appIdValue !== null && isSelected(appIdValue);
+  const reviewValue =
+    detail === null
+      ? "—"
+      : (reviewAvailabilityLabel(detail.reviewScore, detail.reviewCount) ??
+        reviewScoreLabel(detail.reviewScore));
+  const reviewHint =
+    detail === null || detail.reviewScore === null ? "" : (detail.reviewTier ?? "");
+  const releasedHint =
+    detail === null
+      ? ""
+      : [detail.type, platformLabels(detail.platforms).join(", ")]
+          .filter((value) => value !== null && value !== "")
+          .join(" · ");
+  const diskHint =
+    detail?.installed === true ? "On disk" : detail?.installed === false ? "Not on disk" : "";
 
   return (
     <Drawer.Root
@@ -235,14 +256,23 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
 
             {detail !== null && (
               <>
-                <Box
-                  className="detail-banner"
-                  pos="relative"
-                  style={{ aspectRatio: "460 / 215", flex: "none" }}
+                <ScrollArea
+                  className="detail-scroll"
+                  style={{ flex: 1, minHeight: 0 }}
+                  type="auto"
+                  p="md"
+                  viewportProps={{
+                    tabIndex: 0,
+                    role: "region",
+                    "aria-label": "Game details",
+                  }}
                 >
-                  <GameCover appId={detail.appId} name={detail.name} className="detail-cover" />
-                  <Box pos="absolute" left={16} right={16} bottom={12} style={{ zIndex: 2 }}>
-                    <Title order={2} id="detail-title" size="h4">
+                  <Box className="detail-banner">
+                    <GameCover appId={detail.appId} name={detail.name} className="detail-cover" />
+                  </Box>
+
+                  <Box mt="sm">
+                    <Title order={2} id="detail-title" size="xl">
                       {detail.name}
                     </Title>
                     <Group className="detail-badges" gap={6} mt={6}>
@@ -266,51 +296,71 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
                       </Badge>
                     </Group>
                   </Box>
-                </Box>
 
-                <ScrollArea
-                  className="detail-scroll"
-                  style={{ flex: 1, minHeight: 0 }}
-                  type="auto"
-                  p="md"
-                  viewportProps={{
-                    tabIndex: 0,
-                    role: "region",
-                    "aria-label": "Game details",
-                  }}
-                >
-                  <Box className="stat-grid">
-                    <Stat label="Playtime" value={formatPlaytime(detail.playtimeMinutes)} />
-                    <Stat label="Last played" value={formatDate(detail.lastPlayedAt)} />
+                  <Box className="stat-grid" mt="sm">
+                    <Stat
+                      label="Playtime"
+                      value={formatPlaytime(detail.playtimeMinutes)}
+                      hint={
+                        detail.playtimeMinutes <= 0
+                          ? ""
+                          : `${formatCount(detail.playtimeMinutes)} ${
+                              detail.playtimeMinutes === 1 ? "minute" : "minutes"
+                            }`
+                      }
+                    />
+                    <Stat
+                      label="Last played"
+                      value={formatLastPlayed(detail.lastPlayedAt)}
+                      hint={detail.lastPlayedAt === null ? "" : formatDate(detail.lastPlayedAt)}
+                    />
+                    <Stat
+                      label="Review"
+                      value={reviewValue}
+                      hint={reviewHint}
+                      tone={reviewTone(detail.reviewScore)}
+                    />
+                    <Stat
+                      label="Review count"
+                      value={detail.reviewCount === null ? "—" : formatCount(detail.reviewCount)}
+                      hint={
+                        detail.reviewCount === null
+                          ? ""
+                          : detail.reviewCount === 0
+                            ? "No reviews"
+                            : "Steam user reviews"
+                      }
+                    />
                     <Stat
                       label="Released"
                       value={dash(detail.releaseDateRaw ?? detail.releaseYear)}
+                      hint={releasedHint}
                     />
-                    <Stat label="Metacritic" value={dash(detail.metacriticScore)} />
                     <Stat
-                      label="Review"
-                      value={reviewSummary}
-                      tone={reviewTone(detail.reviewScore)}
+                      label="Metacritic"
+                      value={dash(detail.metacriticScore)}
+                      hint={detail.metacriticScore === null ? "" : "Critic score"}
                     />
-                    <Stat label="Type" value={dash(detail.type)} />
                     <Stat
-                      label="Platforms"
-                      value={platformLabels(detail.platforms).join(", ") || "—"}
+                      label="Size on disk"
+                      value={formatBytes(detail.sizeOnDiskBytes)}
+                      hint={diskHint}
                     />
-                    <Stat label="Size on disk" value={formatBytes(detail.sizeOnDiskBytes)} />
+                    <Stat
+                      label="Ownership"
+                      value={ownershipLabel(detail.ownershipStatus)}
+                      hint={ownershipHint(detail.ownershipStatus)}
+                    />
                   </Box>
 
-                  <DetailSection title="Genres">
-                    <ChipRow values={detail.genres} />
-                  </DetailSection>
-                  <DetailSection title="Storefront Categories">
-                    <ChipRow values={detail.categories} />
-                  </DetailSection>
                   <DetailSection title="Developers">
                     <ChipRow values={detail.developers} />
                   </DetailSection>
                   <DetailSection title="Publishers">
                     <ChipRow values={detail.publishers} />
+                  </DetailSection>
+                  <DetailSection title="Genres and Storefront Categories">
+                    <ChipRow values={[...detail.genres, ...detail.categories]} />
                   </DetailSection>
 
                   <DetailSection title="Tags · SteamSpy votes">
@@ -393,33 +443,58 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
                   </DetailSection>
                 </ScrollArea>
 
-                <Text className="launch-note" size="xs" c="yellow" px="md" py="xs" mx="md" my="xs">
-                  Launch opens the game through Steam. game-cat never writes Steam files; the store
-                  link is safe.
-                </Text>
-                <Group className="detail-actions" gap="sm" px="md" py="sm" wrap="wrap">
+                <Alert
+                  className="detail-launch-note"
+                  variant="light"
+                  color="blue"
+                  icon={<IconInfoCircle size={16} aria-hidden="true" />}
+                  mx="md"
+                  my="xs"
+                  p="xs"
+                >
+                  <Text size="xs">
+                    Launch opens the game through Steam. game-cat never writes Steam files; the
+                    store link is safe.
+                  </Text>
+                </Alert>
+                <Group className="detail-actions" gap="xs" px="md" py="sm" wrap="wrap" grow>
                   <Button
                     component="a"
                     href={`https://store.steampowered.com/app/${detail.appId}/`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    leftSection={<IconShoppingCart size={15} aria-hidden="true" />}
                   >
                     View on Steam Store
+                  </Button>
+                  <Button
+                    variant={selected ? "light" : "default"}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      if (appIdValue !== null) {
+                        toggleSelected(appIdValue);
+                      }
+                    }}
+                    leftSection={selected ? <IconCheck size={15} aria-hidden="true" /> : undefined}
+                  >
+                    Select
                   </Button>
                   {installed ? (
                     <Button
                       component="a"
-                      variant="default"
+                      variant="subtle"
                       href={`steam://rungameid/${detail.appId}`}
                       onClick={() => showToast("Opening Steam…")}
+                      leftSection={<IconPlayerPlay size={15} aria-hidden="true" />}
                     >
                       Launch
                     </Button>
                   ) : (
                     <Button
-                      variant="default"
+                      variant="subtle"
                       disabled
                       title="Install the game in Steam to launch it."
+                      leftSection={<IconPlayerPlay size={15} aria-hidden="true" />}
                     >
                       Launch
                     </Button>
@@ -434,16 +509,29 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: ReviewTone }) {
+function Stat({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: ReviewTone;
+}) {
   return (
-    <Paper p="xs" radius="sm" withBorder>
-      <Text size="xs" c="gray.5" tt="uppercase" fw={700}>
-        {label}
+    <Box className="stat-cell">
+      <Text className="stat-label">{label}</Text>
+      <Text className="stat-value" c={tone === undefined ? undefined : reviewColor(tone)}>
+        <Text component="span">{value}</Text>
+        {hint !== undefined && hint !== "" && (
+          <Text component="span" className="stat-hint">
+            {` ${hint}`}
+          </Text>
+        )}
       </Text>
-      <Text size="sm" fw={600} c={tone === undefined ? undefined : reviewColor(tone)}>
-        {value}
-      </Text>
-    </Paper>
+    </Box>
   );
 }
 

@@ -4,6 +4,7 @@ import { Alert, Button, Group, Text } from "@mantine/core";
 import type { Config, Status } from "../../shared/types.ts";
 import { RefreshProvider } from "../refresh-context.tsx";
 import { SmartCollectionsProvider } from "../smart-collections-context.tsx";
+import { PageHeadingProvider } from "../page-heading.tsx";
 import type { ShellContext } from "../shell-context.ts";
 import { RefreshBanner } from "./RefreshBanner.tsx";
 import { Sidebar } from "./Sidebar.tsx";
@@ -82,54 +83,56 @@ export function AppShell({
   return (
     <RefreshProvider status={status} applyStatus={applyStatus}>
       <SmartCollectionsProvider>
-        <div className="app">
-          <a className="skip-link" href="#content">
-            Skip to content
-          </a>
+        <PageHeadingProvider>
+          <div className="app">
+            <a className="skip-link" href="#content">
+              Skip to content
+            </a>
 
-          <div
-            className={`sidebar-scrim${sidebarOpen ? " is-open" : ""}`}
-            aria-hidden="true"
-            onClick={() => setSidebarOpen(false)}
-          />
+            <div
+              className={`sidebar-scrim${sidebarOpen ? " is-open" : ""}`}
+              aria-hidden="true"
+              onClick={() => setSidebarOpen(false)}
+            />
 
-          <Sidebar
-            status={status}
-            open={sidebarOpen}
-            onClose={() => setSidebarOpen(false)}
-            onRetryStatus={reloadStatus}
-          />
-
-          <div className="workspace">
-            <TopBar
-              sidebarOpen={sidebarOpen}
-              onOpenSidebar={() => setSidebarOpen(true)}
+            <Sidebar
               status={status}
+              open={sidebarOpen}
+              onClose={() => setSidebarOpen(false)}
               onRetryStatus={reloadStatus}
             />
-            <main id="content" tabIndex={-1}>
-              <RefreshBanner />
-              {error !== null && (
-                <Alert
-                  className="banner banner-error"
-                  color="red"
-                  variant="light"
-                  role="alert"
-                  title="Cannot reach game-cat. Is the server still running?"
-                  mb="md"
-                >
-                  <Group gap="sm" justify="space-between" wrap="wrap">
-                    <Text size="sm">{error}</Text>
-                    <Button variant="default" onClick={reloadStatus}>
-                      Retry connection
-                    </Button>
-                  </Group>
-                </Alert>
-              )}
-              <Outlet context={context} />
-            </main>
+
+            <div className="workspace">
+              <TopBar
+                sidebarOpen={sidebarOpen}
+                onOpenSidebar={() => setSidebarOpen(true)}
+                status={status}
+                onRetryStatus={reloadStatus}
+              />
+              <main id="content" tabIndex={-1}>
+                <RefreshBanner />
+                {error !== null && (
+                  <Alert
+                    className="banner banner-error"
+                    color="red"
+                    variant="light"
+                    role="alert"
+                    title="Cannot reach game-cat. Is the server still running?"
+                    mb="md"
+                  >
+                    <Group gap="sm" justify="space-between" wrap="wrap">
+                      <Text size="sm">{error}</Text>
+                      <Button variant="default" onClick={reloadStatus}>
+                        Retry connection
+                      </Button>
+                    </Group>
+                  </Alert>
+                )}
+                <Outlet context={context} />
+              </main>
+            </div>
           </div>
-        </div>
+        </PageHeadingProvider>
       </SmartCollectionsProvider>
     </RefreshProvider>
   );

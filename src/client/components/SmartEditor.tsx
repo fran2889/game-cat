@@ -51,6 +51,8 @@ import {
   type AutosaveStatus,
 } from "../autosave.ts";
 import { useBrowse } from "../browse-context.tsx";
+import { editorHeading } from "../editor-heading.ts";
+import { usePageHeading } from "../page-heading.tsx";
 import { GameGridSkeleton } from "./GameGridSkeleton.tsx";
 import { GameResults } from "./GameResults.tsx";
 import { Pagination } from "./Pagination.tsx";
@@ -508,11 +510,22 @@ export function SmartEditor({
   const shown = shownSelection(rows, isSelected);
   const leaveConfirmation = LEAVE_CONFIRMATIONS[failedRef.current ? "failed" : "draft"];
 
+  // The shell's breadcrumb and the section heading show the draft's own name
+  // and the live counts instead of the generic path copy (#90).
+  const heading = editorHeading({
+    name,
+    ruleCount: rules.length,
+    invalid: rulesInvalid,
+    failed: previewError !== null,
+    matchCount: preview?.pagination.totalItems ?? null,
+  });
+  usePageHeading(heading);
+
   return (
     <Stack component="section" className="smart-editor" aria-labelledby="editor-heading" gap="md">
       <VisuallyHidden>
         <Title order={2} id="editor-heading">
-          {collection === null ? "New Smart Collection" : collection.name}
+          {heading.title}
         </Title>
       </VisuallyHidden>
 

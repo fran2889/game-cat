@@ -234,7 +234,11 @@ test("the table has the documented columns, sortable headers, and null cells", a
 
   await page.getByRole("searchbox", { name: "Search game names" }).fill("Portal");
   const portalRow = page.locator(".game-table tbody tr", { hasText: "Portal 2" });
-  await expect(portalRow.locator("td").nth(5)).toHaveText(
+  await expect(portalRow.locator("td").nth(4)).toHaveText(/(days|mo|yr) ago/);
+  const reviewCell = portalRow.locator("td").nth(5);
+  await expect(reviewCell.locator(".review-score")).toHaveText("98%");
+  await expect(reviewCell.locator(".review-score")).toHaveAttribute(
+    "title",
     "98% · Overwhelmingly Positive · 1,000 reviews",
   );
   await expect(portalRow.locator("td").nth(6)).toHaveText("2011");
@@ -243,7 +247,9 @@ test("the table has the documented columns, sortable headers, and null cells", a
   await expect(gameHeader).toHaveAttribute("aria-sort", "none");
 });
 
-test("table thumbnails keep the header art", async ({ page }) => {
+test("table rows use a 30x40 initials tile instead of squeezing the header art", async ({
+  page,
+}) => {
   const coverRequests: string[] = [];
   page.on("request", (request) => {
     if (request.resourceType() === "image") {
@@ -255,11 +261,25 @@ test("table thumbnails keep the header art", async ({ page }) => {
   await page.getByRole("searchbox", { name: "Search game names" }).fill("portal");
   await expect(page.locator(".game-card")).toHaveCount(1);
 
-  // Ignore the grid's capsule request; only the table's choice matters here.
+  // The grid's cover is lazy, so its capsule (and the header fallback after the
+  // blocked capsule) can land at any point. Wait for both before resetting;
+  // otherwise the reset races the grid and counts its requests as the table's.
+  await expect
+    .poll(() => coverRequests.some((url) => url.includes("/620/library_600x900.jpg")))
+    .toBe(true);
+  await expect.poll(() => coverRequests.some((url) => url.includes("/620/header.jpg"))).toBe(true);
   coverRequests.length = 0;
   await selectTableLayout(page);
-  await expect(page.locator(".game-table")).toBeVisible();
-  await expect.poll(() => coverRequests.some((url) => url.includes("/620/header.jpg"))).toBe(true);
+  const thumb = page.locator(".game-table .table-thumb");
+  await expect(thumb).toHaveCount(1);
+  await expect(thumb).toHaveText("P2");
+  const box = await thumb.boundingBox();
+  expect(Math.round(box?.width ?? 0)).toBe(30);
+  expect(Math.round(box?.height ?? 0)).toBe(40);
+  // No per-row image: the tile is the initials fallback on its own, so the
+  // table renders no `<img>` and makes no cover request.
+  await expect(page.locator(".game-table img")).toHaveCount(0);
+  expect(coverRequests).toEqual([]);
 });
 
 test("search is debounced into ?q= and survives reload, clear, and history", async ({ page }) => {

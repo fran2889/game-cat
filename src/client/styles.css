@@ -314,12 +314,52 @@ main {
   overflow: hidden;
 }
 
-/* The detail drawer's stat grid is plain CSS: Mantine SimpleGrid's column
- * count is a runtime <style> tag, which the CSP blocks. */
+/* The prototype's detail banner is a fixed 120px rounded card; the title and
+ * badges sit below it rather than over the art. */
+.detail-banner {
+  height: 120px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-dark-6);
+  overflow: hidden;
+}
+
+/* The detail drawer's stat grid is one shared-border surface with padding in
+ * each cell, not a set of detached Paper cards. The 1px gap shows the grid's
+ * background as the dividers, so the rules do not depend on the cell count.
+ * Plain CSS because Mantine SimpleGrid's column count is a runtime <style>
+ * tag, which the CSP blocks. */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--mantine-spacing-xs);
+  gap: 1px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-default-border);
+  overflow: hidden;
+}
+
+.stat-cell {
+  background: var(--mantine-color-body);
+  padding: 6px 10px;
+}
+
+.stat-label {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--mantine-color-dimmed);
+}
+
+.stat-value {
+  font-size: 13px;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+.stat-hint {
+  font-size: 11px;
+  color: var(--mantine-color-dimmed);
 }
 
 /* Sortable headers put the direction icon 4px after the label, matching the
@@ -335,19 +375,27 @@ main {
   transform: rotate(180deg);
 }
 
-/* Table cover thumbnails are a second, narrow aspect ratio for the same
- * GameCover component. */
+/* Mantine's VisuallyHidden is absolutely positioned. The Review cell owns it
+ * as a containing block so the hidden summary stays inside the table's scroll
+ * container instead of widening the page at narrow widths. */
+.review-cell {
+  position: relative;
+}
+
+/* Table rows use the prototype's dense 30x40 initials tile instead of
+ * squeezing the landscape header art into a portrait box. */
 .table-thumb {
-  width: 32px;
-  height: 45px;
-  border-radius: var(--mantine-radius-xs);
-  object-fit: cover;
-  background: var(--mantine-color-dark-5);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 40px;
+  border-radius: 4px;
+  background: var(--mantine-color-dark-6);
+  color: var(--mantine-color-dimmed);
   flex: none;
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 9px;
+  font-weight: 600;
   letter-spacing: 0.03em;
-  color: var(--mantine-primary-color-filled);
 }
 
 /* Playtime and release years line up only with tabular figures. */
@@ -368,20 +416,6 @@ html {
 body.is-scroll-locked {
   overflow: hidden;
   overscroll-behavior: contain;
-}
-
-/* The detail banner fades its art into the page background; Mantine's
- * overlay components do not provide a gradient. */
-.detail-banner::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    transparent 38%,
-    color-mix(in srgb, var(--mantine-color-body) 94%, transparent)
-  );
-  pointer-events: none;
 }
 
 /* The Game picker caps its result list so the editor does not grow with the

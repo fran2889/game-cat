@@ -29,14 +29,18 @@ test("a deep link opens the detail dialog over the Library with every documented
   await expect(page.locator(".game-grid").first()).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Portal 2" })).toBeVisible();
   await expect(dialog.getByText("Installed", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Local only", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Local only", { exact: true }).first()).toBeVisible();
   await expect(dialog.getByText("10 h 12 m")).toBeVisible();
+  await expect(dialog.getByText("612 minutes")).toBeVisible();
   await expect(dialog.getByText("Apr 18, 2011")).toBeVisible();
   await expect(dialog.getByText("95", { exact: true })).toBeVisible();
-  await expect(dialog.getByText(/98% · Overwhelmingly Positive · 1,000 reviews/)).toBeVisible();
+  await expect(dialog.getByText("98%", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Overwhelmingly Positive")).toBeVisible();
+  await expect(dialog.getByText("1,000", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Steam user reviews")).toBeVisible();
   await expect(dialog.getByText("Windows, macOS")).toBeVisible();
-  await expect(dialog.getByText("Action", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Single-player", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Action", { exact: true }).first()).toBeVisible();
+  await expect(dialog.getByText("Single-player", { exact: true }).first()).toBeVisible();
   await expect(dialog.getByText("Valve", { exact: true }).first()).toBeVisible();
   await expect(dialog.locator(".tag-chip").filter({ hasText: "Puzzle" })).toContainText("31,415");
   await expect(dialog.getByText("Favorites", { exact: true })).toBeVisible();
@@ -92,6 +96,65 @@ test("the detail panel is a 470px Drawer pinned to the right edge", async ({ pag
   expect(metrics.outerWidth).toBeGreaterThan(metrics.viewport - 20);
   // The panel owns its padding; the Drawer body adds none.
   expect(metrics.body).toBe("0px");
+});
+
+test("the detail content follows the mockup's banner, shared stat grid, and action row", async ({
+  page,
+}) => {
+  await page.goto(`${app.url}games/620`);
+  const dialog = page.locator('[role="dialog"].detail-dialog');
+  await expect(dialog).toBeVisible();
+
+  const banner = dialog.locator(".detail-banner");
+  const bannerBox = await banner.boundingBox();
+  const titleBox = await dialog.getByRole("heading", { name: "Portal 2" }).boundingBox();
+  expect(bannerBox?.height).toBeCloseTo(120, 0);
+  // The title sits below the banner instead of over the art.
+  expect(titleBox?.y ?? 0).toBeGreaterThanOrEqual((bannerBox?.y ?? 0) + (bannerBox?.height ?? 0));
+  const radius = await banner.evaluate((element) => {
+    const probe = document.createElement("div");
+    probe.style.borderRadius = "var(--mantine-radius-md)";
+    document.body.append(probe);
+    const value = getComputedStyle(probe).borderRadius;
+    probe.remove();
+    return value;
+  });
+  await expect(banner).toHaveCSS("border-radius", radius);
+
+  // One shared-border grid: 1px dividers from the grid background, and each
+  // cell owns its hint line.
+  const grid = dialog.locator(".stat-grid");
+  await expect(grid).toHaveCSS("border-top-width", "1px");
+  await expect(grid).toHaveCSS("gap", "1px");
+  const cells = grid.locator(".stat-cell");
+  await expect(cells).toHaveCount(8);
+  await expect(cells.first()).toHaveCSS("padding", "6px 10px");
+  await expect(grid).toContainText("Review count");
+  await expect(grid).toContainText("Ownership");
+  await expect(grid).toContainText("Local evidence only");
+
+  // Genres and Storefront Categories share one chip row.
+  await expect(
+    dialog.getByRole("heading", { name: "Genres and Storefront Categories" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Genres", exact: true })).toHaveCount(0);
+
+  // The launch note is an info Alert, not a yellow text bar.
+  const note = dialog.locator(".detail-launch-note");
+  await expect(note).toHaveClass(/mantine-Alert-root/);
+  await expect(note.locator("svg")).toHaveCount(1);
+
+  // Select toggles the current view's selection without closing the drawer.
+  // Its name stays "Select" so aria-pressed is the one state carrier.
+  const select = dialog.getByRole("button", { name: "Select", exact: true });
+  await expect(select).toHaveAttribute("aria-pressed", "false");
+  await select.click();
+  await expect(select).toHaveAttribute("aria-pressed", "true");
+  await expect(select.locator("svg")).toHaveCount(1);
+  await expect(page.locator(".selection-count")).toHaveText("1 selected");
+
+  await expect(dialog.getByRole("link", { name: "View on Steam Store" })).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Launch" })).toBeVisible();
 });
 
 test("the dialog locks page scroll through the static stylesheet and releases it on close", async ({

@@ -269,6 +269,49 @@ test("Delete is an icon control that keeps its name and confirmation", async ({ 
   await expect(dialog).toHaveCount(0);
 });
 
+test("the top bar breadcrumb shows the editor's name and live rule and match counts", async ({
+  page,
+}) => {
+  await page.goto(`${app.url}smart/new`);
+  const crumb = page.locator(".crumb");
+  await expect(crumb).toContainText("New Smart Collection");
+  // 130 games match zero rules, and the draft has no rules yet.
+  await expect(page.locator(".crumb-sub")).toHaveText("0 rules · 130 matches");
+
+  await page.getByRole("textbox", { name: "Name" }).fill("Breadcrumb draft");
+  await expect(crumb).toContainText("Breadcrumb draft");
+  // The editor section is named by its own heading, which follows the draft
+  // too, so the breadcrumb and the section label agree.
+  await expect(page.getByRole("region", { name: "Breadcrumb draft" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Add rule" }).click();
+  // An empty rule is invalid, so the crumb stops claiming a match count.
+  await expect(page.locator(".crumb-sub")).toHaveText("1 rule · — matches");
+});
+
+test("a failed preview also stops the breadcrumb from claiming a match count", async ({ page }) => {
+  await page.route("**/api/rules/preview", (route) => route.abort());
+  await page.goto(`${app.url}smart/new`);
+
+  await expect(page.getByRole("alert")).toContainText("The preview could not be loaded.");
+  await expect(page.locator(".crumb-sub")).toHaveText("0 rules · — matches");
+});
+
+test("leaving the editor drops its heading instead of keeping it on the Library", async ({
+  page,
+}) => {
+  await page.goto(`${app.url}smart/new`);
+  await expect(page.locator(".crumb")).toContainText("New Smart Collection");
+
+  await page
+    .locator("#sidebar")
+    .getByRole("link", { name: /All games/ })
+    .click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator(".crumb").getByRole("heading", { name: "All games" })).toBeVisible();
+  await expect(page.locator(".crumb-sub")).toHaveText("130 games");
+});
+
 test("mobile stacks the editor above the preview", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${app.url}smart/new`);

@@ -87,6 +87,42 @@ test("selection checkboxes are the prototype's xs size", async ({ page }) => {
   }
 });
 
+test("table cells use the mockup's initials, review score, relative dates, and tag names", async ({
+  page,
+}) => {
+  await page.goto(app.url);
+  await selectTableLayout(page);
+  await page.getByRole("searchbox", { name: "Search game names" }).fill("portal");
+
+  const row = page.locator(".game-table tbody tr", { hasText: "Portal 2" });
+  const thumb = row.locator(".table-thumb");
+  await expect(thumb).toHaveText("P2");
+  const thumbMetrics = await thumb.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { width: style.width, height: style.height, fontSize: style.fontSize };
+  });
+  expect(thumbMetrics).toEqual({ width: "30px", height: "40px", fontSize: "9px" });
+
+  // The Review cell shows only the score; the full summary stays in the title
+  // and in visually hidden cell text, the same pattern as the grid card.
+  const review = row.locator("td").nth(5);
+  await expect(review.locator(".review-score")).toHaveText("98%");
+  await expect(review.locator(".review-score")).toHaveAttribute(
+    "title",
+    "98% · Overwhelmingly Positive · 1,000 reviews",
+  );
+  await expect(review).toHaveAccessibleName("98% · Overwhelmingly Positive · 1,000 reviews");
+
+  // Last played is relative; a missing timestamp keeps the spec's `—`
+  // (pinned in tests/e2e/library-browser.spec.ts).
+  await expect(row.locator("td").nth(4)).toHaveText(/(days|mo|yr) ago|Today|Yesterday/);
+
+  // Tags are names only; the metadata status no longer trails them.
+  const tags = row.locator("td").nth(7);
+  await expect(tags).toContainText("Puzzle");
+  await expect(tags).not.toContainText(/\bok\b/);
+});
+
 test("column headers render uppercase and dimmed while their source text stays title case", async ({
   page,
 }) => {
