@@ -5,19 +5,19 @@ with game-cat so the app can fill HLTB Time without contacting the site.
 
 ## Source
 
-| Item        | Value                                                 |
-| ----------- | ----------------------------------------------------- |
-| Source file | `archive/hltb_dataset.csv` (local, not committed)     |
-| Crawl       | 2026-03-27T10:06:13Z                                  |
-| Rows in     | 166,754                                               |
-| Rows out    | 41,467 with a usable estimate and a Steam platform    |
-| Generator   | `npm run data:hltb` → `scripts/hltb/build-dataset.ts` |
-| Version     | `2026-03-27-v2` (date + transform version)            |
+| Item           | Value                                                                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source dataset | [Kaggle: Video Games Playtime Duration Dataset](https://www.kaggle.com/datasets/b4n4n4p0wer/how-long-to-beat-video-game-playtime-dataset) by B4n4n4 P0wer |
+| Source file    | `archive/hltb_dataset.csv` (local, not committed)                                                                                                         |
+| Crawl          | 2026-03-27T10:06:13Z                                                                                                                                      |
+| Rows in        | 166,754                                                                                                                                                   |
+| Rows out       | 41,467 with a usable estimate and a Steam platform                                                                                                        |
+| Generator      | `npm run data:hltb` → `scripts/hltb/build-dataset.ts`                                                                                                     |
+| Version        | `2026-03-27-v2` (date + transform version)                                                                                                                |
 
 The upstream community snapshot is the dataset used by the
 [#9 research note](https://github.com/fran2889/game-cat/issues/9) (166,754 rows, `source_url` and
-`crawled_at` columns). No official HLTB data licence was found for it. Treat the licence as
-unestablished, not as public domain.
+`crawled_at` columns). The Kaggle dataset is published under the MIT licence by its uploader.
 
 ## Transform
 
@@ -34,18 +34,19 @@ entry: 15,496 console-, mobile-, browser-, or platform-empty rows. Steam is PC/M
 rows can only create false title matches. The filter is exact-token based, so `Amstrad CPC`,
 `NEC PC-98`, and `Windows Phone` are not mistaken for `PC`.
 
-It then drops names, descriptions, genres, platform text, developers, publishers, poll counts, source
-URLs, Decimal hours are rounded to integer minutes. A contradictory triple drops
-the offending later estimate rather than reordering it. Rows with no usable estimate or no title key
-are dropped.
+It then drops names, descriptions, genres, platform text, developers, publishers, poll counts, and
+source URLs. Decimal hours are rounded to integer minutes. A contradictory triple drops the offending
+later estimate rather than reordering it. Rows with no usable estimate or no title key are dropped.
 
 ## Licence position
 
-- The game-cat code is GPL-3.0-only. This data file is **not** relicensed by that licence.
-- Redistributing HLTB-derived data may implicate database or copyright rights. The transform reduces
-  the surface to factual estimates, but it does not establish a licence.
-- Do not export, publish, or sell the snapshot, and do not add raw HLTB names or descriptions.
-- The live lookup is a separate, opt-in path. It is not part of this snapshot's licence.
+- The Kaggle source dataset is published under the MIT licence by B4n4n4 P0wer.
+- The game-cat code is GPL-3.0-only. The MIT licence covers the data snapshot, not the application
+  code, which stays GPL-3.0-only.
+- The transform keeps only factual estimates, title keys, years, IDs, and kinds; do not add raw HLTB
+  names or descriptions.
+- The live lookup is a separate, opt-in path and remains subject to the Ziff Davis Terms of Use and
+  `robots.txt`; the dataset licence does not grant permission to access the site.
 
 ## Removal and replacement
 

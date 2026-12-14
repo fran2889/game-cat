@@ -178,9 +178,11 @@ These remain rejected, not deferred:
 - An automatic, startup, scheduled, or Refresh-triggered lookup.
 
 The only fully authorized path back to live data is an official API, a licensed feed, or written
-permission from Ziff Davis. `licensing@ziffdavis.com` is the documented contact. The snapshot's own
-licence is unverified; [ADR 0008](../adr/0008-hltb-snapshot-and-live-fallback.md) records the risk and
-the removal path.
+permission from Ziff Davis. `licensing@ziffdavis.com` is the documented contact. The bundled snapshot
+comes from the MIT-licensed [Kaggle dataset](https://www.kaggle.com/datasets/b4n4n4p0wer/how-long-to-beat-video-game-playtime-dataset);
+[ADR 0008](../adr/0008-hltb-snapshot-and-live-fallback.md) and
+[docs/third-party/hltb-dataset.md](../third-party/hltb-dataset.md) record the provenance and removal
+path.
 
 ### 2.5 What remains
 
@@ -808,8 +810,9 @@ There is no paste box, no per-Game editor, and no import action.
   it does not follow a different Account.
 - Every surface that shows an HLTB Time names How Long To Beat and links the page when an ID exists.
 - game-cat does not publish or export the snapshot. The build script is the only supported way to
-  regenerate it, and the generated file carries its source and crawl date. The snapshot's licence is
-  not established; [ADR 0008](../adr/0008-hltb-snapshot-and-live-fallback.md) records that risk.
+  regenerate it, and the generated file carries its source and crawl date. The snapshot is MIT
+  licensed via Kaggle; [docs/third-party/hltb-dataset.md](../third-party/hltb-dataset.md) records the
+  provenance and removal path.
 
 ## 9. Acceptance criteria
 
@@ -942,10 +945,10 @@ HLTB URL constant is used only as an anchor `href`.
 
 ## 11. Open risks
 
-- **Snapshot licence.** The upstream community dataset has no established licence. The transform
-  keeps only factual estimates, but database rights may still apply. Keep the provenance and removal
-  path; do not relicense the data with the GPL code. If the source objects, remove the asset and the
-  live path and ship without HLTB.
+- **Snapshot licence.** The Kaggle source dataset is MIT licensed by its uploader. Keep the
+  provenance and MIT attribution in [docs/third-party/hltb-dataset.md](../third-party/hltb-dataset.md);
+  do not relicense the data with the GPL code. The dataset licence does not grant permission to access
+  howlongtobeat.com.
 - **Terms of Use.** The live lookup conflicts with HLTB's stated prohibition on automated access. It
   is opt-in, honest-UA, 2 s paced, and never bypasses a challenge, but it is still a deliberate,
   owner-accepted risk. Stop the live path if Ziff Davis objects.

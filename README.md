@@ -17,7 +17,7 @@ PC/Mac/Linux snapshot matched title-first, and offers an explicit, opt-in live l
 `robots.txt` and the Ziff Davis Terms of Use prohibit automated retrieval, so the live path is
 opt-in and never runs automatically
 ([ADR 0008](docs/adr/0008-hltb-snapshot-and-live-fallback.md)). The snapshot's provenance and
-licensing caveat are in [docs/third-party/hltb-dataset.md](docs/third-party/hltb-dataset.md).
+MIT licence are in [docs/third-party/hltb-dataset.md](docs/third-party/hltb-dataset.md).
 
 The recorded v1 release verification, including the Linux results and the items that still need a real
 Steam client or a macOS/Windows host, is in

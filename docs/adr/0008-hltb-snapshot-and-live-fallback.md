@@ -25,8 +25,9 @@ Two other facts shape the decision:
   ID, a title, a release year, and three estimates. Title-only matching is nearly unambiguous: across
   56,317 normalized titles, only 576 are shared by more than one row, and a closest-year choice
   resolves 533 of them uniquely.
-- The snapshot has no verified data licence. The upstream community dataset's licence is TBD, and the
-  research note already advised against shipping it unchanged.
+- The snapshot comes from the [Kaggle Video Games Playtime Duration Dataset](https://www.kaggle.com/datasets/b4n4n4p0wer/how-long-to-beat-video-game-playtime-dataset),
+  published under the MIT licence. The transform still drops raw names and descriptions before
+  bundling.
 
 ## Decision
 
@@ -36,7 +37,7 @@ opt-in fallback.
 1. **Bundle a transformed snapshot.** Keep only factual estimate data: normalized title key, release
    year, HLTB ID, kind, and the three integer-minute estimates. Drop names, descriptions, genres,
    platforms, poll counts, and source URLs. Seed it into `hltb_dataset` at startup. It is about
-   2.6 MB and seeds in roughly 0.3 s.
+   1.8 MB and seeds in roughly 0.3 s.
 2. **Match title-first.** The normalized title is the lookup key. A single candidate is accepted by
    title alone. Several candidates are ranked by the closest release year; a tie keeps the best row
    but marks the Match `medium`. A gap of more than three years, or several candidates with no Steam
@@ -50,11 +51,11 @@ opt-in fallback.
    impersonation, a proxy, a third-party HLTB mirror, or a bundled live-response cache. Do not export
    or publish the snapshot. The app links to HLTB pages; it does not proxy them.
 
-The owner accepts the residual risk: the snapshot's licence is unverified and the live path conflicts
-with HLTB's stated terms for programmatic access. The mitigations are that the data is factual and
-transformed, the live path is explicit and low-rate, the app is a personal local tool, and the
-snapshot is replaceable and removable. If Ziff Davis objects or grants terms, replace the snapshot
-and the adapter without changing the model.
+The snapshot is MIT-licensed via Kaggle; the live path still conflicts with HLTB's stated terms for
+programmatic access, and the owner accepts that residual risk. The mitigations are that the data is
+factual and transformed, the live path is explicit and low-rate, the app is a personal local tool,
+and the snapshot is replaceable and removable. If Ziff Davis objects or grants terms, replace the
+snapshot and the adapter without changing the model.
 
 ## Consequences
 
@@ -66,7 +67,7 @@ and the adapter without changing the model.
   entry.
 - The snapshot is a point-in-time crawl. It will age; a newer source is a data-file replacement, not
   a schema change.
-- The repository now carries a data asset whose licence is not established. Keep its provenance and
-  removal path documented; do not relicense it with the GPL code.
+- The repository carries an MIT-licensed data asset. Keep its provenance and removal path documented;
+  do not relicense it with the GPL code.
 - Automated retrieval remains blocked by HLTB's terms unless permission or an official API appears.
   The research note's protocol and scoring remain the reference for a permitted adapter.
