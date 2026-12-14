@@ -30,7 +30,8 @@ import {
   type ConfigPatch,
 } from "../api.ts";
 import { useToast } from "../components/ToastProvider.tsx";
-import { activeHltbLookupId } from "../hltb-lookup.ts";
+import { formatTimestamp } from "../format.ts";
+import { activeHltbLookupId, hltbLookupDeferred, hltbRetryAt } from "../hltb-lookup.ts";
 import { LOG_LEVELS, type LogLevel, type Status } from "../../shared/types.ts";
 import type { ShellContext } from "../shell-context.ts";
 
@@ -357,10 +358,24 @@ function HltbSettingsCard({
   const [busy, setBusy] = useState<string | null>(null);
   const [startedLookupId, setStartedLookupId] = useState<string | null>(null);
   const finishedLookupId = useRef<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const hltb = status?.hltb ?? null;
+  const retryAt = hltbRetryAt(hltb);
+  const deferred = hltbLookupDeferred(hltb, now);
   // A run already in flight when this page loads is adopted from Status, so
   // progress and polling survive reloads and navigation.
   const lookupId = startedLookupId ?? activeHltbLookupId(hltb);
+
+  useEffect(() => {
+    if (retryAt === null || retryAt <= Date.now()) {
+      return;
+    }
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.min(retryAt - Date.now() + 1_000, 2_147_000_000),
+    );
+    return () => clearTimeout(timer);
+  }, [retryAt]);
 
   const lookupQuery = useQuery({
     queryKey: ["hltb-lookup", lookupId],
@@ -489,6 +504,12 @@ function HltbSettingsCard({
               </Text>
             )}
 
+            {deferred && retryAt !== null && (
+              <Text size="sm" c="orange.6">
+                Live lookup paused until {formatTimestamp(new Date(retryAt).toISOString())}.
+              </Text>
+            )}
+
             {lookup !== null && (
               <Text size="sm" role="status">
                 Lookup {lookup.status}: {lookup.done} of {lookup.total} · matched {lookup.matched} ·
@@ -504,6 +525,7 @@ function HltbSettingsCard({
                 variant="default"
                 onClick={() => void startLookup()}
                 loading={busy === "lookup"}
+                disabled={deferred}
               >
                 Look up missing on HLTB
               </Button>

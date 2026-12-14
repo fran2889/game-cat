@@ -195,6 +195,18 @@ export class HltbService {
     };
   }
 
+  private readRetryAfterAt(): number | null {
+    const row = firstSync<{ retry_after_at: number | null }>(
+      this.db,
+      queryFor(this.db)
+        .selectFrom("hltb_source_state")
+        .select("retry_after_at")
+        .where("singleton", "=", 1)
+        .compile(),
+    );
+    return row?.retry_after_at ?? null;
+  }
+
   private readRun(active: boolean): HltbLookupRun | null {
     let query = queryFor(this.db).selectFrom("hltb_lookup_runs").selectAll();
     if (active) {
@@ -219,15 +231,26 @@ export class HltbService {
     if (this.readRun(true) !== null) {
       throw new HttpError(409, "HLTB_LOOKUP_IN_PROGRESS", "An HLTB lookup is already running.");
     }
-    const games = this.selectLookupGames(appIds);
     const at = this.now();
+    const retryAfterAt = this.readRetryAfterAt();
+    if (retryAfterAt !== null && retryAfterAt > at) {
+      throw new HttpError(
+        409,
+        "HLTB_LOOKUP_DEFERRED",
+        `How Long To Beat asked for a pause until ${toIso(retryAfterAt)}.`,
+        { details: { retryAfterAt: toIso(retryAfterAt) } },
+      );
+    }
+    const games = this.selectLookupGames(appIds);
     const info = this.db
       .prepare(`INSERT INTO hltb_lookup_runs (status, started_at, total) VALUES ('queued', ?, ?)`)
       .run(at, games.length);
     const id = Number(info.lastInsertRowid);
     this.db
       .prepare(
-        `UPDATE hltb_source_state SET status = 'partial', last_attempt_at = ? WHERE singleton = 1`,
+        `UPDATE hltb_source_state
+            SET status = 'partial', last_attempt_at = ?, retry_after_at = NULL
+          WHERE singleton = 1`,
       )
       .run(at);
     const run = this.lookupRun(id)!;

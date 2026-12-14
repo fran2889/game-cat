@@ -486,7 +486,9 @@ Body (optional):
 
 - Omitting `appIds` selects up to 5,000 Games with no HLTB Time. A supplied list is 1-5,000 unique
   positive App IDs; Games that already have a row are skipped.
-- One run at a time. A second request returns `409 HLTB_LOOKUP_IN_PROGRESS`.
+- One run at a time. A second request returns `409 HLTB_LOOKUP_IN_PROGRESS`. While
+  `hltb_source_state.retry_after_at` is in the future, a request returns `409 HLTB_LOOKUP_DEFERRED`
+  with `details.retryAfterAt` instead of contacting the source.
 - A lookup run starts in `queued`, moves to `running`, and finishes `succeeded` (no request errors),
   `partial` (rate-limited, blocked, or repeated request failures), or `failed` (interrupted).
 - Returns `202` with `{ data: HltbLookupRun }` and `Location: /api/hltb/lookup/{id}`.
@@ -572,9 +574,10 @@ There is no upstream request, so there is no `429`, `403`, `offline`, `blocked`,
 
 ### 5.7 Error codes
 
-No new error code. The endpoints use `404 NOT_FOUND`, `409 HLTB_LOOKUP_IN_PROGRESS`, `409
-HLTB_LOOKUP_DISABLED`, `422 VALIDATION_ERROR`, `413 PAYLOAD_TOO_LARGE`, `415
-UNSUPPORTED_MEDIA_TYPE`, `400 MALFORMED_JSON`, and `500 INTERNAL_ERROR` as v1 defines them.
+The endpoints add one code, `409 HLTB_LOOKUP_DEFERRED` (with `details.retryAfterAt`), and otherwise
+use v1's `404 NOT_FOUND`, `409 HLTB_LOOKUP_IN_PROGRESS`, `409 HLTB_LOOKUP_DISABLED`, `422
+VALIDATION_ERROR`, `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`, `400 MALFORMED_JSON`, and
+`500 INTERNAL_ERROR`.
 
 ## 6. Rule grammar
 
@@ -771,7 +774,9 @@ There is no paste box, no per-Game editor, and no import action.
   A no-match stores nothing and counts as `unmatched`.
 - Serial pacing is at least 2,000 ms between every request, including the token. `429` honors
   `Retry-After` (otherwise 60 s) and stops the run `partial`; `403` or the client-challenge page stops
-  it `blocked` for 15 minutes; five consecutive transport failures stop it `partial`.
+  it `blocked` for 15 minutes; five consecutive transport failures stop it `partial`. The recorded
+  deadline is enforced across runs: a new lookup is refused with `409 HLTB_LOOKUP_DEFERRED` until
+  `retry_after_at` passes, and the Settings button stays disabled until then.
 - The run updates `hltb_lookup_runs` after every Game, so the progress poll moves at the lookup pace. `close()` signals the loop to stop; the
   next startup marks a still-running record `INTERRUPTED`.
 - The live path uses an honest `game-cat/<version> (local Steam library app)` User-Agent. It never
@@ -896,9 +901,10 @@ There is no paste box, no per-Game editor, and no import action.
       no-year candidate is `medium`; a live App ID match is `exact`.
 - [ ] `AC-H33` A live lookup stores only a `profile_steam` confirmation, leaves a no-match Game
       untouched, records `unmatched`, honors a 2 s pacing, and stops `partial`/`blocked` on 429/403.
-- [ ] `AC-H34` `POST /api/hltb/lookup` returns `409 HLTB_LOOKUP_IN_PROGRESS` for a second run and
-      `409 HLTB_LOOKUP_DISABLED` when no live source is configured; a startup with a queued/running
-      run marks it `INTERRUPTED`.
+- [ ] `AC-H34` `POST /api/hltb/lookup` returns `409 HLTB_LOOKUP_IN_PROGRESS` for a second run,
+      `409 HLTB_LOOKUP_DISABLED` when no live source is configured, and `409 HLTB_LOOKUP_DEFERRED`
+      while a recorded `retry_after_at` is still ahead; a startup with a queued/running run marks it
+      `INTERRUPTED`.
 - [ ] `AC-H35` `Status.hltb` reports the snapshot row count/version/crawl, live source status, active
       and last lookup, and confidence counts that sum to `withTimes`.
 

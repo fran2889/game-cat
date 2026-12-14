@@ -285,4 +285,41 @@ describe("HLTB dataset matching and API", () => {
     expect(started.statusCode).toBe(409);
     expect(started.json()).toMatchObject({ error: { code: "HLTB_LOOKUP_DISABLED" } });
   });
+
+  it("defers a new lookup until the recorded backoff has passed", async () => {
+    const { app, db, hltb } = harness({ live: true });
+    const retryAfterAt = Math.floor(Date.now() / 1000) + 600;
+    db.raw
+      .prepare(
+        `UPDATE hltb_source_state SET status = 'blocked', retry_after_at = ? WHERE singleton = 1`,
+      )
+      .run(retryAfterAt);
+
+    const deferred = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700] },
+    });
+    expect(deferred.statusCode).toBe(409);
+    const deferredBody = deferred.json() as {
+      error: { code: string; details: { retryAfterAt: string } };
+    };
+    expect(deferredBody.error.code).toBe("HLTB_LOOKUP_DEFERRED");
+    expect(Date.parse(deferredBody.error.details.retryAfterAt)).toBe(retryAfterAt * 1_000);
+
+    db.raw.prepare(`UPDATE hltb_source_state SET retry_after_at = 1 WHERE singleton = 1`).run();
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700] },
+    });
+    expect(started.statusCode).toBe(202);
+    await hltb.whenIdle();
+    const row = db.raw
+      .prepare("SELECT retry_after_at FROM hltb_source_state WHERE singleton = 1")
+      .get() as { retry_after_at: number | null };
+    expect(row.retry_after_at).toBeNull();
+  });
 });
