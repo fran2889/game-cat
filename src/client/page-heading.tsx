@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -7,6 +8,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { useLocation } from "react-router-dom";
 
 /**
  * A route-owned title and subtitle for the shell's breadcrumb.
@@ -27,12 +29,29 @@ interface PageHeadingContextValue {
 
 const PageHeadingContext = createContext<PageHeadingContextValue | null>(null);
 
+interface PublishedHeading {
+  /** The route that published this heading. */
+  pathname: string;
+  heading: PageHeading | null;
+}
+
 export function PageHeadingProvider({ children }: { children: ReactNode }): ReactElement {
-  const [heading, setHeading] = useState<PageHeading | null>(null);
-  const value = useMemo<PageHeadingContextValue>(
-    () => ({ heading, publish: setHeading }),
-    [heading],
+  const { pathname } = useLocation();
+  const [published, setPublished] = useState<PublishedHeading>(() => ({
+    pathname,
+    heading: null,
+  }));
+  const publish = useCallback(
+    (heading: PageHeading | null) => {
+      setPublished({ pathname, heading });
+    },
+    [pathname],
   );
+  // A heading belongs to the route that published it. Navigation hides the
+  // previous route's heading in the same render, so the shell never shows a
+  // stale title or needs its own path check.
+  const heading = published.pathname === pathname ? published.heading : null;
+  const value = useMemo<PageHeadingContextValue>(() => ({ heading, publish }), [heading, publish]);
   return <PageHeadingContext.Provider value={value}>{children}</PageHeadingContext.Provider>;
 }
 
@@ -40,7 +59,7 @@ export function usePageHeadingValue(): PageHeading | null {
   return useContext(PageHeadingContext)?.heading ?? null;
 }
 
-/** Publish a route-owned heading; the shell clears it when the route unmounts. */
+/** Publish a route-owned heading; the provider drops it on unmount or navigation. */
 export function usePageHeading({ title, subtitle }: PageHeading): void {
   const publish = useContext(PageHeadingContext)?.publish ?? null;
   useEffect(() => {
