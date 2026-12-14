@@ -1,8 +1,9 @@
 import type BetterSqlite3 from "better-sqlite3";
 import { normalizeNameKey } from "../../shared/names.ts";
-import type { SteamCollectionKind } from "../../shared/types.ts";
+import { PLATFORMS, type Platform, type SteamCollectionKind } from "../../shared/types.ts";
 import { allSync, firstSync, queryFor } from "../db/query.ts";
 import type { GamesRow } from "./games.ts";
+import type { SteamCollectionRow } from "./steam-collection-rows.ts";
 
 /**
  * The shared Best-Effort Membership evaluator for dynamic Steam Collections
@@ -15,21 +16,17 @@ export interface MembershipGame {
   categoryIds: ReadonlySet<number>;
   controllerSupport: "full" | "partial" | null;
   languages: ReadonlySet<string>;
-  platforms: ReadonlySet<"windows" | "mac" | "linux">;
+  platforms: ReadonlySet<Platform>;
 }
 
-export interface MembershipCollection {
-  id: string;
-  name: string;
-  kind: SteamCollectionKind;
-  isDynamic: boolean;
-  filterSpecJson: string | null;
-  rawValueJson: string;
-}
+export type MembershipCollection = Pick<
+  SteamCollectionRow,
+  "id" | "kind" | "filterSpecJson" | "rawValueJson"
+>;
 
 export interface MembershipSnapshot {
   games: readonly MembershipGame[];
-  hostPlatform: "windows" | "mac" | "linux" | null;
+  hostPlatform: Platform | null;
 }
 
 export interface CollectionMembership {
@@ -38,39 +35,6 @@ export interface CollectionMembership {
   appIdSet: ReadonlySet<number>;
   count: number;
   unappliedCriteria: string[];
-}
-
-/** Read every dynamic Steam Collection for Best-Effort Membership evaluation. */
-export function readDynamicCollections(db: BetterSqlite3.Database): MembershipCollection[] {
-  const rows = allSync<{
-    id: string;
-    name: string;
-    kind: SteamCollectionKind;
-    filter_spec_json: string | null;
-    raw_value_json: string;
-  }>(
-    db,
-    queryFor(db)
-      .selectFrom("steam_collections")
-      .select([
-        "id as id",
-        "name as name",
-        "kind as kind",
-        "filter_spec_json as filter_spec_json",
-        "raw_value_json as raw_value_json",
-      ])
-      .where("is_dynamic", "=", 1)
-      .orderBy("id", "asc")
-      .compile(),
-  );
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    kind: row.kind,
-    isDynamic: true,
-    filterSpecJson: row.filter_spec_json,
-    rawValueJson: row.raw_value_json,
-  }));
 }
 
 interface FilterGroup {
@@ -146,6 +110,24 @@ const FEATURE_CATEGORY_IDS: Record<number, readonly number[]> = {
 
 const DECK_COMPAT_OPTIONS = new Set([12, 13, 14, 15]);
 
+/** Accessibility option IDs are Steam store-category IDs. */
+const ACCESSIBILITY_STORE_CATEGORIES: Record<number, string> = {
+  64: "adjustable text size",
+  65: "subtitle options",
+  66: "color alternatives",
+  67: "camera comfort",
+  68: "custom volume controls",
+  69: "stereo sound",
+  70: "surround sound",
+  74: "playable without timed input",
+  78: "adjustable difficulty",
+  79: "save anytime",
+};
+
+const ACCESSIBILITY_CATEGORY_IDS = new Set(
+  Object.keys(ACCESSIBILITY_STORE_CATEGORIES).map((id) => Number(id)),
+);
+
 /** Description fallbacks for fixtures that only carry `categories_json`. */
 const CATEGORY_DESCRIPTION_IDS: Record<string, readonly number[]> = {
   "multi-player": [1],
@@ -173,16 +155,12 @@ const CATEGORY_DESCRIPTION_IDS: Record<string, readonly number[]> = {
   "gamepad recommended": [60],
   "hdr available": [61],
   "family sharing": [62],
-  "adjustable text size": [64],
-  "subtitle options": [65],
-  "color alternatives": [66],
-  "camera comfort": [67],
-  "custom volume controls": [68],
-  "stereo sound": [69],
-  "surround sound": [70],
-  "playable without timed input": [74],
-  "adjustable difficulty": [78],
-  "save anytime": [79],
+  ...Object.fromEntries(
+    Object.entries(ACCESSIBILITY_STORE_CATEGORIES).map(([id, description]) => [
+      description,
+      [Number(id)],
+    ]),
+  ),
 };
 
 /**
@@ -362,13 +340,13 @@ function parseLanguageTokens(value: unknown, out: Set<string>): void {
   }
 }
 
-function parsePlatforms(raw: string | null): Set<"windows" | "mac" | "linux"> {
-  const result = new Set<"windows" | "mac" | "linux">();
+function parsePlatforms(raw: string | null): Set<Platform> {
+  const result = new Set<Platform>();
   const parsed = parseJsonObject(raw);
   if (parsed === null) {
     return result;
   }
-  for (const name of ["windows", "mac", "linux"] as const) {
+  for (const name of PLATFORMS) {
     if (parsed[name] === true) {
       result.add(name);
     }
@@ -376,7 +354,7 @@ function parsePlatforms(raw: string | null): Set<"windows" | "mac" | "linux"> {
   return result;
 }
 
-function hostPlatform(): "windows" | "mac" | "linux" | null {
+function hostPlatform(): Platform | null {
   if (process.platform === "win32") {
     return "windows";
   }
@@ -487,21 +465,30 @@ interface OptionEvaluation {
   unsupported: CriterionLabel[];
 }
 
+interface EvaluationContext {
+  kind: SteamCollectionKind;
+  hostPlatform: Platform | null;
+}
+
+function integerOption(option: unknown): number | null {
+  return typeof option === "number" && Number.isInteger(option) ? option : null;
+}
+
 function evaluateOption(
   groupIndex: number,
   option: unknown,
-  kind: SteamCollectionKind,
-  host: "windows" | "mac" | "linux" | null,
+  context: EvaluationContext,
 ): { predicate?: (game: MembershipGame) => boolean; gap?: CriterionLabel } {
+  const optionId = integerOption(option);
   switch (groupIndex) {
     case GROUP_APP_TYPE: {
-      if (kind !== "system") {
+      if (context.kind !== "system") {
         return {};
       }
-      if (typeof option !== "number" || !Number.isInteger(option)) {
+      if (optionId === null) {
         return { gap: "App type" };
       }
-      const types = APP_TYPE_VALUES[option];
+      const types = APP_TYPE_VALUES[optionId];
       if (types === undefined) {
         return { gap: "App type" };
       }
@@ -513,14 +500,10 @@ function evaluateOption(
       };
     }
     case GROUP_PLAY_STATE: {
-      if (
-        typeof option !== "number" ||
-        !Number.isInteger(option) ||
-        !PLAY_STATE_SUPPORTED.has(option)
-      ) {
+      if (optionId === null || !PLAY_STATE_SUPPORTED.has(optionId)) {
         return { gap: "Play state" };
       }
-      switch (option) {
+      switch (optionId) {
         case 1:
           return { predicate: (game) => game.row.installed === 1 };
         case 2:
@@ -548,7 +531,9 @@ function evaluateOption(
               if (game.platforms.size === 0) {
                 return false;
               }
-              return host === null ? true : game.platforms.has(host);
+              return context.hostPlatform === null
+                ? true
+                : game.platforms.has(context.hostPlatform);
             },
           };
         default:
@@ -556,18 +541,18 @@ function evaluateOption(
       }
     }
     case GROUP_FEATURES: {
-      if (typeof option !== "number" || !Number.isInteger(option)) {
+      if (optionId === null) {
         return { gap: "Features" };
       }
-      if (DECK_COMPAT_OPTIONS.has(option)) {
+      if (DECK_COMPAT_OPTIONS.has(optionId)) {
         return { gap: "Steam Deck compatibility" };
       }
-      if (CONTROLLER_FULL_OPTIONS.has(option)) {
+      if (CONTROLLER_FULL_OPTIONS.has(optionId)) {
         return {
           predicate: (game) => game.controllerSupport === "full" || game.categoryIds.has(28),
         };
       }
-      if (CONTROLLER_PARTIAL_OPTIONS.has(option)) {
+      if (CONTROLLER_PARTIAL_OPTIONS.has(optionId)) {
         return {
           predicate: (game) =>
             game.controllerSupport === "full" ||
@@ -576,7 +561,7 @@ function evaluateOption(
             game.categoryIds.has(18),
         };
       }
-      const categoryIds = FEATURE_CATEGORY_IDS[option];
+      const categoryIds = FEATURE_CATEGORY_IDS[optionId];
       if (categoryIds === undefined) {
         return { gap: "Features" };
       }
@@ -591,10 +576,10 @@ function evaluateOption(
     case GROUP_FRIENDS:
       return { gap: "Friends" };
     case GROUP_LANGUAGES: {
-      if (typeof option !== "number" || !Number.isInteger(option)) {
+      if (optionId === null) {
         return { gap: "Language" };
       }
-      const aliases = LANGUAGE_ALIASES[option];
+      const aliases = LANGUAGE_ALIASES[optionId];
       if (aliases === undefined) {
         return { gap: "Language" };
       }
@@ -604,10 +589,10 @@ function evaluateOption(
       };
     }
     case GROUP_ACCESSIBILITY: {
-      if (typeof option !== "number" || !Number.isInteger(option) || option <= 0) {
+      if (optionId === null || !ACCESSIBILITY_CATEGORY_IDS.has(optionId)) {
         return { gap: "Accessibility" };
       }
-      return { predicate: (game) => game.categoryIds.has(option) };
+      return { predicate: (game) => game.categoryIds.has(optionId) };
     }
     default:
       return {};
@@ -617,20 +602,19 @@ function evaluateOption(
 function evaluateGroup(
   groupIndex: number,
   group: FilterGroup,
-  kind: SteamCollectionKind,
-  host: "windows" | "mac" | "linux" | null,
+  context: EvaluationContext,
 ): OptionEvaluation {
   const evaluation: OptionEvaluation = { supported: [], unsupported: [] };
   if (groupIndex === GROUP_GENRES) {
     // The legacy genre group is inert in Steam's matcher; it imposes no constraint.
     return evaluation;
   }
-  if (groupIndex === GROUP_APP_TYPE && kind !== "system") {
+  if (groupIndex === GROUP_APP_TYPE && context.kind !== "system") {
     // Steam ignores the app-type group for ordinary dynamic Collections.
     return evaluation;
   }
   for (const option of group.options) {
-    const result = evaluateOption(groupIndex, option, kind, host);
+    const result = evaluateOption(groupIndex, option, context);
     if (result.predicate !== undefined) {
       evaluation.supported.push(result.predicate);
     }
@@ -657,27 +641,13 @@ interface CompiledMembership {
 }
 
 function compileMembership(
-  host: MembershipSnapshot["hostPlatform"],
   collection: MembershipCollection,
+  hostPlatform: Platform | null,
 ): CompiledMembership {
   const raw = parseJsonObject(collection.rawValueJson);
   const added = raw === null ? new Set<number>() : parseAppIds(raw, "added");
   const removed = raw === null ? new Set<number>() : parseAppIds(raw, "removed");
-
-  if (!collection.isDynamic) {
-    // Static Collections use their stored `added` membership and ignore
-    // `removed`, matching the Steam client.
-    return {
-      collectionId: collection.id,
-      added,
-      removed: new Set(),
-      hasConstraint: false,
-      hasSearch: false,
-      searchText: "",
-      groupPredicates: [],
-      unappliedCriteria: [],
-    };
-  }
+  const context: EvaluationContext = { kind: collection.kind, hostPlatform };
 
   const spec = parseFilterSpec(collection.filterSpecJson);
   const gaps = new Set<CriterionLabel>();
@@ -686,7 +656,7 @@ function compileMembership(
 
   for (let index = 0; index < spec.groups.length; index += 1) {
     const group = spec.groups[index]!;
-    const evaluation = evaluateGroup(index, group, collection.kind, host);
+    const evaluation = evaluateGroup(index, group, context);
     for (const gap of evaluation.unsupported) {
       gaps.add(gap);
     }
@@ -720,12 +690,12 @@ function compileMembership(
  * Compute Best-Effort Membership for many Collections over one shared snapshot
  * in one pass. Search normalization is shared across Collections.
  */
-export function evaluateMemberships(
+export function evaluateCollectionMemberships(
   snapshot: MembershipSnapshot,
   collections: readonly MembershipCollection[],
 ): Map<string, CollectionMembership> {
   const entries = collections.map((collection) => {
-    const compiled = compileMembership(snapshot.hostPlatform, collection);
+    const compiled = compileMembership(collection, snapshot.hostPlatform);
     return {
       compiled,
       appIds: [] as number[],
@@ -775,18 +745,25 @@ export function evaluateMemberships(
   return results;
 }
 
+/** Return one evaluated membership or fail loudly if it was not computed. */
+export function membershipFor(
+  memberships: ReadonlyMap<string, CollectionMembership>,
+  collectionId: string,
+): CollectionMembership {
+  const membership = memberships.get(collectionId);
+  if (membership === undefined) {
+    throw new Error(`Membership for Steam Collection ${collectionId} was not evaluated.`);
+  }
+  return membership;
+}
+
 /**
- * Compute one Collection's membership. Static Collection behavior is handled
- * by the repository's stored membership rows; this preserves the same result
- * for callers that only need a single Collection.
+ * Compute one dynamic Collection's membership. Static Collections use their
+ * stored membership rows and never reach the evaluator.
  */
-export function evaluateMembership(
+export function evaluateCollectionMembership(
   snapshot: MembershipSnapshot,
   collection: MembershipCollection,
 ): CollectionMembership {
-  const membership = evaluateMemberships(snapshot, [collection]).get(collection.id);
-  if (membership === undefined) {
-    throw new Error(`Membership for Collection ${collection.id} was not evaluated.`);
-  }
-  return membership;
+  return membershipFor(evaluateCollectionMemberships(snapshot, [collection]), collection.id);
 }

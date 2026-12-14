@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type BetterSqlite3 from "better-sqlite3";
 import { firstSync, queryFor, runSync } from "../../src/server/db/query.ts";
 import type { Rule } from "../../src/shared/rules.ts";
+import type { Platform } from "../../src/shared/types.ts";
 
 /**
  * The fixed performance fixtures (spec §10.2, §10.5).
@@ -45,7 +46,7 @@ export interface PerfGame {
   reviewTier: string | null;
   reviewCount: number | null;
   storefrontType: string | null;
-  platforms: { windows: boolean; mac: boolean; linux: boolean };
+  platforms: Record<Platform, boolean>;
   genres: string[];
   categories: string[];
   developers: string[];

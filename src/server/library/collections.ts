@@ -2,17 +2,16 @@ import type BetterSqlite3 from "better-sqlite3";
 import { sql } from "kysely";
 import type {
   SteamCollectionGamesResponse,
-  SteamCollectionKind,
   SteamCollectionSummary,
   SteamCollectionsResponse,
 } from "../../shared/types.ts";
 import { allSync, firstSync, queryFor } from "../db/query.ts";
 import {
-  evaluateMembership,
-  evaluateMemberships,
+  evaluateCollectionMembership,
+  evaluateCollectionMemberships,
+  membershipFor,
   readMembershipSnapshot,
   type CollectionMembership,
-  type MembershipCollection,
 } from "./best-effort-membership.ts";
 import { pagination } from "./pagination.ts";
 import {
@@ -25,24 +24,23 @@ import {
   type GameSort,
 } from "./games.ts";
 import { pageMatches } from "./rule-library.ts";
+import {
+  collectionSelect,
+  fromCollectionDbRow,
+  type SteamCollectionDbRow,
+  type SteamCollectionRow,
+} from "./steam-collection-rows.ts";
 
 /**
  * Read-only queries over the mirrored Steam Collections (spec §4.3, §7.5).
  * Nothing here writes, and `filter_spec_json` never reaches a response.
  */
 
-interface CollectionDbRow {
-  id: string;
-  name: string;
-  kind: SteamCollectionKind;
-  is_dynamic: number;
-  filter_spec_json: string | null;
-  raw_value_json: string;
+interface CollectionDbRow extends SteamCollectionDbRow {
   game_count: number;
 }
 
-interface CollectionRow extends MembershipCollection {
-  isDynamic: boolean;
+interface CollectionRow extends SteamCollectionRow {
   gameCount: number;
 }
 
@@ -57,26 +55,9 @@ export interface SteamCollectionGamesQuery extends SteamCollectionsQuery {
 }
 
 function fromDb(row: CollectionDbRow): CollectionRow {
-  const isDynamic = row.is_dynamic === 1;
   return {
-    id: row.id,
-    name: row.name,
-    kind: row.kind,
-    isDynamic,
-    filterSpecJson: row.filter_spec_json,
-    rawValueJson: row.raw_value_json,
+    ...fromCollectionDbRow(row),
     gameCount: Number(row.game_count),
-  };
-}
-
-function toMembershipCollection(row: CollectionRow): MembershipCollection {
-  return {
-    id: row.id,
-    name: row.name,
-    kind: row.kind,
-    isDynamic: row.isDynamic,
-    filterSpecJson: row.filterSpecJson,
-    rawValueJson: row.rawValueJson,
   };
 }
 
@@ -106,20 +87,10 @@ function dynamicSummary(
 }
 
 const COLLECTION_SELECT = (db: BetterSqlite3.Database) =>
-  queryFor(db)
-    .selectFrom("steam_collections as c")
-    .select([
-      "c.id as id",
-      "c.name as name",
-      "c.kind as kind",
-      "c.is_dynamic as is_dynamic",
-      "c.filter_spec_json as filter_spec_json",
-      "c.raw_value_json as raw_value_json",
-    ])
-    .select(
-      sql<number>`(SELECT COUNT(*) FROM steam_collection_games g
-        WHERE g.steam_collection_id = c.id)`.as("game_count"),
-    );
+  collectionSelect(db).select(
+    sql<number>`(SELECT COUNT(*) FROM steam_collection_games g
+      WHERE g.steam_collection_id = c.id)`.as("game_count"),
+  );
 
 export class SteamCollectionsRepository {
   constructor(private readonly db: BetterSqlite3.Database) {}
@@ -147,21 +118,14 @@ export class SteamCollectionsRepository {
     const memberships =
       dynamicRows.length === 0
         ? new Map<string, CollectionMembership>()
-        : evaluateMemberships(
-            readMembershipSnapshot(this.db),
-            dynamicRows.map(toMembershipCollection),
-          );
+        : evaluateCollectionMemberships(readMembershipSnapshot(this.db), dynamicRows);
 
     return {
       data: rows.map((row) => {
         if (!row.isDynamic) {
           return staticSummary(row);
         }
-        const membership = memberships.get(row.id);
-        if (membership === undefined) {
-          throw new Error(`Membership for Steam Collection ${row.id} was not evaluated.`);
-        }
-        return dynamicSummary(row, membership);
+        return dynamicSummary(row, membershipFor(memberships, row.id));
       }),
       pagination: pagination(query.page, query.pageSize, total),
     };
@@ -175,10 +139,7 @@ export class SteamCollectionsRepository {
     if (!row.isDynamic) {
       return staticSummary(row);
     }
-    const membership = evaluateMembership(
-      readMembershipSnapshot(this.db),
-      toMembershipCollection(row),
-    );
+    const membership = evaluateCollectionMembership(readMembershipSnapshot(this.db), row);
     return dynamicSummary(row, membership);
   }
 
@@ -189,7 +150,7 @@ export class SteamCollectionsRepository {
     }
     if (row.isDynamic) {
       const snapshot = readMembershipSnapshot(this.db);
-      const membership = evaluateMembership(snapshot, toMembershipCollection(row));
+      const membership = evaluateCollectionMembership(snapshot, row);
       const matched = snapshot.games
         .filter((game) => membership.appIdSet.has(game.row.app_id))
         .map((game) => game.row);
