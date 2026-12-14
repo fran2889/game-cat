@@ -409,7 +409,7 @@ export class HltbService {
 
         if (result.status === "matched") {
           const at = this.now();
-          this.db
+          const inserted = this.db
             .prepare(
               `INSERT OR IGNORE INTO hltb_times
                  (app_id, hltb_id, main_story_minutes, main_extras_minutes, completionist_minutes,
@@ -425,7 +425,12 @@ export class HltbService {
               at,
               at,
             );
-          matched += 1;
+          // A snapshot match from a Refresh that finished during the request
+          // already owns the row; INSERT OR IGNORE kept it, so this run did
+          // not store a live match.
+          if (inserted.changes > 0) {
+            matched += 1;
+          }
         } else {
           unmatched += 1;
         }

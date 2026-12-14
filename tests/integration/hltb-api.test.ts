@@ -85,7 +85,9 @@ interface Harness {
   app: ReturnType<typeof createHttpApp>;
 }
 
-function harness(options: { live?: boolean; liveSource?: HltbLiveSource } = {}): Harness {
+function harness(
+  options: { live?: boolean; liveSource?: HltbLiveSource; liveGate?: Promise<void> } = {},
+): Harness {
   const dir = mkdtempSync(join(tmpdir(), "game-cat-hltb-api-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
@@ -103,7 +105,8 @@ function harness(options: { live?: boolean; liveSource?: HltbLiveSource } = {}):
       ? new HltbLiveSource({
           sleep: () => Promise.resolve(),
           nowMs: () => 0,
-          fetch: (input) => {
+          fetch: async (input) => {
+            await options.liveGate;
             const url = String(input);
             if (url.includes("/init")) {
               return Promise.resolve(
@@ -286,6 +289,42 @@ describe("HLTB dataset matching and API", () => {
     });
     expect(started.statusCode).toBe(409);
     expect(started.json()).toMatchObject({ error: { code: "HLTB_LOOKUP_DISABLED" } });
+  });
+
+  it("does not count a live match when a snapshot row already exists", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { app, db, hltb } = harness({ live: true, liveGate: gate });
+    const started = await app.inject({
+      method: "POST",
+      url: "/api/hltb/lookup",
+      headers: { host: HOST },
+      payload: { appIds: [700] },
+    });
+    const run = (started.json() as { data: { id: string } }).data;
+
+    // A Refresh finishing during the request fills the row first.
+    db.raw
+      .prepare(
+        `INSERT INTO hltb_times
+           (app_id, hltb_id, main_story_minutes, confidence, method, created_at, updated_at)
+         VALUES (700, 555, 512, 'high', 'dataset', 1, 1)`,
+      )
+      .run();
+    release();
+    await hltb.whenIdle();
+
+    const finished = await get(app, `/api/hltb/lookup/${run.id}`);
+    expect(finished.json()).toMatchObject({ data: { done: 1, matched: 0 } });
+    expect(
+      db.raw
+        .prepare(
+          "SELECT hltb_id, main_story_minutes, confidence FROM hltb_times WHERE app_id = 700",
+        )
+        .get(),
+    ).toEqual({ hltb_id: 555, main_story_minutes: 512, confidence: "high" });
   });
 
   it("counts the attempted Game when a 429 stops the run", async () => {
