@@ -709,6 +709,9 @@ describe("migration 0002 HLTB schema", () => {
       [{ extras: 0 }, "zero extras"],
       [{ completionist: 100_001 }, "completionist too large"],
       [{ main: null, extras: null, completionist: null }, "all estimates missing"],
+      [{ main: 900, extras: 800 }, "main over extras"],
+      [{ extras: 900, completionist: 800 }, "extras over completionist"],
+      [{ main: 900, extras: null, completionist: 800 }, "main over completionist"],
     ];
     for (const [overrides, label] of invalid) {
       expect(() => insertDatasetRow(db.raw, overrides), label).toThrow(/CHECK constraint failed/);

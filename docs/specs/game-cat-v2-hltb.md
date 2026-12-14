@@ -369,7 +369,8 @@ schema" means for the seam: v1 is untouched, and v2 adds its own table.
 - The snapshot is pre-filtered to exact `PC`, `Mac`, `Linux`, or `PC VR` rows. There is no platform
   column: a console-, mobile-, browser-, or platform-empty row never enters the table.
 - Only factual fields are stored. Names, descriptions, genres, platforms, poll counts, and source URLs
-  are dropped at build time.
+  are dropped at build time. The table rejects an empty row and a non-monotonic triple; the loader
+  normalizes contradictory source rows by dropping the offending later estimate.
 - The snapshot is seeded from `resources/hltb-dataset.tsv` when `hltb_dataset_meta.version` differs
   from the bundled version. `row_count` is the seeded row count; `source` and `crawled_at` preserve
   provenance.

@@ -59,6 +59,14 @@ CREATE TABLE hltb_dataset (
         main_story_minutes IS NOT NULL
         OR main_extras_minutes IS NOT NULL
         OR completionist_minutes IS NOT NULL
+    ),
+    CHECK (
+        (main_story_minutes IS NULL OR main_extras_minutes IS NULL
+            OR main_story_minutes <= main_extras_minutes)
+        AND (main_extras_minutes IS NULL OR completionist_minutes IS NULL
+            OR main_extras_minutes <= completionist_minutes)
+        AND (main_story_minutes IS NULL OR completionist_minutes IS NULL
+            OR main_story_minutes <= completionist_minutes)
     )
 );
 

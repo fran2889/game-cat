@@ -151,6 +151,40 @@ describe("loadHltbDataset", () => {
     ]);
   });
 
+  it("normalizes contradictory triples and drops rows without a valid estimate", () => {
+    const dir = tempDir();
+    const { datasetPath } = writeDataset(
+      dir,
+      [
+        HEADER.trim(),
+        "contradictory\t2011\t10\tgame\t900\t800\t700",
+        "partial\t9999\t11\tgame\t\t0\t100001",
+        "valid\t2011\t12\tgame\t100000\t\t",
+      ].join("\n"),
+    );
+    const loaded = loadHltbDataset(datasetPath);
+    expect(loaded?.rows).toEqual([
+      {
+        matchKey: "contradictory",
+        releaseYear: 2011,
+        hltbId: 10,
+        kind: "game",
+        mainStoryMinutes: 900,
+        mainExtrasMinutes: null,
+        completionistMinutes: null,
+      },
+      {
+        matchKey: "valid",
+        releaseYear: 2011,
+        hltbId: 12,
+        kind: "game",
+        mainStoryMinutes: 100_000,
+        mainExtrasMinutes: null,
+        completionistMinutes: null,
+      },
+    ]);
+  });
+
   it("returns null when the snapshot or meta is missing or malformed", () => {
     const dir = tempDir();
     expect(loadHltbDataset(join(dir, "missing.tsv"))).toBeNull();

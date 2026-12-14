@@ -63,6 +63,35 @@ function parseIntOrNull(value: string | undefined): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
+function parseMinutesOrNull(value: string | undefined): number | null {
+  const parsed = parseIntOrNull(value);
+  return parsed !== null && parsed >= 1 && parsed <= 100_000 ? parsed : null;
+}
+
+function parseReleaseYearOrNull(value: string | undefined): number | null {
+  const parsed = parseIntOrNull(value);
+  return parsed !== null && parsed >= 1000 && parsed <= 9999 ? parsed : null;
+}
+
+function normalizeTriple(
+  main: number | null,
+  extras: number | null,
+  completionist: number | null,
+): { main: number | null; extras: number | null; completionist: number | null } {
+  let nextExtras = extras;
+  let nextCompletionist = completionist;
+  if (main !== null && nextExtras !== null && main > nextExtras) {
+    nextExtras = null;
+  }
+  if (nextExtras !== null && nextCompletionist !== null && nextExtras > nextCompletionist) {
+    nextCompletionist = null;
+  }
+  if (main !== null && nextCompletionist !== null && main > nextCompletionist) {
+    nextCompletionist = null;
+  }
+  return { main, extras: nextExtras, completionist: nextCompletionist };
+}
+
 /**
  * Read the compact TSV and its meta file. A missing or malformed snapshot is a
  * skipped feature, not a startup failure: snapshot matching is skipped and the
@@ -105,17 +134,25 @@ export function loadHltbDataset(
     }
     const matchKey = cells[0]!;
     const hltbId = parseIntOrNull(cells[2]);
-    if (matchKey === "" || hltbId === null || hltbId <= 0) {
+    if (matchKey === "" || hltbId === null || hltbId <= 0 || hltbId > 2_147_483_647) {
+      continue;
+    }
+    const triple = normalizeTriple(
+      parseMinutesOrNull(cells[4]),
+      parseMinutesOrNull(cells[5]),
+      parseMinutesOrNull(cells[6]),
+    );
+    if (triple.main === null && triple.extras === null && triple.completionist === null) {
       continue;
     }
     rows.push({
       matchKey,
       hltbId,
-      releaseYear: parseIntOrNull(cells[1]),
-      kind: cells[3] || "game",
-      mainStoryMinutes: parseIntOrNull(cells[4]),
-      mainExtrasMinutes: parseIntOrNull(cells[5]),
-      completionistMinutes: parseIntOrNull(cells[6]),
+      releaseYear: parseReleaseYearOrNull(cells[1]),
+      kind: cells[3]?.trim() || "game",
+      mainStoryMinutes: triple.main,
+      mainExtrasMinutes: triple.extras,
+      completionistMinutes: triple.completionist,
     });
   }
   return { meta, rows };
