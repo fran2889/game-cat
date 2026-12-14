@@ -35,8 +35,8 @@ CREATE TABLE hltb_times (
     )
 );
 
-CREATE INDEX idx_hltb_times_confidence ON hltb_times(confidence);
-CREATE INDEX idx_hltb_times_main_story ON hltb_times(main_story_minutes);
+CREATE INDEX idx_hltb_confidence ON hltb_times(confidence);
+CREATE INDEX idx_hltb_main_story ON hltb_times(main_story_minutes);
 
 -- The bundled snapshot. Only factual estimate data: normalized title key, release year, HLTB id,
 -- kind, and three integer-minute estimates. No names, descriptions, or source text.
