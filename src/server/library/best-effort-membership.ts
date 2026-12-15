@@ -204,10 +204,30 @@ const LANGUAGE_ALIASES: Record<number, readonly string[]> = {
   31: ["malay", "bahasa melayu"],
 };
 
+/** Strip Steam's inline markup by dropping tags and any stray angle brackets. */
+function stripMarkup(value: string): string {
+  let result = "";
+  let inTag = false;
+  for (const char of value) {
+    if (inTag) {
+      if (char === ">") {
+        inTag = false;
+      }
+      continue;
+    }
+    if (char === "<") {
+      inTag = true;
+      continue;
+    }
+    if (char !== ">") {
+      result += char;
+    }
+  }
+  return result;
+}
+
 function normalizeLanguageToken(value: string): string {
-  return value
-    .normalize("NFC")
-    .replace(/<[^>]*>/g, "")
+  return stripMarkup(value.normalize("NFC"))
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/\*/g, "")
@@ -218,7 +238,7 @@ function normalizeLanguageToken(value: string): string {
 }
 
 function normalizeCategoryDescription(value: string): string {
-  return normalizeNameKey(value.replace(/[\/]/g, "/"));
+  return normalizeNameKey(value);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
