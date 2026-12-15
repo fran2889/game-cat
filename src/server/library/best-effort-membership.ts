@@ -595,14 +595,8 @@ function evaluateOption(
           };
         case 5:
           return {
-            predicate: (game) => {
-              if (game.platforms.size === 0) {
-                return false;
-              }
-              return context.hostPlatform === null
-                ? true
-                : game.platforms.has(context.hostPlatform);
-            },
+            predicate: (game) =>
+              context.hostPlatform !== null && game.platforms.has(context.hostPlatform),
           };
         default:
           return { gap: "Play state" };

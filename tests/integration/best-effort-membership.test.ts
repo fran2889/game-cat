@@ -790,6 +790,9 @@ describe("Best-Effort Membership API", () => {
     expect(await withHostPlatform("linux", () => gamesFor(app, "uc-platform"))).toMatchObject({
       ids: [30, 40],
     });
+    expect(await withHostPlatform("freebsd", () => gamesFor(app, "uc-platform"))).toMatchObject({
+      ids: [],
+    });
   });
 
   it("supports features, language map, accessibility categories, and reports gaps deterministically", async () => {
