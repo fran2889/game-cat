@@ -2,7 +2,8 @@
 
 A better way to browse and filter a Steam library: a locally-run web app that reads local Steam data, adds metadata from SteamSpy, the storefront, and Steam reviews, and saves reusable Smart Collections.
 
-Steam-only for now. Later phases add How Long To Beat times, writing Smart Collections back to Steam as Steam Collections, and a desktop wrapper.
+Steam-only for now. Later phases add writing Smart Collections back to Steam as Steam Collections,
+and the Electron desktop shell lives under [`desktop/`](desktop/README.md).
 
 ## Status
 
@@ -124,6 +125,32 @@ const server = await createServer({
 console.log(server.url); // readiness: GET /api/status returns 200
 await server.close(); // resolves after SQLite closes
 ```
+
+### Desktop shell
+
+The Electron desktop shell lives under `desktop/` with its own `package.json` and lockfile. Electron
+and desktop build tooling are not part of the root CLI package's dependency or install path.
+
+```sh
+npm --prefix desktop ci       # Electron shell tooling only; never installed by root npm ci
+npm run build:desktop         # one root build, compile desktop/, stage desktop/build/app
+npm run typecheck:desktop     # desktop TypeScript against the Electron types
+npm --prefix desktop start -- --data-dir /tmp/game-cat-data
+npm run test:desktop          # build + Playwright Electron smoke test (offline fixture)
+```
+
+`build:desktop` runs the normal root build once, compiles `desktop/src/main.ts` and
+`desktop/src/server-entry.ts`, stages production dependencies in `desktop/build/app`, and rebuilds
+`better-sqlite3` against the pinned Electron 45.7.0 headers with the generic prebuilds removed.
+
+The main process starts the v1 server library entry in an Electron `utilityProcess` with
+`port: 0`, `openBrowser: false`, and an explicit `--data-dir` only when supplied (otherwise
+`GAME_CAT_DATA_DIR` and the v1 OS default apply). It shows the sandboxed, context-isolated window only
+after the structured ready handshake, and quits only after the server's graceful `close()` resolves.
+Test-only environment seams used by the desktop E2E suite are
+`GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH=1` (disables the automatic startup Refresh so no
+metadata network work starts) and `GAME_CAT_DESKTOP_TEST_NO_DIALOG=1` (prints structured startup
+failures to stderr and exits non-zero without a native dialog).
 
 `npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs
 `npm run check`, `npm run build`, and `npm test` on Node 24 and 26 (Linux),
