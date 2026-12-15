@@ -88,8 +88,6 @@ const CONTROLLER_FULL_OPTIONS = new Set([1]);
 const CONTROLLER_PARTIAL_OPTIONS = new Set([2]);
 
 const FEATURE_CATEGORY_IDS: Record<number, readonly number[]> = {
-  1: [28],
-  2: [18, 28],
   3: [31],
   4: [29],
   5: [30],
@@ -550,9 +548,6 @@ function evaluateOption(
   const optionId = integerOption(option);
   switch (groupIndex) {
     case GROUP_APP_TYPE: {
-      if (context.kind !== "system") {
-        return {};
-      }
       if (optionId === null) {
         return { gap: "App type" };
       }
