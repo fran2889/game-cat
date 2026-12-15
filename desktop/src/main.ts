@@ -310,7 +310,9 @@ async function run(): Promise<void> {
     event.preventDefault();
     beginShutdown();
   });
-  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  const shutdownSignals: readonly NodeJS.Signals[] =
+    process.platform === "win32" ? ["SIGINT", "SIGTERM"] : ["SIGINT", "SIGTERM", "SIGHUP"];
+  for (const signal of shutdownSignals) {
     process.on(signal, () => {
       app.quit();
     });
