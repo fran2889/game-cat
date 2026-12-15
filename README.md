@@ -149,8 +149,10 @@ The main process starts the v1 server library entry in an Electron `utilityProce
 after the structured ready handshake, and quits only after the server's graceful `close()` resolves.
 Test-only environment seams used by the desktop E2E suite are
 `GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH=1` (disables the automatic startup Refresh so no
-metadata network work starts) and `GAME_CAT_DESKTOP_TEST_NO_DIALOG=1` (prints structured startup
-failures to stderr and exits non-zero without a native dialog).
+metadata network work starts), `GAME_CAT_DESKTOP_TEST_NO_DIALOG=1` (prints structured startup
+failures to stderr and exits non-zero without a native dialog), and
+`GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG=<path>` (records allowlisted OS external-open URLs to a file
+instead of launching a browser or Steam; production leaves it unset and uses `shell.openExternal`).
 
 `npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs
 `npm run check`, `npm run build`, and `npm test` on Node 24 and 26 (Linux),

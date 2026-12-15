@@ -1,14 +1,17 @@
 import type { WebContents } from "electron";
 
-const STEAM_STORE_APP_PATH = /^\/app\/\d+\/?$/;
-const HLTB_GAME_PATH = /^\/game\/\d+\/?$/;
-const STEAM_RUN_GAME_PATH = /^\/\d+$/;
+const STEAM_STORE_APP_PATH = /^\/app\/[1-9]\d*\/?$/;
+const HLTB_GAME_PATH = /^\/game\/[1-9]\d*$/;
+const STEAM_RUN_GAME_PATH = /^\/[1-9]\d*$/;
 
 /**
  * Only the documented external destinations leave the desktop shell. The
  * renderer itself never receives Node or shell access.
  */
 export function isAllowedExternalUrl(raw: string): boolean {
+  if (raw !== raw.trim() || /[\u0000-\u001f\u007f]/.test(raw)) {
+    return false;
+  }
   let url: URL;
   try {
     url = new URL(raw);
@@ -34,7 +37,9 @@ export function isAllowedExternalUrl(raw: string): boolean {
     }
   }
   if (url.protocol === "steam:") {
-    return url.hostname === "rungameid" && STEAM_RUN_GAME_PATH.test(url.pathname);
+    return (
+      url.hostname === "rungameid" && url.port === "" && STEAM_RUN_GAME_PATH.test(url.pathname)
+    );
   }
   return false;
 }
@@ -49,6 +54,8 @@ export function isGameCatUrl(raw: string, origin: string): boolean {
   }
   const expected = new URL(origin);
   return (
+    url.username === "" &&
+    url.password === "" &&
     url.protocol === "http:" &&
     expected.protocol === "http:" &&
     url.hostname === expected.hostname &&
@@ -61,7 +68,7 @@ export function isGameCatUrl(raw: string, origin: string): boolean {
 export function describeDeniedTarget(raw: string): string {
   try {
     const url = new URL(raw);
-    return `${url.protocol}//${url.hostname}`;
+    return `${url.protocol}//${url.host}`;
   } catch {
     return "invalid-url";
   }
@@ -97,11 +104,20 @@ export function attachWindowSecurity(contents: WebContents, options: WindowSecur
     handleExternal(target);
   };
 
-  contents.on("will-navigate", (event, target) => {
-    guardNavigation(event, target);
+  contents.on("will-navigate", (details) => {
+    guardNavigation(details, details.url);
   });
-  contents.on("will-redirect", (event, target) => {
-    guardNavigation(event, target);
+  contents.on("will-redirect", (details) => {
+    guardNavigation(details, details.url);
+  });
+  contents.on("will-frame-navigate", (details) => {
+    // Main-frame navigation is handled by will-navigate. Subframes may only
+    // stay on the game-cat origin; they never open external destinations.
+    if (details.isMainFrame || isGameCatUrl(details.url, options.origin)) {
+      return;
+    }
+    details.preventDefault();
+    options.onDenied?.(describeDeniedTarget(details.url));
   });
   contents.setWindowOpenHandler(({ url }) => {
     handleExternal(url);
