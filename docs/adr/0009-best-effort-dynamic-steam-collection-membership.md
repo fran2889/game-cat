@@ -15,7 +15,7 @@ its Games like a static Collection.
 The research note on `research/steam-filterspec` shows that `filterSpec` is a flat set of fixed
 criterion groups with per-group AND/OR over Steam option IDs. It cannot be treated as an exact game-cat
 Rule expression, option IDs drift across Steam client releases, and some criteria depend on data
-game-cat does not hold (store-tag IDs, friends' libraries, partner subscriptions, Deck compatibility).
+game-cat does not hold (friends' libraries, partner subscriptions, Deck compatibility).
 Adding new upstream sources for every gap would expand the integration surface and rate budget for a
 read-only view. Keeping the Collection opaque avoids wrong membership but fails the user's expectation
 of browsing its items.
