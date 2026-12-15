@@ -62,6 +62,84 @@ function readJson(path) {
   }
 }
 
+function sourceRevision() {
+  const override = process.env.GAME_CAT_SOURCE_REVISION?.trim();
+  if (override !== undefined && override !== "") {
+    return override;
+  }
+  const head = spawnSync("git", ["rev-parse", "HEAD"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  const sha = head.status === 0 ? head.stdout.trim() : "";
+  if (sha === "") {
+    return "unknown";
+  }
+  const status = spawnSync("git", ["status", "--porcelain", "--untracked-files=no"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  return status.status === 0 && status.stdout.trim() !== "" ? `${sha}-dirty` : sha;
+}
+
+function sourceRepositoryUrl() {
+  const raw =
+    typeof rootPackage.repository === "string"
+      ? rootPackage.repository
+      : rootPackage.repository?.url;
+  const fallback = "https://github.com/fran2889/game-cat";
+  if (typeof raw !== "string") {
+    return fallback;
+  }
+  return raw.replace(/^git\+/, "").replace(/\.git$/, "");
+}
+
+function renderNotices(target) {
+  const revision = sourceRevision();
+  const sha = /^([0-9a-f]{40})(?:-dirty)?$/.exec(revision)?.[1];
+  const repository = sourceRepositoryUrl();
+  const sourceUrl = sha === undefined ? repository : `${repository}/tree/${sha}`;
+  const hltbMeta = readJson(join(root, "resources", "hltb-dataset.meta.json")) ?? {};
+  const lock = readJson(join(root, "package-lock.json")) ?? {};
+  const runtimeDependencies = [
+    ...new Set(
+      Object.entries(lock.packages ?? {})
+        .filter(
+          ([key, value]) =>
+            key.startsWith("node_modules/") &&
+            typeof value === "object" &&
+            value !== null &&
+            value.dev !== true,
+        )
+        .map(([key, value]) => {
+          const name = key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length);
+          const license =
+            typeof value.license === "string" && value.license !== ""
+              ? value.license
+              : "see package metadata in corresponding source";
+          return `  ${name}@${value.version} (${license})`;
+        }),
+    ),
+  ].sort();
+
+  const replacements = {
+    "@APP_VERSION@": rootPackage.version,
+    "@SOURCE_REVISION@": revision,
+    "@SOURCE_URL@": sourceUrl,
+    "@HLTB_VERSION@": String(hltbMeta.version ?? "unknown"),
+    "@HLTB_ROWS@": String(hltbMeta.rows ?? 0),
+    "@RUNTIME_DEPENDENCIES@": runtimeDependencies.join("\n"),
+  };
+  for (const name of ["GPL-NOTICE.txt", "THIRD-PARTY-NOTICES.txt"]) {
+    let content = readFileSync(join(desktopDir, "resources", name), "utf8");
+    for (const [placeholder, value] of Object.entries(replacements)) {
+      content = content.split(placeholder).join(value);
+    }
+    writeFileSync(join(target, name), content);
+  }
+  return { revision, sourceUrl };
+}
+
 function stagePackageJson() {
   return {
     name: rootPackage.name,
@@ -70,6 +148,10 @@ function stagePackageJson() {
     private: true,
     description: rootPackage.description,
     license: rootPackage.license,
+    author: "Fran <fran2889@users.noreply.github.com>",
+    homepage: rootPackage.homepage,
+    repository: rootPackage.repository,
+    bugs: rootPackage.bugs,
     type: "module",
     main: "desktop/dist/main.cjs",
     dependencies: rootPackage.dependencies,
@@ -194,6 +276,7 @@ for (const [source, target] of [
   cpSync(source, target, { recursive: true });
 }
 cpSync(join(root, "LICENSE"), join(stage, "LICENSE"));
+const notices = renderNotices(stage);
 
 for (const required of [
   join(stage, "desktop", "dist", "main.cjs"),
@@ -201,10 +284,12 @@ for (const required of [
   join(stage, "dist", "server", "index.js"),
   join(stage, "dist", "client", "index.html"),
   join(stage, "resources", "hltb-dataset.tsv"),
+  join(stage, "GPL-NOTICE.txt"),
+  join(stage, "THIRD-PARTY-NOTICES.txt"),
   nativeBinary,
 ]) {
   if (!existsSync(required)) {
     throw new Error(`desktop build is missing ${required}`);
   }
 }
-console.log(`[desktop-build] staged desktop app at ${stage}`);
+console.log(`[desktop-build] staged desktop app at ${stage} (source ${notices.revision})`);

@@ -1,0 +1,31 @@
+game-cat desktop - GNU General Public License version 3 only notice
+
+App version: @APP_VERSION@
+Source revision: @SOURCE_REVISION@
+Corresponding source: @SOURCE_URL@
+
+game-cat is free software licensed under the GNU General Public License,
+version 3 only (SPDX: GPL-3.0-only). It comes with ABSOLUTELY NO WARRANTY,
+to the extent permitted by law. The full license text is in LICENSE, included
+in this application and also available at
+https://www.gnu.org/licenses/gpl-3.0.txt.
+
+The complete corresponding source code for this build is the game-cat
+repository at the source revision above:
+  @SOURCE_URL@
+That source tree contains the server, client, migrations, bundled resources,
+desktop shell, packaging configuration, and build scripts. To rebuild the
+desktop package from a checkout of that revision, run:
+  npm ci
+  npm --prefix desktop ci
+  npm run package:desktop
+
+If the source revision ends in "-dirty" or is marked "unknown", this is an
+unsigned local or CI build from a modified working tree or an exported source
+tree rather than a released tag; the corresponding source is that same tree.
+
+This desktop build is unsigned and is not a release artifact. SteamSpy data,
+store metadata, and Cover Art are not bundled and remain subject to their
+own terms (see the project README license section). Third-party component
+notices, including Electron and the bundled HLTB snapshot, are in
+THIRD-PARTY-NOTICES.txt, LICENSE.electron.txt, and LICENSES.chromium.html.

@@ -1,4 +1,4 @@
-import { appendFile } from "node:fs/promises";
+import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, shell, utilityProcess, type UtilityProcess } from "electron";
 import { DesktopArgsError, parseDesktopArgs } from "./args.ts";
@@ -12,6 +12,7 @@ import { attachWindowSecurity, isAllowedExternalUrl } from "./security.ts";
 
 const NO_DIALOG_ENV = "GAME_CAT_DESKTOP_TEST_NO_DIALOG";
 const EXTERNAL_OPEN_LOG_ENV = "GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG";
+const READY_LOG_ENV = "GAME_CAT_DESKTOP_TEST_READY_LOG";
 const SHUTDOWN_GRACE_MS = 15_000;
 const EXIT_WAIT_MS = 2_000;
 
@@ -230,6 +231,22 @@ async function openExternalTarget(target: string): Promise<void> {
   await shell.openExternal(target);
 }
 
+/**
+ * Desktop packaged-smoke seam: write the resolved loopback URL after the
+ * server is ready so a black-box harness can reach the packaged app's HTTP
+ * boundary. Production leaves it unset and writes nothing.
+ */
+async function writeReadyLog(ready: { url: string; port: number }): Promise<void> {
+  const logPath = process.env[READY_LOG_ENV];
+  if (logPath === undefined || logPath === "") {
+    return;
+  }
+  await writeFile(logPath, `${JSON.stringify({ url: ready.url, port: ready.port })}\n`, {
+    encoding: "utf8",
+    mode: 0o600,
+  });
+}
+
 function createWindow(serverUrl: string): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
@@ -303,7 +320,6 @@ async function run(): Promise<void> {
     reportStartupFailure(toStartupFailure(error));
     return;
   }
-
   let mainWindow: BrowserWindow | null = null;
   let shutdownStarted = false;
   let shutdownComplete = false;
@@ -335,6 +351,12 @@ async function run(): Promise<void> {
     process.on(signal, () => {
       app.quit();
     });
+  }
+
+  try {
+    await writeReadyLog(ready);
+  } catch (error) {
+    process.stderr.write(`[desktop] could not write ready log: ${(error as Error).message}\n`);
   }
 
   mainWindow = createWindow(ready.url);
