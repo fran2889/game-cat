@@ -134,14 +134,30 @@ and desktop build tooling are not part of the root CLI package's dependency or i
 ```sh
 npm --prefix desktop ci       # Electron shell tooling only; never installed by root npm ci
 npm run build:desktop         # one root build, compile desktop/, stage desktop/build/app
+npm run package:desktop       # build once + unsigned Linux AppImage, deb, and linux-unpacked
 npm run typecheck:desktop     # desktop TypeScript against the Electron types
 npm --prefix desktop start -- --data-dir /tmp/game-cat-data
 npm run test:desktop          # build + Playwright Electron smoke test (offline fixture)
+npm run test:desktop:package  # package + launch the unpacked Linux artifact (offline smoke)
 ```
 
 `build:desktop` runs the normal root build once, compiles `desktop/src/main.ts` and
-`desktop/src/server-entry.ts`, stages production dependencies in `desktop/build/app`, and rebuilds
-`better-sqlite3` against the pinned Electron 45.7.0 headers with the generic prebuilds removed.
+`desktop/src/server-entry.ts`, stages production dependencies in `desktop/build/app`, rebuilds
+`better-sqlite3` against the pinned Electron 45.7.0 headers with the generic prebuilds removed, and
+generates the GPL and third-party notices for the stage.
+
+`package:desktop` reuses that single stage and runs electron-builder once for the Linux `AppImage`
+and `deb` targets, leaving the unpacked packaged app at `desktop/build/artifacts/linux-unpacked`.
+Artifacts are written under the ignored `desktop/build/artifacts/` directory and their names carry
+`unsigned`; they are local/CI non-release builds, not signed release deliverables. The packaged app
+keeps the native Electron-ABI `better-sqlite3` addon in `resources/app.asar.unpacked`, and ships
+`LICENSE`, `desktop/resources/GPL-NOTICE.txt` (with version and corresponding-source information),
+`desktop/resources/THIRD-PARTY-NOTICES.txt`, `LICENSE.electron.txt`, and `LICENSES.chromium.html` in
+its `resources/` directory as well as in `app.asar`. The package smoke test launches the
+electron-builder `linux-unpacked` binary (not the development stage) against a fresh data directory
+and synthetic Steam fixture, verifies migrations, `/api/status`, the UI, bundled HLTB snapshot, lock
+and log files, clean SIGTERM shutdown, and that removing an extracted install leaves the data
+directory untouched. On headless Linux, run desktop tests under `xvfb-run -a`.
 
 The main process starts the v1 server library entry in an Electron `utilityProcess` with
 `port: 0`, `openBrowser: false`, and an explicit `--data-dir` only when supplied (otherwise
@@ -153,7 +169,9 @@ metadata network work starts), `GAME_CAT_DESKTOP_TEST_NO_DIALOG=1` (prints struc
 failures to stderr and exits non-zero without a native dialog), and
 `GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG=<path>` (records allowlisted OS external-open URLs to a file
 instead of launching a browser or Steam; production leaves it unset and uses `shell.openExternal`),
-and `GAME_CAT_DESKTOP_TEST_HANG_METADATA=<marker-path>` (replaces the Metadata adapters with a
+`GAME_CAT_DESKTOP_TEST_READY_LOG=<path>` (writes `{ "url", "port" }` after the server is ready so the
+packaged-app smoke test can reach the packaged loopback boundary; production leaves it unset), and
+`GAME_CAT_DESKTOP_TEST_HANG_METADATA=<marker-path>` (replaces the Metadata adapters with a
 deterministic offline source that completes one Game, then writes the marker and waits for the
 graceful-shutdown abort).
 
