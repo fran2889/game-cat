@@ -1,3 +1,4 @@
+import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, shell, utilityProcess, type UtilityProcess } from "electron";
 import { DesktopArgsError, parseDesktopArgs } from "./args.ts";
@@ -10,6 +11,7 @@ import {
 import { attachWindowSecurity, isAllowedExternalUrl } from "./security.ts";
 
 const NO_DIALOG_ENV = "GAME_CAT_DESKTOP_TEST_NO_DIALOG";
+const EXTERNAL_OPEN_LOG_ENV = "GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG";
 const SHUTDOWN_GRACE_MS = 15_000;
 const EXIT_WAIT_MS = 2_000;
 
@@ -214,6 +216,20 @@ class ServerProcess {
   }
 }
 
+/**
+ * Hand an already-allowlisted URL to the OS external-open boundary, unless the
+ * desktop E2E test double environment variable points at a recorder file.
+ * Production never sets it and always uses `shell.openExternal`.
+ */
+async function openExternalTarget(target: string): Promise<void> {
+  const logPath = process.env[EXTERNAL_OPEN_LOG_ENV];
+  if (logPath !== undefined && logPath !== "") {
+    await appendFile(logPath, `${target}\n`, "utf8");
+    return;
+  }
+  await shell.openExternal(target);
+}
+
 function createWindow(serverUrl: string): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
@@ -224,6 +240,9 @@ function createWindow(serverUrl: string): BrowserWindow {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      nodeIntegrationInWorker: false,
+      webviewTag: false,
       // No preload: the loopback HTTP API is the only bridge into Library data.
     },
   });
@@ -235,7 +254,7 @@ function createWindow(serverUrl: string): BrowserWindow {
       if (!isAllowedExternalUrl(target)) {
         throw new Error("external target was not allowlisted");
       }
-      await shell.openExternal(target);
+      await openExternalTarget(target);
     },
     onDenied: (description) => {
       console.warn(`[desktop] denied navigation or external target: ${description}`);

@@ -33,7 +33,9 @@ test("desktop shell opens the Library from a Steam fixture and quits cleanly", a
     electronApp = await electron.launch({
       executablePath: electronExecutable(),
       args: [DESKTOP_APP_DIR, "--data-dir", fixture.dataDir],
-      env: desktopEnv(fixture.steam.root),
+      env: desktopEnv(fixture.steam.root, {
+        GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
+      }),
     });
 
     const externalRequests: string[] = [];
@@ -87,15 +89,71 @@ test("desktop shell opens the Library from a Steam fixture and quits cleanly", a
     const card = page.locator(".game-card").filter({ hasText: "Portal 2" });
     await expect(card).toBeVisible();
 
-    const rendererGlobals = await page.evaluate(() => {
-      const candidate = window as unknown as { require?: unknown; process?: unknown };
+    const rendererGlobals = await page.evaluate(async () => {
+      const candidate = window as unknown as Record<string, unknown>;
+      let fileFetchBlocked = false;
+      try {
+        const response = await fetch("file:///etc/passwd");
+        fileFetchBlocked = !response.ok;
+      } catch {
+        fileFetchBlocked = true;
+      }
       return {
         require: typeof candidate.require,
         process: typeof candidate.process,
+        module: typeof candidate.module,
+        exports: typeof candidate.exports,
+        Buffer: typeof candidate.Buffer,
+        global: typeof candidate.global,
+        __dirname: typeof candidate.__dirname,
+        __filename: typeof candidate.__filename,
+        electron: typeof candidate.electron,
+        fileFetchBlocked,
         origin: window.location.origin,
       };
     });
-    expect(rendererGlobals).toEqual({ require: "undefined", process: "undefined", origin });
+    expect(rendererGlobals).toEqual({
+      require: "undefined",
+      process: "undefined",
+      module: "undefined",
+      exports: "undefined",
+      Buffer: "undefined",
+      global: "undefined",
+      __dirname: "undefined",
+      __filename: "undefined",
+      electron: "undefined",
+      fileFetchBlocked: true,
+      origin,
+    });
+
+    const webPreferences = await electronApp.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      if (window === undefined) {
+        return null;
+      }
+      const contents = window.webContents as unknown as {
+        getLastWebPreferences: () => Record<string, unknown>;
+      };
+      const preferences = contents.getLastWebPreferences();
+      return {
+        contextIsolation: preferences.contextIsolation,
+        sandbox: preferences.sandbox,
+        nodeIntegration: preferences.nodeIntegration,
+        nodeIntegrationInSubFrames: preferences.nodeIntegrationInSubFrames,
+        nodeIntegrationInWorker: preferences.nodeIntegrationInWorker,
+        preload: preferences.preload ?? null,
+        webviewTag: preferences.webviewTag,
+      };
+    });
+    expect(webPreferences).toEqual({
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      nodeIntegrationInWorker: false,
+      preload: null,
+      webviewTag: false,
+    });
 
     await card.locator("a.card-open").click();
     const detail = page.locator('[role="dialog"].detail-dialog');
@@ -152,7 +210,10 @@ test("a structured startup failure exits non-zero without opening a window", asy
 
     const result = await new Promise<{ code: number | null; output: string }>((resolve) => {
       const child = spawn(electronExecutable(), [DESKTOP_APP_DIR, "--data-dir", invalidDataDir], {
-        env: desktopEnv(fixture.steam.root, { GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1" }),
+        env: desktopEnv(fixture.steam.root, {
+          GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
+          GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
+        }),
         stdio: ["ignore", "pipe", "pipe"],
       });
       let output = "";

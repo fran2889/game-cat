@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { SteamFixture } from "../helpers/steam-fixture.ts";
 
 export const ROOT = resolve(import.meta.dirname, "../..");
@@ -19,9 +20,16 @@ export function packageVersion(): string {
   return pkg.version;
 }
 
+export interface DesktopFixtureOptions {
+  /** Set to false to omit the Steam Web API key and route to onboarding. */
+  apiKey?: boolean;
+}
+
 export interface DesktopFixture {
   steam: SteamFixture;
   dataDir: string;
+  /** Test-double file that records every URL handed to OS external-open. */
+  externalOpenLog: string;
   dispose(): void;
 }
 
@@ -30,7 +38,7 @@ export interface DesktopFixture {
  * UI opens on the Library instead of onboarding. The caller passes the data
  * directory explicitly to the desktop shell.
  */
-export function makeDesktopFixture(): DesktopFixture {
+export function makeDesktopFixture(options: DesktopFixtureOptions = {}): DesktopFixture {
   const steam = new SteamFixture();
   steam.writeLoginUsers();
   steam.writeLocalConfig({
@@ -50,20 +58,65 @@ export function makeDesktopFixture(): DesktopFixture {
   });
 
   const dataDir = mkdtempSync(join(tmpdir(), "game-cat-desktop-data-"));
-  writeFileSync(
-    join(dataDir, "config.json"),
-    `${JSON.stringify({ steamApiKey: "desktop-e2e-key" })}\n`,
-    { mode: 0o600 },
-  );
+  const config = options.apiKey === false ? {} : { steamApiKey: "desktop-e2e-key" };
+  writeFileSync(join(dataDir, "config.json"), `${JSON.stringify(config)}\n`, { mode: 0o600 });
 
   return {
     steam,
     dataDir,
+    externalOpenLog: join(dataDir, "desktop-external-open.log"),
     dispose() {
       steam.dispose();
       rmSync(dataDir, { recursive: true, force: true });
     },
   };
+}
+
+/** URLs recorded by the desktop main-process external-open test double. */
+export function readOpenedUrls(logPath: string): string[] {
+  if (!existsSync(logPath)) {
+    return [];
+  }
+  return readFileSync(logPath, "utf8")
+    .split("\n")
+    .filter((line) => line !== "");
+}
+
+export interface DirectorySnapshotEntry {
+  path: string;
+  type: "file" | "directory";
+  size: number;
+  sha256: string | null;
+}
+
+/**
+ * Content and shape snapshot of a directory tree, used to prove that desktop
+ * link handoff never writes inside the synthetic Steam root.
+ */
+export function snapshotDirectory(root: string): DirectorySnapshotEntry[] {
+  const entries: DirectorySnapshotEntry[] = [];
+  const walk = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const absolute = join(directory, entry.name);
+      const path = relative(root, absolute);
+      if (entry.isDirectory()) {
+        entries.push({ path, type: "directory", size: 0, sha256: null });
+        walk(absolute);
+      } else if (entry.isFile()) {
+        const content = readFileSync(absolute);
+        entries.push({
+          path,
+          type: "file",
+          size: content.byteLength,
+          sha256: createHash("sha256").update(content).digest("hex"),
+        });
+      } else {
+        entries.push({ path, type: "file", size: 0, sha256: "non-regular" });
+      }
+    }
+  };
+  walk(root);
+  return entries.sort((left, right) => left.path.localeCompare(right.path));
 }
 
 export function desktopEnv(

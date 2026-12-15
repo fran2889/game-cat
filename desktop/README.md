@@ -47,6 +47,9 @@ defaults:
   library so the smoke test makes no metadata network requests.
 - `GAME_CAT_DESKTOP_TEST_NO_DIALOG=1` prints a structured startup failure line
   (`game-cat: <CODE>: <message>`) to stderr and exits non-zero without opening a native dialog.
+- `GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG=<path>` appends each validated external URL (documented
+  Steam/HLTB pages and `steam://rungameid/<appId>`) to `<path>` as one line instead of calling
+  `shell.openExternal`. Production leaves it unset and uses the OS external-open path.
 
 The standard v1 environment variables, including `GAME_CAT_STEAM_ROOT`, pass through to the utility
 process unchanged. Desktop logs remain in `<data-dir>/logs/game-cat.log` with the same JSONL
