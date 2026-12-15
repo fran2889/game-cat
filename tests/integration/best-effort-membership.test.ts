@@ -734,6 +734,37 @@ describe("Best-Effort Membership API", () => {
     expect((await gamesFor(app, "uc-ready")).ids).toEqual([10]);
   });
 
+  it("parses Steam's supported_languages audio footnote without dropping the last language", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, {
+      supportedLanguages:
+        "English<strong>*</strong><br><strong>*</strong>languages with full audio support",
+    });
+    seedGame(db, 20, {
+      supportedLanguages:
+        "Japanese, Ukrainian<br><strong>*</strong>languages with full audio support",
+    });
+    seedCollection(db, {
+      id: "uc-english",
+      name: "English",
+      filterSpec: filterSpec(group(7, [0])),
+    });
+    seedCollection(db, {
+      id: "uc-japanese",
+      name: "Japanese",
+      filterSpec: filterSpec(group(7, [10])),
+    });
+    seedCollection(db, {
+      id: "uc-ukrainian",
+      name: "Ukrainian",
+      filterSpec: filterSpec(group(7, [26])),
+    });
+
+    expect((await gamesFor(app, "uc-english")).ids).toEqual([10]);
+    expect((await gamesFor(app, "uc-japanese")).ids).toEqual([20]);
+    expect((await gamesFor(app, "uc-ukrainian")).ids).toEqual([20]);
+  });
+
   it("evaluates ValidPlatform against the host platform, including non-Linux hosts", async () => {
     const { db, app } = harness();
     seedGame(db, 10, { platforms: { windows: true } });

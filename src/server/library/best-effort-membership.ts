@@ -340,23 +340,28 @@ function parseControllerSupport(
   return null;
 }
 
+const LANGUAGE_FOOTNOTE = "languages with full audio support";
+
+function addLanguageToken(value: string, out: Set<string>): void {
+  const normalized = normalizeLanguageToken(value);
+  if (normalized !== "" && normalized !== LANGUAGE_FOOTNOTE) {
+    out.add(normalized);
+  }
+}
+
 function parseLanguageTokens(value: unknown, out: Set<string>): void {
   if (typeof value === "string") {
-    for (const token of value.split(",")) {
-      const normalized = normalizeLanguageToken(token);
-      if (normalized !== "") {
-        out.add(normalized);
-      }
+    // Steam joins the list with commas and puts the audio-support footnote
+    // after a <br> tag without a comma, so both act as delimiters.
+    for (const token of value.split(/<br\s*\/?>|,/i)) {
+      addLanguageToken(token, out);
     }
     return;
   }
   if (Array.isArray(value)) {
     for (const entry of value) {
       if (typeof entry === "string") {
-        const normalized = normalizeLanguageToken(entry);
-        if (normalized !== "") {
-          out.add(normalized);
-        }
+        addLanguageToken(entry, out);
       }
     }
   }
