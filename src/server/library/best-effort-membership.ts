@@ -451,10 +451,17 @@ function readStoreTags(
   return tags;
 }
 
-/** Read the one Library projection dynamic membership evaluates against. */
-export function readMembershipSnapshot(db: BetterSqlite3.Database): MembershipSnapshot {
+/**
+ * Read the one Library projection dynamic membership evaluates against.
+ * Callers that already loaded Tags for the whole Library pass their normalized
+ * store-tag sets so the same `game_tags` rows are not read twice.
+ */
+export function readMembershipSnapshot(
+  db: BetterSqlite3.Database,
+  storeTags?: ReadonlyMap<number, ReadonlySet<string>>,
+): MembershipSnapshot {
   const rows = allSync<MembershipRow>(db, MEMBERSHIP_SELECT(db).compile());
-  const tags = readStoreTags(db);
+  const tags = storeTags ?? readStoreTags(db);
   return {
     games: rows.map((row) => toMembershipGame(row, tags.get(row.app_id) ?? new Set())),
     hostPlatform: hostPlatform(),

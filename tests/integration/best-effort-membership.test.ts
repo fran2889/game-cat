@@ -660,6 +660,10 @@ describe("Best-Effort Membership API", () => {
 
     const detail = (await get(app, "/api/games/10")).json() as { data: GameDetail };
     expect(detail.data.steamCollections.map((collection) => collection.id)).toContain("uc-puzzle");
+    expect(await previewIds(app, [collectionRule("uc-puzzle")])).toEqual({
+      ids: [10, 30, 50],
+      totalItems: 3,
+    });
   });
 
   it("applies app type only to system Collections and reports unmapped system app types", async () => {

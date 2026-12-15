@@ -184,31 +184,46 @@ export function toGameSummary(row: GamesRow, tags: GameTag[] = []): GameSummary 
 }
 
 /** Load Tags for a page of Games in one query, ordered by votes then name. */
-export function readTagsForGames(
+function readTagRows(
   db: BetterSqlite3.Database,
-  appIds: number[],
+  appIds: readonly number[] | null,
 ): Map<number, GameTag[]> {
   const tags = new Map<number, GameTag[]>();
-  if (appIds.length === 0) {
-    return tags;
-  }
-  const query = queryFor(db)
+  const base = queryFor(db)
     .selectFrom("game_tags as gt")
     .innerJoin("tags as t", "t.id", "gt.tag_id")
-    .select(["gt.app_id as app_id", "t.name as name", "gt.votes as votes"])
-    .where("gt.app_id", "in", appIds)
-    .orderBy("gt.app_id", "asc")
-    .orderBy("gt.votes", "desc")
-    .orderBy("t.name", "asc")
-    .orderBy("t.id", "asc")
-    .compile();
-  const rows = allSync<{ app_id: number; name: string; votes: number }>(db, query);
+    .select(["gt.app_id as app_id", "t.name as name", "gt.votes as votes"]);
+  const query = appIds === null ? base : base.where("gt.app_id", "in", [...appIds]);
+  const rows = allSync<{ app_id: number; name: string; votes: number }>(
+    db,
+    query
+      .orderBy("gt.app_id", "asc")
+      .orderBy("gt.votes", "desc")
+      .orderBy("t.name", "asc")
+      .orderBy("t.id", "asc")
+      .compile(),
+  );
   for (const row of rows) {
     const list = tags.get(row.app_id) ?? [];
     list.push({ name: row.name, votes: row.votes });
     tags.set(row.app_id, list);
   }
   return tags;
+}
+
+export function readTagsForGames(
+  db: BetterSqlite3.Database,
+  appIds: number[],
+): Map<number, GameTag[]> {
+  if (appIds.length === 0) {
+    return new Map();
+  }
+  return readTagRows(db, appIds);
+}
+
+/** Read every Game's Tags in one query when the caller needs the whole Library. */
+export function readAllTagsForGames(db: BetterSqlite3.Database): Map<number, GameTag[]> {
+  return readTagRows(db, null);
 }
 
 function toDetail(
