@@ -30,6 +30,8 @@ export interface DesktopFixture {
   dataDir: string;
   /** Test-double file that records every URL handed to OS external-open. */
   externalOpenLog: string;
+  /** Isolated Electron profile directory passed as `XDG_CONFIG_HOME`. */
+  profileDir: string;
   dispose(): void;
 }
 
@@ -60,14 +62,17 @@ export function makeDesktopFixture(options: DesktopFixtureOptions = {}): Desktop
   const dataDir = mkdtempSync(join(tmpdir(), "game-cat-desktop-data-"));
   const config = options.apiKey === false ? {} : { steamApiKey: "desktop-e2e-key" };
   writeFileSync(join(dataDir, "config.json"), `${JSON.stringify(config)}\n`, { mode: 0o600 });
+  const profileDir = mkdtempSync(join(tmpdir(), "game-cat-desktop-profile-"));
 
   return {
     steam,
     dataDir,
     externalOpenLog: join(dataDir, "desktop-external-open.log"),
+    profileDir,
     dispose() {
       steam.dispose();
       rmSync(dataDir, { recursive: true, force: true });
+      rmSync(profileDir, { recursive: true, force: true });
     },
   };
 }
@@ -125,14 +130,14 @@ export function desktopEnv(
 ): Record<string, string> {
   const base: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined) {
+    if (value !== undefined && !key.startsWith("GAME_CAT_")) {
       base[key] = value;
     }
   }
   return {
     ...base,
     GAME_CAT_STEAM_ROOT: steamRoot,
-    // Ticket #118 smoke runs offline: no startup all+Fetch network work.
+    // Desktop smoke and lifecycle runs are offline: no startup all+Fetch work.
     GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH: "1",
     ...extra,
   };

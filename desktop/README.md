@@ -50,7 +50,12 @@ defaults:
 - `GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG=<path>` appends each validated external URL (documented
   Steam/HLTB pages and `steam://rungameid/<appId>`) to `<path>` as one line instead of calling
   `shell.openExternal`. Production leaves it unset and uses the OS external-open path.
+- `GAME_CAT_DESKTOP_TEST_HANG_METADATA=<marker-path>` replaces the production Metadata adapters with
+  a deterministic offline source: the first selected Game settles with a persisted `missing` row,
+  then the next writes `{ completedAppId, hangingAppId }` to the marker file and waits for the
+  graceful-shutdown abort. This lets the E2E suite exercise interruption, completed-work
+  preservation, and hard-kill recovery without external network calls.
 
 The standard v1 environment variables, including `GAME_CAT_STEAM_ROOT`, pass through to the utility
 process unchanged. Desktop logs remain in `<data-dir>/logs/game-cat.log` with the same JSONL
-format and redaction; the main process forwards utility stderr unchanged.
+format, rotation, and redaction; the main process forwards utility stderr unchanged.

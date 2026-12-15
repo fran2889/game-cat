@@ -152,7 +152,10 @@ Test-only environment seams used by the desktop E2E suite are
 metadata network work starts), `GAME_CAT_DESKTOP_TEST_NO_DIALOG=1` (prints structured startup
 failures to stderr and exits non-zero without a native dialog), and
 `GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG=<path>` (records allowlisted OS external-open URLs to a file
-instead of launching a browser or Steam; production leaves it unset and uses `shell.openExternal`).
+instead of launching a browser or Steam; production leaves it unset and uses `shell.openExternal`),
+and `GAME_CAT_DESKTOP_TEST_HANG_METADATA=<marker-path>` (replaces the Metadata adapters with a
+deterministic offline source that completes one Game, then writes the marker and waits for the
+graceful-shutdown abort).
 
 `npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs
 `npm run check`, `npm run build`, and `npm test` on Node 24 and 26 (Linux),
