@@ -4,6 +4,7 @@ import { PLATFORMS, type Platform, type SteamCollectionKind } from "../../shared
 import { allSync, firstSync, queryFor } from "../db/query.ts";
 import type { GamesRow } from "./games.ts";
 import type { SteamCollectionRow } from "./steam-collection-rows.ts";
+import { normalizeStoreTagName, STEAM_STORE_TAG_KEYS } from "./steam-store-tags.ts";
 
 /**
  * The shared Best-Effort Membership evaluator for dynamic Steam Collections
@@ -17,6 +18,7 @@ export interface MembershipGame {
   controllerSupport: "full" | "partial" | null;
   languages: ReadonlySet<string>;
   platforms: ReadonlySet<Platform>;
+  storeTags: ReadonlySet<string>;
 }
 
 export type MembershipCollection = Pick<
@@ -377,7 +379,7 @@ const MEMBERSHIP_SELECT = (db: BetterSqlite3.Database) =>
     .selectAll("vg")
     .select(["sf.raw_store_json as raw_store_json", "sp.raw_steamspy_json as raw_steamspy_json"]);
 
-function toMembershipGame(row: MembershipRow): MembershipGame {
+function toMembershipGame(row: MembershipRow, storeTags: ReadonlySet<string>): MembershipGame {
   const rawStore = parseJsonObject(row.raw_store_json);
   const rawSteamspy = parseJsonObject(row.raw_steamspy_json);
   const categoryIds = parseCategoryIds(rawStore);
@@ -395,13 +397,43 @@ function toMembershipGame(row: MembershipRow): MembershipGame {
     controllerSupport: parseControllerSupport(rawStore, categoryIds),
     languages,
     platforms: parsePlatforms(row.platforms_json),
+    storeTags,
   };
+}
+
+interface StoreTagRow {
+  app_id: number;
+  name: string;
+}
+
+function readStoreTags(
+  db: BetterSqlite3.Database,
+  options: { appId?: number } = {},
+): Map<number, Set<string>> {
+  const select = queryFor(db)
+    .selectFrom("game_tags as gt")
+    .innerJoin("tags as t", "t.id", "gt.tag_id")
+    .select(["gt.app_id as app_id", "t.name as name"]);
+  const query =
+    options.appId === undefined ? select : select.where("gt.app_id", "=", options.appId);
+  const rows = allSync<StoreTagRow>(db, query.compile());
+  const tags = new Map<number, Set<string>>();
+  for (const row of rows) {
+    const keys = tags.get(row.app_id) ?? new Set<string>();
+    keys.add(normalizeStoreTagName(row.name));
+    tags.set(row.app_id, keys);
+  }
+  return tags;
 }
 
 /** Read the one Library projection dynamic membership evaluates against. */
 export function readMembershipSnapshot(db: BetterSqlite3.Database): MembershipSnapshot {
   const rows = allSync<MembershipRow>(db, MEMBERSHIP_SELECT(db).compile());
-  return { games: rows.map(toMembershipGame), hostPlatform: hostPlatform() };
+  const tags = readStoreTags(db);
+  return {
+    games: rows.map((row) => toMembershipGame(row, tags.get(row.app_id) ?? new Set())),
+    hostPlatform: hostPlatform(),
+  };
 }
 
 /**
@@ -416,8 +448,12 @@ export function readMembershipSnapshotForGame(
     db,
     MEMBERSHIP_SELECT(db).where("vg.app_id", "=", appId).compile(),
   );
+  if (row === undefined) {
+    return { games: [], hostPlatform: hostPlatform() };
+  }
+  const tags = readStoreTags(db, { appId });
   return {
-    games: row === undefined ? [] : [toMembershipGame(row)],
+    games: [toMembershipGame(row, tags.get(appId) ?? new Set())],
     hostPlatform: hostPlatform(),
   };
 }
@@ -569,8 +605,16 @@ function evaluateOption(
         predicate: (game) => categoryIds.some((id) => game.categoryIds.has(id)),
       };
     }
-    case GROUP_STORE_TAGS:
-      return { gap: "Store tags" };
+    case GROUP_STORE_TAGS: {
+      if (optionId === null) {
+        return { gap: "Store tags" };
+      }
+      const tagKey = STEAM_STORE_TAG_KEYS.get(optionId);
+      if (tagKey === undefined) {
+        return { gap: "Store tags" };
+      }
+      return { predicate: (game) => game.storeTags.has(tagKey) };
+    }
     case GROUP_PARTNER:
       return { gap: "Partner subscription" };
     case GROUP_FRIENDS:

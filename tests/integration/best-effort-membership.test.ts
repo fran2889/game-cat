@@ -176,6 +176,19 @@ function seedGame(db: AppDatabase, appId: number, options: SeedGameOptions = {})
     );
 }
 
+function seedStoreTags(db: AppDatabase, appId: number, names: string[]): void {
+  for (const name of names) {
+    const key = name.toLowerCase();
+    db.raw.prepare("INSERT OR IGNORE INTO tags (name, name_key) VALUES (?, ?)").run(name, key);
+    const row = db.raw.prepare("SELECT id FROM tags WHERE name_key = ?").get(key) as {
+      id: number;
+    };
+    db.raw
+      .prepare("INSERT OR REPLACE INTO game_tags (app_id, tag_id, votes) VALUES (?, ?, 1)")
+      .run(appId, row.id);
+  }
+}
+
 function seedCollection(
   db: AppDatabase,
   input: {
@@ -346,6 +359,7 @@ describe("Best-Effort Membership API", () => {
     seedGame(db, 10, { installed: 1, categories: ["Single-player"], categoryIds: [2] });
     seedGame(db, 20, { installed: 0, categories: ["Single-player"], categoryIds: [2] });
     seedGame(db, 30, { installed: 1, categories: ["Single-player", "Co-op"], categoryIds: [2, 9] });
+    seedStoreTags(db, 10, ["Action"]);
     seedCollection(db, { id: "favorite", name: "Favorites", staticAdded: [10, 30] });
     // Features group 2 option 7 = Single-player (category 2).
     seedCollection(db, {
@@ -353,7 +367,7 @@ describe("Best-Effort Membership API", () => {
       name: "Single-player",
       filterSpec: filterSpec(group(2, [7])),
     });
-    // Store tags group 4 are always an unapplied gap.
+    // Store tags group 4 option 19 = Action, matched through stored Tags.
     seedCollection(db, {
       id: "uc-tags",
       name: "Tagged",
@@ -385,8 +399,8 @@ describe("Best-Effort Membership API", () => {
         name: "Tagged",
         kind: "user",
         isDynamic: true,
-        gameCount: 0,
-        unappliedCriteria: ["Store tags"],
+        gameCount: 1,
+        unappliedCriteria: [],
       },
     ]);
 
@@ -470,7 +484,7 @@ describe("Best-Effort Membership API", () => {
       name: "Gaps",
       added: [20, 30],
       removed: [30],
-      filterSpec: filterSpec([{}, {}, {}, {}, { options: [19] }, { options: [4000] }]),
+      filterSpec: filterSpec([{}, {}, {}, {}, { options: [999999] }, { options: [4000] }]),
     });
 
     const list = await get(app, "/api/steam-collections?pageSize=200");
@@ -556,7 +570,7 @@ describe("Best-Effort Membership API", () => {
       name: "AND",
       filterSpec: filterSpec(group(2, [7, 6, 12], false)),
     });
-    // OR: Single-player OR Achievements, with store tag 19 ignored.
+    // OR: Single-player OR Achievements, with an unknown store tag ignored.
     seedCollection(db, {
       id: "uc-or",
       name: "OR",
@@ -565,7 +579,7 @@ describe("Best-Effort Membership API", () => {
         {},
         { options: [7, 6], union: true },
         {},
-        { options: [19], union: false },
+        { options: [999999], union: false },
       ]),
     });
     // Every option unsupported -> no constraint; falls back to added \ removed.
@@ -586,6 +600,66 @@ describe("Best-Effort Membership API", () => {
       "Play state",
       "Features",
     ]);
+  });
+
+  it("supports Store tag criteria from stored Tags and applies added and removed pins", async () => {
+    const { db, app } = harness();
+    seedGame(db, 10, { name: "Tagged A" });
+    seedGame(db, 20, { name: "Tagged B" });
+    seedGame(db, 30, { name: "Tagged C" });
+    seedGame(db, 40, { name: "Action Game" });
+    seedGame(db, 50, { name: "Pinned Game" });
+    // Steam store tag 5537 is "Puzzle Platformer"; SteamSpy stores the hyphenated
+    // spelling, which normalizes to the same comparison key.
+    seedStoreTags(db, 10, ["Puzzle-Platformer"]);
+    seedStoreTags(db, 20, ["Puzzle-Platformer"]);
+    seedStoreTags(db, 30, ["Puzzle-Platformer"]);
+    seedStoreTags(db, 40, ["Action"]);
+    seedCollection(db, {
+      id: "uc-puzzle",
+      name: "Puzzle Platformer",
+      added: [50],
+      removed: [20],
+      filterSpec: filterSpec([{}, {}, {}, {}, { options: [5537], union: false }]),
+    });
+    seedCollection(db, {
+      id: "uc-puzzle-or-action",
+      name: "Puzzle or Action",
+      filterSpec: filterSpec([{}, {}, {}, {}, { options: [5537, 19], union: true }]),
+    });
+    seedCollection(db, {
+      id: "uc-puzzle-and-action",
+      name: "Puzzle and Action",
+      filterSpec: filterSpec([{}, {}, {}, {}, { options: [5537, 19], union: false }]),
+    });
+    seedCollection(db, {
+      id: "uc-unknown-tag",
+      name: "Unknown tag",
+      added: [40],
+      filterSpec: filterSpec([{}, {}, {}, {}, { options: [999999], union: false }]),
+    });
+
+    const puzzle = await gamesFor(app, "uc-puzzle", "?pageSize=200&sort=appId&order=asc");
+    expect(puzzle.ids).toEqual([10, 30, 50]);
+    expect(puzzle.body.pagination.totalItems).toBe(3);
+    expect((await gamesFor(app, "uc-puzzle-or-action", "?sort=appId&order=asc")).ids).toEqual([
+      10, 20, 30, 40,
+    ]);
+    expect((await gamesFor(app, "uc-puzzle-and-action")).ids).toEqual([]);
+    expect((await gamesFor(app, "uc-unknown-tag")).ids).toEqual([40]);
+
+    const summary = await get(app, "/api/steam-collections/uc-puzzle");
+    expect((summary.json() as { data: SteamCollectionSummary }).data).toMatchObject({
+      gameCount: 3,
+      unappliedCriteria: [],
+    });
+    const unknownSummary = await get(app, "/api/steam-collections/uc-unknown-tag");
+    expect(
+      (unknownSummary.json() as { data: SteamCollectionSummary }).data.unappliedCriteria,
+    ).toEqual(["Store tags"]);
+
+    const detail = (await get(app, "/api/games/10")).json() as { data: GameDetail };
+    expect(detail.data.steamCollections.map((collection) => collection.id)).toContain("uc-puzzle");
   });
 
   it("applies app type only to system Collections and reports unmapped system app types", async () => {
@@ -726,7 +800,7 @@ describe("Best-Effort Membership API", () => {
         {},
         { options: [1, 12, 99] },
         {},
-        { options: [19] },
+        { options: [999999] },
         { options: [4000] },
         { options: [12345] },
         { options: [999] },
@@ -890,7 +964,7 @@ describe("Best-Effort Membership API", () => {
     });
     seedGame(db, 30, { name: "Gamma", installed: 0, categories: [], categoryIds: [] });
     seedCollection(db, { id: "favorite", name: "Favorites", staticAdded: [10, 30] });
-    // Supported Single-player (7) plus unsupported Store tags (19): the supported
+    // Supported Single-player (7) plus an unknown Store tags gap: the supported
     // criterion still resolves through Best-Effort Membership.
     seedCollection(db, {
       id: "uc-ready",
@@ -900,7 +974,7 @@ describe("Best-Effort Membership API", () => {
         {},
         { options: [7], union: false },
         {},
-        { options: [19], union: false },
+        { options: [999999], union: false },
       ]),
     });
     // Only unsupported criteria: computed matches are empty, so membership falls
@@ -910,7 +984,7 @@ describe("Best-Effort Membership API", () => {
       name: "Gaps",
       added: [20, 30],
       removed: [30],
-      filterSpec: filterSpec([{}, {}, {}, {}, { options: [19] }]),
+      filterSpec: filterSpec([{}, {}, {}, {}, { options: [999999] }]),
     });
 
     const detailFor = async (appId: number) => {

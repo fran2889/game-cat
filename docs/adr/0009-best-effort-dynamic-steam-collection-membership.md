@@ -41,5 +41,5 @@ to close a gap.
   Libraries.
 - Raw SteamSpy/storefront payloads and `filter_spec_json` become read inputs for membership, and the
   static option-ID maps need maintenance when Steam changes its filter options.
-- Store tags, partner subscriptions, friends' libraries, Deck compatibility, and unmapped options
-  remain gaps. Revisit with a new source only if a real dynamic Collection requires it.
+- Partner subscriptions, friends' libraries, Deck compatibility, and unmapped options remain gaps.
+  Revisit with a new source only if a real dynamic Collection requires it.

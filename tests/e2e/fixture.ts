@@ -165,8 +165,8 @@ export async function startTestApp(options: StartAppOptions = {}): Promise<TestA
             name: "Ready picks",
             added: [],
             removed: [],
-            // Play state: Installed (1), plus an unapplied Store tags gap.
-            filterSpec: dynamicFilter([{}, { options: [1] }, {}, {}, { options: [19] }]),
+            // Play state: Installed (1), plus an unknown Store tags gap.
+            filterSpec: dynamicFilter([{}, { options: [1] }, {}, {}, { options: [999999] }]),
           }),
         },
         {
@@ -185,7 +185,17 @@ export async function startTestApp(options: StartAppOptions = {}): Promise<TestA
             name: "Empty picks",
             added: [],
             removed: [],
-            // Only an unapplied Store tags criterion; computed matches are empty.
+            // Only an unknown Store tags criterion; computed matches are empty.
+            filterSpec: dynamicFilter([{}, {}, {}, {}, { options: [999999] }]),
+          }),
+        },
+        {
+          key: "user-collections.uc-action-picks",
+          value: JSON.stringify({
+            name: "Action picks",
+            added: [570],
+            removed: [730],
+            // Supported Store tag Action (19), with a manual pin and exclusion.
             filterSpec: dynamicFilter([{}, {}, {}, {}, { options: [19] }]),
           }),
         },

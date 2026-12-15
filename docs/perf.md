@@ -59,11 +59,11 @@ and the evaluator performs the full per-Game work. The list/UI fixture also seed
 Collections.
 
 Both Libraries seed the same five static Steam Collections plus seven realistic dynamic Steam
-Collections whose version 2 `filterSpec` values cover supported play-state, feature, language,
-search-text, and system app-type criteria, manual `added`/`removed` pins, and unapplied Steam Deck,
-Store tags, Partner subscription, and Friends criteria. The performance checks assert that dynamic
-summary counts, dynamic member-list totals, Game detail, and `steamCollection` Rule evaluation and
-preview agree.
+Collections whose version 2 `filterSpec` values cover supported play-state, feature, store-tag,
+language, search-text, and system app-type criteria, manual `added`/`removed` pins, and unapplied
+Steam Deck, unknown Store tag, Partner subscription, and Friends criteria. The performance checks
+assert that dynamic summary counts, dynamic member-list totals, Game detail, and `steamCollection`
+Rule evaluation and preview agree.
 
 Regenerate or verify the fixtures with:
 
@@ -83,21 +83,21 @@ release gate. The reference machine must run the same command before AC-Q3 is si
 
 | Measurement                                                              | p50      | p95      | Budget |
 | ------------------------------------------------------------------------ | -------- | -------- | ------ |
-| Rule evaluator, 20,000 Games × 100 Rules                                 | 70.6 ms  | 81.4 ms  | 500 ms |
-| Rule evaluator, 20,000 Games, dynamic `steamCollection` Rule             | 8.0 ms   | 16.0 ms  | 500 ms |
-| `POST /api/rules/preview`, same fixture                                  | 444.6 ms | 533.4 ms | 750 ms |
-| `POST /api/rules/preview`, 20,000 Games, dynamic `steamCollection` Rule  | 425.8 ms | 465.0 ms | 750 ms |
-| `GET /api/games`, 1,300 Games, page size 60                              | 8.7 ms   | 9.7 ms   | 200 ms |
-| `GET /api/steam-collections`, dynamic summaries over 1,300 Games         | 17.5 ms  | 26.9 ms  | 1.0 s  |
-| `GET /api/steam-collections/{dynamic}/games`, 1,300 Games, page size 60  | 17.0 ms  | 28.9 ms  | 200 ms |
-| `GET /api/steam-collections`, dynamic summaries over 20,000 Games        | 238.7 ms | 293.4 ms | 1.0 s  |
-| `GET /api/steam-collections/{dynamic}/games`, 20,000 Games, page size 60 | 217.6 ms | 266.1 ms | 750 ms |
-| `GET /api/smart-collections`, 20 Collections over 1,300 Games            | 34.7 ms  | 44.7 ms  | 1.0 s  |
-| Smart Collection PATCH with 100 Rules                                    | 1.7 ms   | 2.4 ms   | 300 ms |
-| Autosave PATCH round trip on loopback                                    | 5.2 ms   | 7.5 ms   | 350 ms |
+| Rule evaluator, 20,000 Games × 100 Rules                                 | 69.5 ms  | 77.6 ms  | 500 ms |
+| Rule evaluator, 20,000 Games, dynamic `steamCollection` Rule             | 8.4 ms   | 16.5 ms  | 500 ms |
+| `POST /api/rules/preview`, same fixture                                  | 513.8 ms | 541.7 ms | 750 ms |
+| `POST /api/rules/preview`, 20,000 Games, dynamic `steamCollection` Rule  | 441.0 ms | 509.9 ms | 750 ms |
+| `GET /api/games`, 1,300 Games, page size 60                              | 8.6 ms   | 9.5 ms   | 200 ms |
+| `GET /api/steam-collections`, dynamic summaries over 1,300 Games         | 22.0 ms  | 31.3 ms  | 1.0 s  |
+| `GET /api/steam-collections/{dynamic}/games`, 1,300 Games, page size 60  | 21.6 ms  | 34.4 ms  | 200 ms |
+| `GET /api/steam-collections`, dynamic summaries over 20,000 Games        | 305.7 ms | 346.6 ms | 1.0 s  |
+| `GET /api/steam-collections/{dynamic}/games`, 20,000 Games, page size 60 | 286.5 ms | 305.2 ms | 750 ms |
+| `GET /api/smart-collections`, 20 Collections over 1,300 Games            | 35.1 ms  | 45.3 ms  | 1.0 s  |
+| Smart Collection PATCH with 100 Rules                                    | 1.3 ms   | 1.9 ms   | 300 ms |
+| Autosave PATCH round trip on loopback                                    | 5.1 ms   | 8.0 ms   | 350 ms |
 | Fetch scheduler overhead per Game/source                                 | < 0.1 ms | < 0.1 ms | 5 ms   |
-| Startup to `/api/status` 200 with an existing database                   | 917.1 ms | 957.4 ms | 2.0 s  |
-| First Library page LCP after `/api/status` 200                           | 544.0 ms | 552.0 ms | 2.5 s  |
+| Startup to `/api/status` 200 with an existing database                   | 893.1 ms | 910.3 ms | 2.0 s  |
+| First Library page LCP after `/api/status` 200                           | 528.0 ms | 620.0 ms | 2.5 s  |
 
 ## Continuous integration
 

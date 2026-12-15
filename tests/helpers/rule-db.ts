@@ -162,14 +162,14 @@ export function seedWorkedLibrary(db: BetterSqlite3.Database): void {
           ? JSON.stringify({
               nFormatVersion: 2,
               strSearchText: "",
-              // Store tags (option 19 = Action) are an unapplied gap, and with no
+              // Unknown store tag option 999999 is an unapplied gap, and with no
               // supported constraint the computed membership falls back to added.
               filterGroups: [
                 { rgOptions: [], bAcceptUnion: true },
                 { rgOptions: [], bAcceptUnion: false },
                 { rgOptions: [], bAcceptUnion: false },
                 { rgOptions: [], bAcceptUnion: false },
-                { rgOptions: [19], bAcceptUnion: false },
+                { rgOptions: [999999], bAcceptUnion: false },
               ],
             })
           : null,

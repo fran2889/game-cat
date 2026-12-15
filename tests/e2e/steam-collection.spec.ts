@@ -89,6 +89,21 @@ test("a dynamic Collection pages its members and supports cold deep links", asyn
   await expect(page.locator(".results-count")).toHaveText("64 games");
 });
 
+test("a dynamic Collection matches supported Store tags with added and removed pins", async ({
+  page,
+}) => {
+  app.seedDetail(620);
+  app.seedDetail(730);
+  await page.goto(`${app.url}steam/uc-action-picks`);
+  await expect(page.getByRole("heading", { name: "Action picks" })).toBeVisible();
+  await expect(page.getByText("dynamic · best effort", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Not applied:/)).toHaveCount(0);
+  await expect(page.locator(".results-count")).toHaveText("2 games");
+  await expect(page.locator(".game-card").filter({ hasText: "Portal 2" })).toBeVisible();
+  await expect(page.locator(".game-card").filter({ hasText: "Dota 2" })).toBeVisible();
+  await expect(page.locator(".game-card").filter({ hasText: "Counter-Strike 2" })).toHaveCount(0);
+});
+
 test("an empty dynamic Collection shows the normal empty state and disclosure", async ({
   page,
 }) => {

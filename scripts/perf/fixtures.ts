@@ -204,12 +204,13 @@ export const PERF_STEAM_COLLECTIONS: readonly PerfSteamCollectionFixture[] = [
     name: "Perf Mixed Gaps",
     kind: "user",
     isDynamic: true,
-    // Supported Features (7) and Language (0) plus unapplied Deck (12), Store
-    // tags (4), Partner subscription (5), and Friends (6) criteria.
+    // Supported Features (7), Store tag Action (19), and Language (0) plus
+    // unapplied Deck (12), unknown Store tag (999999), Partner subscription
+    // (5), and Friends (6) criteria.
     filterSpec: perfFilterSpec(
       {
         2: { options: [7, 12] },
-        4: { options: [19] },
+        4: { options: [19, 999999] },
         5: { options: [4000] },
         6: { options: [12345] },
         7: { options: [0] },
@@ -234,7 +235,7 @@ export const PERF_STEAM_COLLECTIONS: readonly PerfSteamCollectionFixture[] = [
     isDynamic: true,
     // Every option is unapplied, so membership falls back to added \ removed.
     filterSpec: perfFilterSpec({
-      4: { options: [19] },
+      4: { options: [999999] },
       5: { options: [4000] },
     }),
     addedOffsets: [0, 3],

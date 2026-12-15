@@ -305,9 +305,10 @@ game-cat reads Steam Collections in v1 but never writes them.
     originally empty, or every option was ignored while `strSearchText` is empty — computed filter
     matches are empty, so membership is `added \ removed`, matching Steam's empty-filter behaviour.
   - Supported criteria are app type (system Collections), supported play-state options, features
-    derivable from stored storefront categories and controller support, language through a static
-    index map, and accessibility store categories. Store tags, partner subscription, friend
-    libraries, Steam Deck compatibility, and unmapped option IDs are unapplied gaps.
+    derivable from stored storefront categories and controller support, store tags through a
+    static Steam store tag-ID map applied to stored Tags, language through a static index map, and
+    accessibility store categories. Partner subscription, friend libraries, Steam Deck
+    compatibility, and unmapped option IDs are unapplied gaps.
 - Static Collections store their `added` membership. `removed` is preserved in the raw payload but
   ignored for static Collections, matching the Steam client. `from-tag-*` Collections are static
   snapshots.
@@ -1209,8 +1210,8 @@ server may evaluate all list items in one Library pass; it must equal
 
 For a dynamic Collection, `gameCount` is its computed Best-Effort Membership count, `isDynamic` is
 `true`, and `unappliedCriteria` lists human-readable labels for criteria groups or options that
-could not be applied (for example `["Store tags", "Friends"]`). It is `[]` when every criterion was
-applied and for static Collections.
+could not be applied (for example `["Steam Deck compatibility", "Friends"]`). It is `[]` when every
+criterion was applied and for static Collections.
 
 #### `ErrorDetail`
 
@@ -2911,8 +2912,8 @@ deletes a Steam Collection.
   `gameCount` and its member Games in the current grid/table layout.
 - A dynamic Collection shows its computed `gameCount` and the same paged member list in the current
   grid/table layout, with a `dynamic · best effort` marker. When `unappliedCriteria` is non-empty it
-  also lists them, for example `Not applied: Store tags, Friends.`; it never presents the membership
-  as exact.
+  also lists them, for example `Not applied: Steam Deck compatibility, Friends.`; it never presents
+  the membership as exact.
 - A static or dynamic Collection with no computed members shows `This Steam Collection is empty`.
 - There is no create, rename, delete, or write action for Steam Collections in v1.
 

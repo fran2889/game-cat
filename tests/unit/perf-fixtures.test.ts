@@ -59,7 +59,8 @@ describe("performance fixtures", () => {
           spec.filterGroups[2]!.rgOptions.length > 0,
       ),
     ).toBe(true);
-    // Unapplied gap groups: Store tags (4), Partner subscription (5), Friends (6), Deck (12).
+    // Supported Store tags plus unapplied gaps: unknown Store tag (999999),
+    // Partner subscription (5), Friends (6), and Deck (12).
     expect(
       specs.some(
         (spec) =>
