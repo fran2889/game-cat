@@ -195,9 +195,13 @@ export function Sidebar({ status, open, onClose, onRetryStatus }: SidebarProps) 
                 to={`/steam/${encodeURIComponent(collection.id)}`}
                 label={collection.name}
                 icon={<IconDeviceGamepad2 size={16} aria-hidden="true" />}
-                count={collection.isDynamic ? "dyn" : String(collection.gameCount ?? 0)}
+                count={String(collection.gameCount)}
                 active={location.pathname === `/steam/${encodeURIComponent(collection.id)}`}
-                title={collection.isDynamic ? `${collection.name} (dynamic)` : collection.name}
+                title={
+                  collection.isDynamic
+                    ? `${collection.name} (dynamic · best effort)`
+                    : collection.name
+                }
                 onNavigate={onClose}
               />
             ))}

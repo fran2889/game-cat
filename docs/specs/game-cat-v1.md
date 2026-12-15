@@ -64,7 +64,8 @@ Refresh keeps local and external data current without blocking the UI.
 2. Detect Steam, select one Account, require a Steam Web API key, and run the first Fetch.
 3. Maintain a Library that is the union of ownership, local installs, playtime, and Steam Collection
    membership, with an explicit Ownership status per Game.
-4. Mirror Steam Collections read-only, including static membership and dynamic Collection metadata.
+4. Mirror Steam Collections read-only, including static membership and best-effort membership for
+   dynamic Collections.
 5. Browse the Library in a cover grid or a sortable table, search by Game name, filter to installed
    Games, and page through large Libraries.
 6. Show Game detail with local state, storefront Metadata, Tags with votes, review summary, Steam
@@ -95,7 +96,8 @@ The following are explicitly out of scope for v1.
 - The v4 desktop wrapper itself; v1 only preserves the wrapper contract.
 - Publishing to the npm registry, installers, Docker images, or a service/daemon.
 - Automatic, periodic, or scheduled refreshes. v1 has one startup Fetch and user-triggered runs.
-- Evaluating dynamic Steam Collection membership.
+- Exact evaluation of every Steam client filter option for dynamic Steam Collections; v1 evaluates
+  supported options with Best-Effort Membership and ignores unsupported ones.
 - Review-bomb adjustment, review language filters, or purchase-type filters beyond the documented
   review request.
 - A per-Game error-message API. v1 exposes safe per-source errors and per-Game statuses only.
@@ -106,17 +108,17 @@ The following are explicitly out of scope for v1.
 
 ### 1.4 Sources of truth
 
-| Data                                | Source                                                                                                       | Notes                                                                                                                                                          |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ownership roster                    | Steam Web API `IPlayerService/GetOwnedGames/v1`                                                              | Requires a user Web API key and the selected Account's SteamID64. One request per ownership refresh.                                                           |
-| Installed state, install path, size | `appmanifest_<appid>.acf` in every library                                                                   | `installed` is derived from `StateFlags`, the install directory, and depot presence, per the local-library note.                                               |
-| Playtime, last played               | `localconfig.vdf`, plus `appmanifest.LastPlayed`                                                             | Minutes and Unix seconds; never stored as float hours.                                                                                                         |
-| Steam Collections                   | `userdata/<account-id>/config/cloudstorage/cloud-storage-namespace-1.json` plus the `.modified.json` overlay | Read-only mirror. If the overlay exists, merge it over the base by key, preferring the overlay entry. Dynamic Collections are opaque metadata, not membership. |
-| Tags                                | SteamSpy `appdetails`                                                                                        | Tag names with per-Game vote counts.                                                                                                                           |
-| Canonical Metadata                  | Steam storefront `appdetails`                                                                                | Name, type, developers, publishers, genres, categories, release data, Metacritic, platforms.                                                                   |
-| Review summary                      | Steam `IUserReviewsService/GetAppReviews`                                                                    | Score, tier, and counts. A third Metadata source.                                                                                                              |
-| game-cat state                      | SQLite                                                                                                       | Smart Collections, Rules, refresh history, source health, Account binding.                                                                                     |
-| Configuration and secret            | `config.json` or environment                                                                                 | The Steam Web API key never enters SQLite, API responses, logs, or backups.                                                                                    |
+| Data                                | Source                                                                                                       | Notes                                                                                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ownership roster                    | Steam Web API `IPlayerService/GetOwnedGames/v1`                                                              | Requires a user Web API key and the selected Account's SteamID64. One request per ownership refresh.                                                                                            |
+| Installed state, install path, size | `appmanifest_<appid>.acf` in every library                                                                   | `installed` is derived from `StateFlags`, the install directory, and depot presence, per the local-library note.                                                                                |
+| Playtime, last played               | `localconfig.vdf`, plus `appmanifest.LastPlayed`                                                             | Minutes and Unix seconds; never stored as float hours.                                                                                                                                          |
+| Steam Collections                   | `userdata/<account-id>/config/cloudstorage/cloud-storage-namespace-1.json` plus the `.modified.json` overlay | Read-only mirror. If the overlay exists, merge it over the base by key, preferring the overlay entry. Dynamic Collections use Best-Effort Membership computed from the filter and raw payloads. |
+| Tags                                | SteamSpy `appdetails`                                                                                        | Tag names with per-Game vote counts.                                                                                                                                                            |
+| Canonical Metadata                  | Steam storefront `appdetails`                                                                                | Name, type, developers, publishers, genres, categories, release data, Metacritic, platforms.                                                                                                    |
+| Review summary                      | Steam `IUserReviewsService/GetAppReviews`                                                                    | Score, tier, and counts. A third Metadata source.                                                                                                                                               |
+| game-cat state                      | SQLite                                                                                                       | Smart Collections, Rules, refresh history, source health, Account binding.                                                                                                                      |
+| Configuration and secret            | `config.json` or environment                                                                                 | The Steam Web API key never enters SQLite, API responses, logs, or backups.                                                                                                                     |
 
 ### 1.5 Architecture
 
@@ -159,27 +161,27 @@ The contract is implementable in vertical slices. Each slice ends with its accep
 
 These were left open by earlier tickets. They are normative for v1.
 
-| Topic                     | Decision                                                                                                                                                                                                                                                                    |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Library layout default    | Grid. The user can switch to table from the toolbar or table header controls.                                                                                                                                                                                               |
-| Layout persistence        | The choice is stored in browser `localStorage` per view kind (`library`, `installed`, `steam`) under `game-cat.layout.v1.<viewKind>`. It is a client preference, not server state. The Smart Collection editor preview is always grid, and `/smart/*` has no layout switch. |
-| Selection scope           | Selection is per view kind (`library`, `installed`, `smart`, `steam`). Each view keeps its own set for the session; switching views never merges sets.                                                                                                                      |
-| Large Library rendering   | Server-side pagination at 60 Games per page. The client does not virtualize or render the full Library. Page controls replace infinite scrolling.                                                                                                                           |
-| Autosave                  | A new Smart Collection is created by an explicit Save. After that, name and Rule edits autosave 600 ms after the last change. One save is in flight at a time; newer edits coalesce into the next save. No undo in v1.                                                      |
-| Autosave failure          | Retry after 2 s, 5 s, and 15 s. Keep local edits, show `Save failed`, and offer Retry. Block navigation with a confirmation while the save is failed.                                                                                                                       |
-| Save conflicts            | Last-write-wins. v1 is single-user and has no ETag/version field.                                                                                                                                                                                                           |
-| Refresh-errors view       | A separate route, `/errors`, linked from the refresh banner. It lists one row per source with status, timestamps, retry deadline, safe last error, affected and pending Game counts, and actions.                                                                           |
-| Per-Game error text       | Not exposed. The API exposes per-Game statuses and per-source `lastError`; raw upstream bodies and per-Game error strings stay server-side.                                                                                                                                 |
-| Launch                    | Enabled only when `installed === true`. Opens `steam://rungameid/<appId>`. v1 cannot detect a launch failure; it shows an "Opening Steam" toast and never writes Steam files.                                                                                               |
-| Non-game Library entries  | Shown in the Library by default. `storefrontType` is a Rule Field, so DLC, demos, tools, and soundtracks can be filtered without being silently hidden.                                                                                                                     |
-| Table header sorting      | Table headers sort Game (`name`), Playtime, Last played, and Released (`releaseYear`). The toolbar sort control still exposes the full `/api/games` whitelist, including Metacritic and App ID. Installed, Review, and Tags headers are not sortable in v1.                 |
-| Dynamic Steam Collections | Never evaluated and never counted. The UI labels them `dynamic` and explains that Steam computes their membership.                                                                                                                                                          |
-| Library search scope      | Game name only. Tags, Genres, developers, and playtime belong in Rules. FTS5 is deferred.                                                                                                                                                                                   |
-| New from selection limit  | Disabled with an explanation when the selection is empty or larger than 1,000, because the `game` Rule accepts 1-1,000 App IDs.                                                                                                                                             |
-| Empty Rules copy          | `No rules. This matches all N games. Add a rule to narrow it.`                                                                                                                                                                                                              |
-| No matches copy           | `No games match these rules. An OR rule widens the result; a NOT rule removes games.`                                                                                                                                                                                       |
-| NOT copy                  | `NOT removes matching games. It does not require the field to have a value.`                                                                                                                                                                                                |
-| Metadata source wording   | "Metadata", never "Enrichment". "Fetch" and "Full Refresh" are Refresh modes.                                                                                                                                                                                               |
+| Topic                     | Decision                                                                                                                                                                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Library layout default    | Grid. The user can switch to table from the toolbar or table header controls.                                                                                                                                                                                                              |
+| Layout persistence        | The choice is stored in browser `localStorage` per view kind (`library`, `installed`, `steam`) under `game-cat.layout.v1.<viewKind>`. It is a client preference, not server state. The Smart Collection editor preview is always grid, and `/smart/*` has no layout switch.                |
+| Selection scope           | Selection is per view kind (`library`, `installed`, `smart`, `steam`). Each view keeps its own set for the session; switching views never merges sets.                                                                                                                                     |
+| Large Library rendering   | Server-side pagination at 60 Games per page. The client does not virtualize or render the full Library. Page controls replace infinite scrolling.                                                                                                                                          |
+| Autosave                  | A new Smart Collection is created by an explicit Save. After that, name and Rule edits autosave 600 ms after the last change. One save is in flight at a time; newer edits coalesce into the next save. No undo in v1.                                                                     |
+| Autosave failure          | Retry after 2 s, 5 s, and 15 s. Keep local edits, show `Save failed`, and offer Retry. Block navigation with a confirmation while the save is failed.                                                                                                                                      |
+| Save conflicts            | Last-write-wins. v1 is single-user and has no ETag/version field.                                                                                                                                                                                                                          |
+| Refresh-errors view       | A separate route, `/errors`, linked from the refresh banner. It lists one row per source with status, timestamps, retry deadline, safe last error, affected and pending Game counts, and actions.                                                                                          |
+| Per-Game error text       | Not exposed. The API exposes per-Game statuses and per-source `lastError`; raw upstream bodies and per-Game error strings stay server-side.                                                                                                                                                |
+| Launch                    | Enabled only when `installed === true`. Opens `steam://rungameid/<appId>`. v1 cannot detect a launch failure; it shows an "Opening Steam" toast and never writes Steam files.                                                                                                              |
+| Non-game Library entries  | Shown in the Library by default. `storefrontType` is a Rule Field, so DLC, demos, tools, and soundtracks can be filtered without being silently hidden.                                                                                                                                    |
+| Table header sorting      | Table headers sort Game (`name`), Playtime, Last played, and Released (`releaseYear`). The toolbar sort control still exposes the full `/api/games` whitelist, including Metacritic and App ID. Installed, Review, and Tags headers are not sortable in v1.                                |
+| Dynamic Steam Collections | Evaluated at read time with Best-Effort Membership ([§2.4](#24-steam-collections)): supported criteria are applied, unsupported ones ignored, missing data is false, and `added`/`removed` precedence applies. The UI marks them `dynamic · best effort` and discloses unapplied criteria. |
+| Library search scope      | Game name only. Tags, Genres, developers, and playtime belong in Rules. FTS5 is deferred.                                                                                                                                                                                                  |
+| New from selection limit  | Disabled with an explanation when the selection is empty or larger than 1,000, because the `game` Rule accepts 1-1,000 App IDs.                                                                                                                                                            |
+| Empty Rules copy          | `No rules. This matches all N games. Add a rule to narrow it.`                                                                                                                                                                                                                             |
+| No matches copy           | `No games match these rules. An OR rule widens the result; a NOT rule removes games.`                                                                                                                                                                                                      |
+| NOT copy                  | `NOT removes matching games. It does not require the field to have a value.`                                                                                                                                                                                                               |
+| Metadata source wording   | "Metadata", never "Enrichment". "Fetch" and "Full Refresh" are Refresh modes.                                                                                                                                                                                                              |
 
 ## 2. Domain model
 
@@ -288,16 +290,34 @@ game-cat reads Steam Collections in v1 but never writes them.
 - `kind` is derived from the ID: `favorite`, `hidden`, `uc-*` → `user`, `from-tag-*` → `tag`,
   `type-*` → `system`, everything else → `other`.
 - A Collection is dynamic when its stored inner object has a valid `filterSpec` with
-  `nFormatVersion: 2`. Dynamic Collections have no membership rows; their `added` array is manual
-  pins, not membership.
+  `nFormatVersion: 2`. A Dynamic Steam Collection's membership is not stored by Steam. Its
+  `filterSpec` is a fixed, flat set of criterion groups; each group is AND or OR over Steam option
+  IDs, groups are ANDed, and non-empty `strSearchText` adds a name/App ID substring constraint. The
+  persisted contract is `(filter matches ∪ added) \ removed`, where `added` holds manual pins and
+  `removed` holds manual exclusions.
+- game-cat computes a dynamic Collection's **Best-Effort Membership** at read time:
+  - Apply every supported criterion using Steam's group combinator. Ignore unsupported options; a
+    group's remaining supported options still use that group's AND/OR combinator. Never skip a group
+    merely because one of its options is unsupported.
+  - Missing per-Game Metadata makes a supported predicate false.
+  - Apply non-empty `strSearchText` as a normalized substring over Game name and App ID.
+  - Apply `(filter matches ∪ added) \ removed`. If no applicable constraint remains — the filter was
+    originally empty, or every option was ignored while `strSearchText` is empty — computed filter
+    matches are empty, so membership is `added \ removed`, matching Steam's empty-filter behaviour.
+  - Supported criteria are app type (system Collections), supported play-state options, features
+    derivable from stored storefront categories and controller support, store tags through a
+    static Steam store tag-ID map applied to stored Tags, language through a static index map, and
+    accessibility store categories. Partner subscription, friend libraries, Steam Deck
+    compatibility, and unmapped option IDs are unapplied gaps.
 - Static Collections store their `added` membership. `removed` is preserved in the raw payload but
   ignored for static Collections, matching the Steam client. `from-tag-*` Collections are static
   snapshots.
 - Steam Collection names are not unique; there is no unique constraint. Steam Collection names and
   Smart Collection names are separate namespaces; a collision is allowed and the UI distinguishes
   them by type.
-- Dynamic Collections are visible in the sidebar and detail surfaces but never contribute to Rule
-  matching and have `gameCount: null`.
+- Dynamic Collections are visible in the sidebar and detail surfaces with their computed
+  `gameCount`, contribute to `steamCollection` Rule matching through the same Best-Effort Membership,
+  and are never materialized into membership rows.
 
 ### 2.5 Smart Collections and Rules
 
@@ -886,7 +906,9 @@ the database is unbound and the first account-scoped Refresh claims it. `bound_a
 - `id` is Steam's own key suffix. `kind` is derived from the ID ([§2.4](#24-steam-collections)).
 - `is_dynamic` is `1` when the stored inner object has a valid `filterSpec` with
   `nFormatVersion: 2`. Dynamic Collections have no rows in `steam_collection_games`.
-- `raw_value_json` preserves `added`, `removed`, and any `filterSpec` for diagnostics.
+- `raw_value_json` preserves `added`, `removed`, and any `filterSpec`; `added` and `removed` are
+  read as manual pins and exclusions for Best-Effort Membership, and `filter_spec_json` drives its
+  filter evaluation.
 - Static Collections store their `added` membership. `removed` is preserved but ignored, matching the
   Steam client. `from-tag-*` Collections are static snapshots.
 - Steam Collection names are not unique; do not add a unique constraint.
@@ -971,15 +993,16 @@ the database is unbound and the first account-scoped Refresh claims it. `bound_a
 | Genre, category, developer, and publisher pickers  | `storefront_appdetails` JSON arrays                             | Distinct values and `gameCount`                        |
 | Steam Collection metadata and static membership    | `steam_collections`, `steam_collection_games`                   | Static `gameCount`                                     |
 | Steam Collection dynamic flag                      | `steam_collections.is_dynamic`                                  | — (derived from `filter_spec_json` at import)          |
+| Dynamic Steam Collection membership                | —                                                               | Best-Effort Membership ([§2.4](#24-steam-collections)) |
 | Smart Collection names and ordered Rules           | `smart_collections`, `rules`                                    | —                                                      |
 | Smart Collection membership                        | —                                                               | Rule evaluation ([§5](#5-rule-grammar-and-evaluation)) |
 | Rule preview                                       | —                                                               | Rule evaluation                                        |
 | Library/installed/Metadata counts                  | —                                                               | `GET /api/status` aggregates                           |
 | Playtime in hours                                  | —                                                               | UI formatting only                                     |
-| Dynamic Steam Collection membership                | —                                                               | Never computed in v1                                   |
 
-`filter_spec_json`, raw payloads, `retry_after_at`, and `stats_json` are retained for diagnostics and
-forward compatibility. No v1 read path depends on their contents beyond the documented fields.
+`filter_spec_json` drives Best-Effort Membership; raw storefront and SteamSpy payloads also supply
+language, feature, and category inputs for it. `retry_after_at` and `stats_json` are retained for
+diagnostics and forward compatibility.
 
 ## 4. HTTP API
 
@@ -1119,8 +1142,9 @@ per-Game source statuses so a client can find Games that need a targeted Refresh
 
 - `GameDetail` replaces `GameSummary.tags` with the full Tag list.
 - `tags` is sorted by `votes` descending, then `name` ascending.
-- `steamCollections` contains static Steam Collections only. Dynamic Collections are discovered
-  through `GET /api/steam-collections`.
+- `steamCollections` contains static Steam Collections and dynamic Steam Collections whose
+  Best-Effort Membership includes the Game. Dynamic Collections are also discovered through
+  `GET /api/steam-collections`.
 - `metadata` reports per-source status and fetch timestamps but never raw payloads or error text.
 
 #### `Rule`
@@ -1179,11 +1203,15 @@ server may evaluate all list items in one Library pass; it must equal
   "name": "Indie",
   "kind": "tag",
   "isDynamic": false,
-  "gameCount": 84
+  "gameCount": 84,
+  "unappliedCriteria": []
 }
 ```
 
-For a dynamic Collection, `gameCount` is `null` and `isDynamic` is `true`.
+For a dynamic Collection, `gameCount` is its computed Best-Effort Membership count, `isDynamic` is
+`true`, and `unappliedCriteria` lists human-readable labels for criteria groups or options that
+could not be applied (for example `["Steam Deck compatibility", "Friends"]`). It is `[]` when every
+criterion was applied and for static Collections.
 
 #### `ErrorDetail`
 
@@ -1594,9 +1622,10 @@ or `404 NOT_FOUND` for an unknown Collection.
 
 - A static Collection returns its `steam_collection_games` members, sorted and paged like the
   Library. `meta.dynamic` is `false`.
-- A dynamic Collection returns `data: []` with `totalItems: 0` and `meta.dynamic: true`; it has no
-  stored membership. The detail summary already reports `isDynamic: true` and `gameCount: null`.
-- An empty static Collection returns `200`, `data: []`, and `totalItems: 0`.
+- A dynamic Collection returns its Best-Effort Membership members, sorted and paged like the Library,
+  with `meta.dynamic: true`. Its summary `gameCount` equals `pagination.totalItems` when data has not
+  changed; it has no stored membership.
+- An empty static or dynamic Collection returns `200`, `data: []`, and `totalItems: 0`.
 
 #### `POST /api/rules/preview`
 
@@ -1873,7 +1902,7 @@ no-referrer`. Send `X-Content-Type-Options: nosniff` on every response. The CSP 
 | Matching                  | Text and enum values use the shared `name_key` normalization. `is` and `has` are exact after normalization; `contains` is a normalized substring. List values are not accepted for multi-valued Fields. |
 | Numbers                   | Playtime, years, scores, and counts use `lt`, `lte`, `gt`, and `gte` only. No numeric `is`.                                                                                                             |
 | Last Played               | A UTC date value (`YYYY-MM-DD`); no `is`, no relative windows, and no clock-dependent Field in v1.                                                                                                      |
-| Steam Collection Field    | The value is a Steam Collection ID. Only static membership matches; dynamic and unknown IDs never match.                                                                                                |
+| Steam Collection Field    | The value is a Steam Collection ID. Static membership and dynamic Best-Effort Membership match; unknown IDs never match.                                                                                |
 | Game Field                | Field `game`, operator `in`, a list of 1-1000 unique positive App IDs. Unknown App IDs are allowed and never match.                                                                                     |
 | Validation                | Field and Operator IDs are strict. Vocabulary values (Tag, Genre, Developer, and so on) are free text and may match nothing. Unknown `storefrontType` and `reviewTier` labels are accepted.             |
 | Evaluation implementation | A pure, deterministic evaluator over the current Library. It may run in memory or compile to SQL, but the semantics below are the contract.                                                             |
@@ -2034,10 +2063,10 @@ appropriate. This is deliberate: the only list-valued Field in v1 is `game`.
 - `category` is the Storefront Category, not a Steam Collection.
 - `steamCollection` value is the Steam Collection **ID** (`favorite`, `hidden`, `uc-...`,
   `from-tag-...`, and so on), not its name. Steam Collection names are not unique and can be renamed.
-  Static membership only: Favorites and Hidden are static and match; `from-tag-*` snapshots are static
-  and match; dynamic `filterSpec` Collections have no membership rows and never match. An unknown or
-  deleted ID also never matches. The value ID is not validated against the current mirror, so a Rule
-  can be saved before the first Steam scan.
+  Favorites, Hidden, and `from-tag-*` snapshots are static and match by static membership; dynamic
+  `filterSpec` Collections match through Best-Effort Membership ([§2.4](#24-steam-collections)). An
+  unknown or deleted ID never matches. The value ID is not validated against the current mirror, so
+  a Rule can be saved before the first Steam scan.
 
 #### 5.4.4 The Game Field
 
@@ -2205,7 +2234,7 @@ Validation happens at the HTTP boundary for `POST /api/rules/preview`, `POST /ap
 | `ownershipStatus` does not normalize to `owned`, `local_only`, or `unknown`         | `422 VALIDATION_ERROR` at `rules.N.value`    |
 | `platform` does not normalize to `windows`, `mac`, or `linux`                       | `422 VALIDATION_ERROR` at `rules.N.value`    |
 | Unknown Tag, Genre, Category, Developer, Publisher, Storefront Type, or Review Tier | allowed; the Rule matches nothing            |
-| Unknown or dynamic `steamCollection` ID                                             | allowed; the Rule matches nothing            |
+| Unknown `steamCollection` ID                                                        | allowed; the Rule matches nothing            |
 | Duplicate Rules                                                                     | allowed                                      |
 | Empty Rules array                                                                   | allowed; matches every Game                  |
 | More than 100 Rules                                                                 | `422 VALIDATION_ERROR` at `rules`            |
@@ -2230,7 +2259,8 @@ layer; the API owns this validation.
 
 The fixture is a small Library with static Favorites and Hidden Collections, several static user
 Collections, one dynamic user Collection, and one unknown Collection ID. `uc-dynamic` has no
-membership rows; `uc-missing` does not exist.
+membership rows and a filterSpec containing only an unsupported criterion, so its Best-Effort
+Membership is empty; `uc-missing` does not exist.
 
 Local and Ownership data:
 
@@ -2296,7 +2326,7 @@ matches are ascending `appId`.
 | 21  | `AND game in [620, 4000]`                                                      | 620, 4000                         | Hand-picked list                          |
 | 22  | `NOT game in [620]`                                                            | 10, 570, 700, 800, 999, 4000      | Negated hand-picked list                  |
 | 23  | `AND steamCollection has "favorite"`                                           | 10, 620                           | Static Steam Collection by ID             |
-| 24  | `AND steamCollection has "uc-dynamic"`                                         | none                              | Dynamic Collection never matches          |
+| 24  | `AND steamCollection has "uc-dynamic"`                                         | none                              | Dynamic with no applicable criteria empty |
 | 25  | `AND steamCollection has "uc-missing"`                                         | none                              | Unknown Collection never matches          |
 | 26  | `AND genre has "action"`                                                       | 10, 570, 620, 700                 | Multi-valued membership, case-insensitive |
 | 27  | `AND platform has "linux"`                                                     | 10, 570, 620, 4000                | Multi-valued platform                     |
@@ -2592,7 +2622,8 @@ guard and the run record.
 7. Replace the Steam Collection mirror only when the cloud-storage base and overlay were read
    successfully: upsert Collections, replace static membership, delete Collections that no longer
    exist, and recompute/clear source bit 8 for every Game. If they were unreadable, preserve the mirror
-   and bit 8. Dynamic Collections get metadata only.
+   and bit 8. Dynamic Collections store metadata only; their Best-Effort Membership is computed at
+   read time.
 8. Update `refresh_runs` and `source_state`. A fully successful scan is `ok`; a partial scan updates
    what it read and marks the scan `partial`; a failed or unavailable scan leaves all prior values and
    the mirror intact and marks the scan `failed`.
@@ -2806,7 +2837,8 @@ There are no nested groups. Prefixes are global, and the editor must not imply r
   value.
 - Value controls: boolean toggle for `installed`; enum select for `ownershipStatus`; a platform select
   for `windows`, `mac`, and `linux` that emits one `has` Rule per selected platform; Collection select
-  for `steamCollection` with dynamic Collections disabled and labelled `dynamic`; date input for
+  for `steamCollection` including static and dynamic Collections, with dynamic Collections labelled
+  `dynamic` and matching through Best-Effort Membership; date input for
   `lastPlayed`; hours input for `playtime` (converted to integer minutes); number/score inputs for
   numeric Fields; text or datalist input for text Fields; a game picker for `game` with search,
   checkboxes, chips, and Use selection.
@@ -2878,10 +2910,11 @@ deletes a Steam Collection.
 - The route cold-loads `GET /api/steam-collections/{id}` for the summary and
   `GET /api/steam-collections/{id}/games` for the paged members. A static Collection shows its
   `gameCount` and its member Games in the current grid/table layout.
-- A dynamic Collection shows `dynamic` instead of a count and a view explaining:
-  `Steam computes this Collection's membership. game-cat treats dynamic Collections as opaque metadata in v1.` It has no member list and never produces matches for the `steamCollection` Rule Field.
-- A static Collection with no members shows `This Steam Collection is empty` and says Steam returned
-  no static members.
+- A dynamic Collection shows its computed `gameCount` and the same paged member list in the current
+  grid/table layout, with a `dynamic · best effort` marker. When `unappliedCriteria` is non-empty it
+  also lists them, for example `Not applied: Steam Deck compatibility, Friends.`; it never presents
+  the membership as exact.
+- A static or dynamic Collection with no computed members shows `This Steam Collection is empty`.
 - There is no create, rename, delete, or write action for Steam Collections in v1.
 
 ### 7.6 Game detail and Launch
@@ -2981,27 +3014,27 @@ fetch timestamps, and counts.
 
 ### 7.8 States and copy
 
-| State                         | What the user sees                                                                                           | Action                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
-| Initial load                  | Skeleton grid with `aria-busy="true"`                                                                        | None                                    |
-| First run, no key             | Onboarding, key required                                                                                     | Save key and scan                       |
-| Steam not found               | Empty Library with the configured path, install/start guidance, Change Steam folder                          | Change folder, Scan again               |
-| No Account selected           | Library still shows local data; `no_account` warning                                                         | Open account picker                     |
-| Ambiguous Account selection   | Warning: several Accounts found; newest `Timestamp` preselected                                              | Choose Account                          |
-| Empty Library                 | `No games found.` Explanation of moved libraries, Flatpak paths, or a fresh install; Steam root path         | Scan again, Change Steam folder         |
-| No search results             | `No games match "<query>". Search looks at game names only. Tags, genres, and playtime belong in Rules.`     | Clear search                            |
-| No Rule matches               | `No games match these rules. An OR rule widens the result; a NOT rule removes games.`                        | Remove last rule, Add an OR tag rule    |
-| Empty static Steam Collection | `This Steam Collection is empty.`                                                                            | None                                    |
-| Dynamic Steam Collection      | `Steam computes this Collection's membership. game-cat treats dynamic Collections as opaque metadata in v1.` | None                                    |
-| Metadata Refresh running      | Banner with progress; Library usable                                                                         | View refresh errors                     |
-| Metadata source interrupted   | `/errors` shows `partial`; when no data was read, `The Refresh run stopped before this source finished.`     | View refresh errors                     |
-| Ownership invalid key         | `Ownership incomplete`; owned/local-only/unknown counts                                                      | View refresh errors, Fix API key, Retry |
-| Fetch partial                 | Banner with the run error or `Fetch finished with some work incomplete.`                                     | View refresh errors, Retry              |
-| Fetch failed                  | Banner with the run error                                                                                    | View refresh errors, Retry              |
-| Save failed                   | `Save failed` in the rail header; edits retained                                                             | Retry, Keep editing                     |
-| Server disconnected           | `Cannot reach game-cat. Is the server still running?` with the last known data where possible                | Retry connection                        |
-| Unknown route or Game         | `Not found` with a link back to the Library                                                                  | Back to Library                         |
-| Metadata missing              | Game detail shows `No tags yet`, `Not available on the store`, or `Reviews unavailable`                      | Fetch, Refresh selected                 |
+| State                       | What the user sees                                                                                         | Action                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Initial load                | Skeleton grid with `aria-busy="true"`                                                                      | None                                    |
+| First run, no key           | Onboarding, key required                                                                                   | Save key and scan                       |
+| Steam not found             | Empty Library with the configured path, install/start guidance, Change Steam folder                        | Change folder, Scan again               |
+| No Account selected         | Library still shows local data; `no_account` warning                                                       | Open account picker                     |
+| Ambiguous Account selection | Warning: several Accounts found; newest `Timestamp` preselected                                            | Choose Account                          |
+| Empty Library               | `No games found.` Explanation of moved libraries, Flatpak paths, or a fresh install; Steam root path       | Scan again, Change Steam folder         |
+| No search results           | `No games match "<query>". Search looks at game names only. Tags, genres, and playtime belong in Rules.`   | Clear search                            |
+| No Rule matches             | `No games match these rules. An OR rule widens the result; a NOT rule removes games.`                      | Remove last rule, Add an OR tag rule    |
+| Empty Steam Collection      | `This Steam Collection is empty.`                                                                          | None                                    |
+| Dynamic Steam Collection    | Member list with `dynamic · best effort` marker; `Not applied: …` lists criteria that could not be applied | None                                    |
+| Metadata Refresh running    | Banner with progress; Library usable                                                                       | View refresh errors                     |
+| Metadata source interrupted | `/errors` shows `partial`; when no data was read, `The Refresh run stopped before this source finished.`   | View refresh errors                     |
+| Ownership invalid key       | `Ownership incomplete`; owned/local-only/unknown counts                                                    | View refresh errors, Fix API key, Retry |
+| Fetch partial               | Banner with the run error or `Fetch finished with some work incomplete.`                                   | View refresh errors, Retry              |
+| Fetch failed                | Banner with the run error                                                                                  | View refresh errors, Retry              |
+| Save failed                 | `Save failed` in the rail header; edits retained                                                           | Retry, Keep editing                     |
+| Server disconnected         | `Cannot reach game-cat. Is the server still running?` with the last known data where possible              | Retry connection                        |
+| Unknown route or Game       | `Not found` with a link back to the Library                                                                | Back to Library                         |
+| Metadata missing            | Game detail shows `No tags yet`, `Not available on the store`, or `Reviews unavailable`                    | Fetch, Refresh selected                 |
 
 ### 7.9 Accessibility and responsiveness
 
@@ -3556,8 +3589,9 @@ issues, PRs, and test names.
       a second storefront or ownership fetch with a different name replaces the source's own prior
       name; every name change recomputes `name_key`.
 - [ ] `AC-L13` A static Steam Collection stores its `added` membership and ignores `removed`; a
-      dynamic Collection stores `isDynamic = true`, `filterSpec` metadata, and no membership rows; an
-      overlay entry wins over the base entry by key.
+      dynamic Collection stores `isDynamic = true`, `filterSpec` metadata, and no membership rows,
+      and its Best-Effort Membership is computed at read time; an overlay entry wins over the base
+      entry by key.
 - [ ] `AC-L14` A failed or unavailable local scan leaves the Steam Collection mirror and all prior
       local values unchanged; a partial scan updates only readable evidence, preserves unread evidence
       and the mirror when cloudstorage is unreadable, and deletes no rows.
@@ -3654,8 +3688,8 @@ issues, PRs, and test names.
       matching; Steam Collection IDs are case-sensitive and not normalized.
 - [ ] `AC-R6` `game in` accepts 1-1,000 unique positive App IDs and rejects duplicates, empty arrays,
       non-integers, zero, and negative values.
-- [ ] `AC-R7` `steamCollection has` matches static membership by ID and never matches a dynamic or
-      unknown ID.
+- [ ] `AC-R7` `steamCollection has` matches static membership by ID and Best-Effort Membership for
+      dynamic Collections, and never matches an unknown ID.
 - [ ] `AC-R8` `lastPlayed` compares UTC dates, uses only range Operators, and returns false for
       `null`.
 - [ ] `AC-R9` `reviewScore`, `reviewTier`, and `reviewCount` follow the review rules, including a known
@@ -3670,6 +3704,10 @@ issues, PRs, and test names.
       return the same result and perform no database write, network call, or clock read.
 - [ ] `AC-R14` Pagination is stable; Game lists use `appId ASC` as the final tiebreaker and `null`
       values sort last.
+- [ ] `AC-R15` Best-Effort Membership applies supported options within each criterion group using
+      that group's AND/OR combinator, ignores unsupported options, treats missing Game data as
+      false, applies `strSearchText` and `(matches ∪ added) \ removed`, and falls back to
+      `added \ removed` when no applicable constraints remain.
 
 ### 9.5 HTTP API
 
@@ -3725,10 +3763,11 @@ issues, PRs, and test names.
       the latest successful scan, ownership, or Metadata completion, or `null`.
 - [ ] `AC-A24` `GameSummary` returns up to three Tags sorted by votes descending then name ascending;
       a Game with no Tags returns `[]`; `GameDetail` returns the full Tag set.
-- [ ] `AC-A25` `GET /api/steam-collections/{id}` returns the summary or `404`; its `/games` endpoint
-      returns paged static members with `meta.dynamic = false`, an empty static Collection with
-      `totalItems: 0`, and a dynamic Collection with `data: []`, `totalItems: 0`, and
-      `meta.dynamic = true`.
+- [ ] `AC-A25` `GET /api/steam-collections/{id}` returns the summary or `404`, including
+      `unappliedCriteria`; its `/games` endpoint returns paged static members with
+      `meta.dynamic = false`, an empty static Collection with `totalItems: 0`, and a dynamic
+      Collection with paged Best-Effort Membership members, `meta.dynamic = true`, and a summary
+      `gameCount` equal to `pagination.totalItems`.
 - [ ] `AC-A26` `GET /api/smart-collections` list items include `matchCount`, equal to the saved
       Collection's `/{id}/games` `pagination.totalItems` with unchanged data; the sidebar renders that
       count without an N+1 request per Collection.
@@ -3805,8 +3844,9 @@ issues, PRs, and test names.
       for confirmation before navigation.
 - [ ] `AC-U12` Delete asks for confirmation, removes the Collection, and treats `404` as success.
 - [ ] `AC-U13` Steam Collections are read-only; a static Collection with members renders its count and
-      paged member Games; a static empty Collection shows the empty state; a dynamic Collection shows
-      `dynamic`, no count, and the explanatory state.
+      paged member Games; an empty Collection shows the empty state; a dynamic Collection renders its
+      computed count, paged Best-Effort Membership members, the `dynamic · best effort` marker, and
+      its unapplied criteria when present.
 - [ ] `AC-U14` Game detail shows the documented fields and status copy; Launch is enabled only for
       installed Games, opens `steam://rungameid/<appId>`, shows the `Opening Steam…` toast, performs no
       Steam write, and produces no unhandled rejection on click. A missing protocol handler cannot be
@@ -3821,9 +3861,9 @@ issues, PRs, and test names.
       separately and never counted as affected; the displayed affected count matches the Select
       affected selection; per-Game error text is absent.
 - [ ] `AC-U17` Every state in [§7.8](#78-states-and-copy) renders the documented copy and action,
-      including first run, loading, empty Library, no search results, no Rule matches, empty/dynamic
-      Steam Collection, Refresh running, ownership error, partial/failed run, save failure,
-      disconnected server, and unknown route.
+      including first run, loading, empty Library, no search results, no Rule matches, empty and
+      dynamic best-effort Steam Collections, Refresh running, ownership error, partial/failed run,
+      save failure, disconnected server, and unknown route.
 - [ ] `AC-U18` Keyboard shortcuts and focus behavior work; dialogs trap and restore focus; live
       regions announce progress and match counts; axe reports zero serious or critical violations on
       all listed screens.
@@ -3905,8 +3945,8 @@ key, `AccountName`, or a real user path.
 
 1. **Unit.**
    - Name normalization, release-date parsing, UTC date conversion, and review-score rounding.
-   - VDF/ACF/cloudstorage parsers, overlay merge, static/dynamic Collection classification, and the
-     failure matrix.
+   - VDF/ACF/cloudstorage parsers, overlay merge, static/dynamic Collection classification,
+     Best-Effort Membership evaluation, and the failure matrix.
    - Rule validator and evaluator, including all 36 worked cases, missing values, and the Field/
      Operator matrix.
    - Config precedence and validation; URL and log redaction.
@@ -3931,7 +3971,8 @@ key, `AccountName`, or a real user path.
      no matches, and name conflict.
    - Runtime banner, partial/failed run, `/errors`, Fetch now, Select affected, Refresh selected, and
      the 5,000 cap.
-   - Steam Collection static/dynamic, Launch enabled/disabled, disconnected server, and unknown route.
+   - Steam Collection static and best-effort dynamic, Launch enabled/disabled, disconnected server,
+     and unknown route.
    - Accessibility: axe on every primary screen, keyboard-only job, focus trap, `aria-sort`, live
      regions, and 390 px.
 5. **Performance.** See [§10.5](#105-performance-tests).
@@ -3959,17 +4000,23 @@ checklist and is not marked done until that checklist is recorded.
 
 The reference machine is 4 vCPU, 8 GB RAM, local SSD, Node 24. Budgets are p95 unless stated.
 
-| Path                                                      | Budget |
-| --------------------------------------------------------- | ------ |
-| Rule evaluator, 20,000 Games x 100 Rules                  | 500 ms |
-| `POST /api/rules/preview`, 20,000 Games x 100 Rules       | 750 ms |
-| `GET /api/games`, 1,300 Games, page size 60               | 200 ms |
-| `GET /api/smart-collections`, 20 Collections, 1,300 Games | 1.0 s  |
-| Smart Collection PATCH with 100 Rules                     | 300 ms |
-| Autosave PATCH round trip on loopback                     | 350 ms |
-| First Library page LCP after `/api/status` is 200         | 2.5 s  |
-| Startup to `/api/status` 200 with an existing DB          | 2.0 s  |
-| Fetch scheduler overhead per Game/source                  | 5 ms   |
+| Path                                                                     | Budget |
+| ------------------------------------------------------------------------ | ------ |
+| Rule evaluator, 20,000 Games x 100 Rules                                 | 500 ms |
+| Rule evaluator, 20,000 Games, dynamic `steamCollection` Rule             | 500 ms |
+| `POST /api/rules/preview`, 20,000 Games x 100 Rules                      | 750 ms |
+| `POST /api/rules/preview`, 20,000 Games, dynamic `steamCollection` Rule  | 750 ms |
+| `GET /api/games`, 1,300 Games, page size 60                              | 200 ms |
+| `GET /api/steam-collections`, dynamic summaries over 1,300 Games         | 1.0 s  |
+| `GET /api/steam-collections/{dynamic}/games`, 1,300 Games, page size 60  | 200 ms |
+| `GET /api/steam-collections`, dynamic summaries over 20,000 Games        | 1.0 s  |
+| `GET /api/steam-collections/{dynamic}/games`, 20,000 Games, page size 60 | 750 ms |
+| `GET /api/smart-collections`, 20 Collections, 1,300 Games                | 1.0 s  |
+| Smart Collection PATCH with 100 Rules                                    | 300 ms |
+| Autosave PATCH round trip on loopback                                    | 350 ms |
+| First Library page LCP after `/api/status` is 200                        | 2.5 s  |
+| Startup to `/api/status` 200 with an existing DB                         | 2.0 s  |
+| Fetch scheduler overhead per Game/source                                 | 5 ms   |
 
 The evaluator budget is deliberately conservative; the reference implementation is in memory. If it
 fails, the mitigation is SQL compilation or a cached membership table, but v1 must first prove the
@@ -4037,7 +4084,7 @@ No item below blocks implementation. Each has a mitigation or a release gate.
 | Port 4780 collision                       | A busy port is an explicit error, not an automatic fallback.                                                                                                                            | Print the override and exit `PORT_IN_USE`. Users choose another port; the v4 wrapper uses `port: 0`.                                                                                                                                                               |
 | Browser auto-open failure                 | Headless and remote sessions cannot open a browser.                                                                                                                                     | Always print the URL; a failed open is non-fatal and logged.                                                                                                                                                                                                       |
 | Cover Art availability                    | Cover URLs are derived from the Steam CDN and can fail offline.                                                                                                                         | Use a tinted initials fallback. Never bundle or redistribute Cover Art.                                                                                                                                                                                            |
-| Dynamic Steam Collections                 | Their membership is not mirrored; a Rule against one never matches.                                                                                                                     | Mark them `dynamic`, show the explanatory state, and never present a wrong member list.                                                                                                                                                                            |
+| Dynamic Steam Collections                 | `filterSpec` option IDs drift and some criteria have no data in game-cat.                                                                                                               | Evaluate Best-Effort Membership at read time, ignore unsupported options, disclose unapplied criteria, and never present the result as exact. Add a new source only if a real Collection requires it.                                                              |
 | Family Sharing                            | Manifests from another Account can appear as local evidence; v1 has one roster and does not resolve Family Sharing.                                                                     | Document that `LastOwner` is not filtered and that one Account is bound per data directory. Revisit in #1.                                                                                                                                                         |
 | Non-game Library entries                  | DLC, demos, tools, and soundtracks are shown by default and can add noise.                                                                                                              | `storefrontType` is a Rule Field and the table/detail show the type. Revisit a default type filter only with data.                                                                                                                                                 |
 | First-run key requirement                 | A user without a key cannot browse the local Library until onboarding.                                                                                                                  | Accepted v1 decision. The onboarding explains why and links to the key page; the local scan starts immediately after the key save.                                                                                                                                 |

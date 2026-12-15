@@ -152,13 +152,30 @@ export function seedWorkedLibrary(db: BetterSqlite3.Database): void {
       db.prepare(
         `INSERT INTO steam_collections (
            id, name, kind, is_dynamic, filter_spec_json, raw_value_json, imported_at
-         ) VALUES (?, ?, ?, ?, ?, '{}', 1)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, 1)`,
       ).run(
         collection.id,
         collection.name,
         collection.kind,
         collection.isDynamic ? 1 : 0,
-        collection.isDynamic ? '{"filter":true}' : null,
+        collection.isDynamic
+          ? JSON.stringify({
+              nFormatVersion: 2,
+              strSearchText: "",
+              // Unknown store tag option 999999 is an unapplied gap, and with no
+              // supported constraint the computed membership falls back to added.
+              filterGroups: [
+                { rgOptions: [], bAcceptUnion: true },
+                { rgOptions: [], bAcceptUnion: false },
+                { rgOptions: [], bAcceptUnion: false },
+                { rgOptions: [], bAcceptUnion: false },
+                { rgOptions: [999999], bAcceptUnion: false },
+              ],
+            })
+          : null,
+        collection.isDynamic
+          ? '{"name":"Dynamic picks","added":[],"removed":[]}'
+          : JSON.stringify({ name: collection.name, added: [], removed: [] }),
       );
       if (!collection.isDynamic) {
         const members = WORKED_LIBRARY.filter((game) =>

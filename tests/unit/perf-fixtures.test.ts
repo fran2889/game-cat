@@ -5,6 +5,7 @@ import {
   generatePerfGames,
   PERF_1300,
   PERF_20000,
+  PERF_STEAM_COLLECTIONS,
   readRulesFixture,
 } from "../../scripts/perf/fixtures.ts";
 
@@ -31,6 +32,55 @@ describe("performance fixtures", () => {
     const games = generatePerfGames(PERF_1300.games, PERF_1300.seed, PERF_1300.baseAppId);
     expect(games).toHaveLength(1_300);
     expect(fixtureChecksum(games)).toBe(EXPECTED_1300);
+  });
+
+  it("seeds realistic dynamic Steam Collections with supported and unapplied criteria", () => {
+    const dynamic = PERF_STEAM_COLLECTIONS.filter((collection) => collection.isDynamic);
+    expect(dynamic.length).toBeGreaterThanOrEqual(4);
+
+    interface FixtureFilterSpec {
+      nFormatVersion: number;
+      strSearchText: string;
+      filterGroups: Array<{ rgOptions: unknown[]; bAcceptUnion: boolean }>;
+    }
+    const specs = dynamic.map(
+      (collection) => collection.filterSpec as unknown as FixtureFilterSpec,
+    );
+    for (const spec of specs) {
+      expect(spec.nFormatVersion).toBe(2);
+      expect(spec.filterGroups).toHaveLength(9);
+    }
+
+    // A supported play-state group (installed) and a features group.
+    expect(
+      specs.some(
+        (spec) =>
+          spec.filterGroups[1]?.rgOptions.includes(1) === true &&
+          spec.filterGroups[2]!.rgOptions.length > 0,
+      ),
+    ).toBe(true);
+    // Supported Store tags plus unapplied gaps: unknown Store tag (999999),
+    // Partner subscription (5), Friends (6), and Deck (12).
+    expect(
+      specs.some(
+        (spec) =>
+          spec.filterGroups[4]!.rgOptions.length > 0 &&
+          spec.filterGroups[5]!.rgOptions.length > 0 &&
+          spec.filterGroups[6]!.rgOptions.length > 0 &&
+          spec.filterGroups[2]!.rgOptions.includes(12),
+      ),
+    ).toBe(true);
+    // Supported language and search-text criteria are exercised too.
+    expect(specs.some((spec) => spec.filterGroups[7]!.rgOptions.includes(0))).toBe(true);
+    expect(specs.some((spec) => spec.strSearchText.trim() !== "")).toBe(true);
+    // Manual pins and exclusions exercise (matches ∪ added) \ removed.
+    expect(
+      dynamic.some(
+        (collection) =>
+          (collection.addedOffsets?.length ?? 0) > 0 &&
+          (collection.removedOffsets?.length ?? 0) > 0,
+      ),
+    ).toBe(true);
   });
 
   it("commits a valid 100-Rule Smart Collection fixture", () => {

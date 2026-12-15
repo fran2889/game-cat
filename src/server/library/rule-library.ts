@@ -1,17 +1,33 @@
 import type BetterSqlite3 from "better-sqlite3";
 import type { HltbConfidence } from "../../shared/hltb.ts";
-import type { GameSummary, GameOrder, GameSort } from "../../shared/types.ts";
+import {
+  PLATFORMS,
+  type GameSummary,
+  type GameTag,
+  type GameOrder,
+  type GameSort,
+  type Platform,
+} from "../../shared/types.ts";
 import type { Rule } from "../../shared/rules.ts";
 import {
   compareGames,
+  readAllTagsForGames,
   readTagsForGames,
   toGameSummary,
   type GameListResult,
   type GamesRow,
 } from "./games.ts";
 import { allSync, queryFor } from "../db/query.ts";
+import {
+  evaluateCollectionMemberships,
+  membershipFor,
+  readMembershipSnapshot,
+  type MembershipSnapshot,
+} from "./best-effort-membership.ts";
 import { pagination } from "./pagination.ts";
 import { compileRules, type RuleTarget } from "./rule-evaluator.ts";
+import { readDynamicCollections } from "./steam-collection-rows.ts";
+import { normalizeStoreTagName } from "./steam-store-tags.ts";
 
 /**
  * The shared Library projection used by `POST /api/rules/preview`,
@@ -35,7 +51,7 @@ function readJsonArray(raw: string | null): string[] {
   }
 }
 
-function readPlatforms(raw: string | null): string[] {
+function readPlatforms(raw: string | null): Platform[] {
   if (raw === null) {
     return [];
   }
@@ -44,9 +60,7 @@ function readPlatforms(raw: string | null): string[] {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       return [];
     }
-    return ["windows", "mac", "linux"].filter(
-      (name) => (value as Record<string, unknown>)[name] === true,
-    );
+    return PLATFORMS.filter((name) => (value as Record<string, unknown>)[name] === true);
   } catch {
     return [];
   }
@@ -138,13 +152,39 @@ export interface RuleLibrary {
   targets: Map<number, RuleTarget>;
 }
 
-/** Read the Library projection once, including Tags and static membership. */
+function storeTagSets(tags: ReadonlyMap<number, readonly GameTag[]>): Map<number, Set<string>> {
+  const result = new Map<number, Set<string>>();
+  for (const [appId, entries] of tags) {
+    const keys = new Set<string>();
+    for (const entry of entries) {
+      keys.add(normalizeStoreTagName(entry.name));
+    }
+    result.set(appId, keys);
+  }
+  return result;
+}
+
+/**
+ * Read the Library projection once, including Tags, static membership rows,
+ * and computed Best-Effort Membership for dynamic Steam Collections.
+ */
 export function readLibrary(db: BetterSqlite3.Database): RuleLibrary {
-  const rows = allSync<GamesRow>(db, queryFor(db).selectFrom("v_games_hltb").selectAll().compile());
-  const tags = readTagsForGames(
-    db,
-    rows.map((row) => row.app_id),
-  );
+  const dynamicCollections = readDynamicCollections(db);
+  let rows: GamesRow[];
+  let tags: Map<number, GameTag[]>;
+  let snapshot: MembershipSnapshot | null = null;
+  if (dynamicCollections.length === 0) {
+    rows = allSync<GamesRow>(db, queryFor(db).selectFrom("v_games_hltb").selectAll().compile());
+    tags = readTagsForGames(
+      db,
+      rows.map((row) => row.app_id),
+    );
+  } else {
+    tags = readAllTagsForGames(db);
+    snapshot = readMembershipSnapshot(db, storeTagSets(tags));
+    rows = snapshot.games.map((game) => game.row);
+  }
+
   const collections = new Map<number, string[]>();
   const membership = allSync<CollectionMembership>(
     db,
@@ -160,6 +200,18 @@ export function readLibrary(db: BetterSqlite3.Database): RuleLibrary {
     const ids = collections.get(row.app_id) ?? [];
     ids.push(row.steam_collection_id);
     collections.set(row.app_id, ids);
+  }
+
+  if (snapshot !== null) {
+    const dynamicMemberships = evaluateCollectionMemberships(snapshot, dynamicCollections);
+    for (const collection of dynamicCollections) {
+      const dynamicMembership = membershipFor(dynamicMemberships, collection.id);
+      for (const appId of dynamicMembership.appIds) {
+        const ids = collections.get(appId) ?? [];
+        ids.push(collection.id);
+        collections.set(appId, ids);
+      }
+    }
   }
 
   const targets = new Map<number, RuleTarget>();

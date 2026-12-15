@@ -186,3 +186,32 @@ test("the platform quick add emits one has Rule per selected platform", async ({
   await page.getByLabel("linux").uncheck();
   await expect(page.getByTestId("prefix-counts")).toHaveText("1 AND · 0 OR · 0 NOT");
 });
+
+test("the Steam collection picker enables dynamic Collections and labels them dynamic", async ({
+  page,
+}) => {
+  await page.goto(`${app.url}smart/new`);
+  await expect(page.getByTestId("match-count")).toHaveText("130 games match · updates as you edit");
+
+  await page.getByRole("button", { name: "Steam collection", exact: true }).click();
+  const select = page.locator('[data-rule-index="0"] .rule-value select');
+  const options = await select.locator("option").evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      text: node.textContent,
+      disabled: (node as HTMLOptionElement).disabled,
+    })),
+  );
+  expect(options).toContainEqual({ text: "Favorites", disabled: false });
+  expect(options).toContainEqual({ text: "Ready picks (dynamic)", disabled: false });
+  expect(options).toContainEqual({ text: "Empty picks (dynamic)", disabled: false });
+
+  await select.selectOption("uc-ready-picks");
+  await expect(page.getByTestId("match-count")).toHaveText("44 games match · updates as you edit");
+  await expect(page.locator(".game-grid .game-card")).toHaveCount(44);
+
+  const collection = await page.request.get(
+    `${app.url}api/steam-collections/uc-ready-picks/games?pageSize=200&sort=appId&order=asc`,
+  );
+  const collectionBody = (await collection.json()) as { pagination: { totalItems: number } };
+  expect(collectionBody.pagination.totalItems).toBe(44);
+});

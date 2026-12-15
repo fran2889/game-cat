@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type BetterSqlite3 from "better-sqlite3";
 import { firstSync, queryFor, runSync } from "../../src/server/db/query.ts";
 import type { Rule } from "../../src/shared/rules.ts";
+import type { Platform } from "../../src/shared/types.ts";
 
 /**
  * The fixed performance fixtures (spec §10.2, §10.5).
@@ -45,7 +46,7 @@ export interface PerfGame {
   reviewTier: string | null;
   reviewCount: number | null;
   storefrontType: string | null;
-  platforms: { windows: boolean; mac: boolean; linux: boolean };
+  platforms: Record<Platform, boolean>;
   genres: string[];
   categories: string[];
   developers: string[];
@@ -122,15 +123,136 @@ const PUBLISHERS = [
   "Perf Publisher D",
 ] as const;
 
-/** Static membership targets for the Steam Collection Rule. */
-export const PERF_STEAM_COLLECTIONS = [
+/**
+ * The fixture's dynamic Steam Collection IDs. Tests and performance checks
+ * reference these IDs so the stored filter specs and query parameters cannot
+ * drift apart.
+ */
+export const PERF_DYNAMIC_COLLECTION_IDS = {
+  singlePlayer: "uc-perf-single-player",
+  installedAchievements: "uc-perf-installed-achievements",
+  english: "uc-perf-english",
+  mixedGaps: "uc-perf-mixed-gaps",
+  search: "uc-perf-search",
+  gapsFallback: "uc-perf-gaps-fallback",
+  systemGames: "type-perf-games",
+} as const;
+
+export interface PerfSteamCollectionFixture {
+  id: string;
+  name: string;
+  kind: string;
+  isDynamic: boolean;
+  /** Version 2 `filterSpec` stored for dynamic Collections. */
+  filterSpec?: Record<string, unknown>;
+  /** Manual `added` pins, expressed as offsets from the fixture's base App ID. */
+  addedOffsets?: readonly number[];
+  /** Manual `removed` exclusions, expressed as offsets from the fixture's base App ID. */
+  removedOffsets?: readonly number[];
+}
+
+function perfFilterSpec(
+  groups: Readonly<Record<number, { options: readonly number[]; union?: boolean }>>,
+  searchText = "",
+): Record<string, unknown> {
+  const filterGroups = Array.from({ length: 9 }, (_, index) => {
+    const group = groups[index];
+    return {
+      rgOptions: group === undefined ? [] : [...group.options],
+      bAcceptUnion: group?.union === true,
+    };
+  });
+  return { nFormatVersion: 2, strSearchText: searchText, filterGroups };
+}
+
+/** Static and dynamic Steam Collections seeded over both large Libraries. */
+export const PERF_STEAM_COLLECTIONS: readonly PerfSteamCollectionFixture[] = [
   { id: "perf-favorite", name: "Perf Favorites", kind: "favorite", isDynamic: false },
   { id: "perf-hidden", name: "Perf Hidden", kind: "hidden", isDynamic: false },
   { id: "perf-coop", name: "Perf Co-op", kind: "user", isDynamic: false },
   { id: "perf-indie", name: "Perf Indie", kind: "user", isDynamic: false },
   { id: "perf-long", name: "Perf Long", kind: "user", isDynamic: false },
-  { id: "perf-dynamic", name: "Perf Dynamic", kind: "user", isDynamic: true },
-] as const;
+  {
+    id: PERF_DYNAMIC_COLLECTION_IDS.singlePlayer,
+    name: "Perf Single-player",
+    kind: "user",
+    isDynamic: true,
+    // Features group: option 7 = Single-player (Storefront Category 2).
+    filterSpec: perfFilterSpec({ 2: { options: [7] } }),
+  },
+  {
+    id: PERF_DYNAMIC_COLLECTION_IDS.installedAchievements,
+    name: "Perf Installed Achievements",
+    kind: "user",
+    isDynamic: true,
+    // Play state installed (1) AND (Steam Achievements (6) OR Single-player (7)).
+    filterSpec: perfFilterSpec({
+      1: { options: [1] },
+      2: { options: [6, 7], union: true },
+    }),
+  },
+  {
+    id: PERF_DYNAMIC_COLLECTION_IDS.english,
+    name: "Perf English",
+    kind: "user",
+    isDynamic: true,
+    // Language group: option 0 = English.
+    filterSpec: perfFilterSpec({ 7: { options: [0] } }),
+  },
+  {
+    id: PERF_DYNAMIC_COLLECTION_IDS.mixedGaps,
+    name: "Perf Mixed Gaps",
+    kind: "user",
+    isDynamic: true,
+    // Supported Features (7), Store tag Action (19), and Language (0) plus
+    // unapplied Deck (12), unknown Store tag (999999), Partner subscription
+    // (5), and Friends (6) criteria.
+    filterSpec: perfFilterSpec(
+      {
+        2: { options: [7, 12] },
+        4: { options: [19, 999999] },
+        5: { options: [4000] },
+        6: { options: [12345] },
+        7: { options: [0] },
+      },
+      "",
+    ),
+    addedOffsets: [2],
+    removedOffsets: [1],
+  },
+  {
+    id: PERF_DYNAMIC_COLLECTION_IDS.search,
+    name: "Perf Search",
+    kind: "user",
+    isDynamic: true,
+    // Supported Single-player plus strSearchText.
+    filterSpec: perfFilterSpec({ 2: { options: [7] } }, "Perf Game 001"),
+  },
+  {
+    id: PERF_DYNAMIC_COLLECTION_IDS.gapsFallback,
+    name: "Perf Gaps Fallback",
+    kind: "user",
+    isDynamic: true,
+    // Every option is unapplied, so membership falls back to added \ removed.
+    filterSpec: perfFilterSpec({
+      4: { options: [999999] },
+      5: { options: [4000] },
+    }),
+    addedOffsets: [0, 3],
+    removedOffsets: [0],
+  },
+  {
+    id: PERF_DYNAMIC_COLLECTION_IDS.systemGames,
+    name: "Perf System Games",
+    kind: "system",
+    isDynamic: true,
+    // System app type: game (1), AND Single-player (7).
+    filterSpec: perfFilterSpec({
+      0: { options: [1] },
+      2: { options: [7] },
+    }),
+  },
+];
 
 function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
@@ -314,12 +436,30 @@ export interface SeedPerfOptions {
 
 const FETCHED_AT = 1_700_000_000;
 
+/** Deterministic storefront payload fields used by dynamic Collection filters. */
+function perfRawStore(game: PerfGame): string {
+  const languages =
+    game.appId % 4 === 0
+      ? "English<strong>*</strong>, French, German"
+      : game.appId % 4 === 1
+        ? "English, Spanish - Spain"
+        : game.appId % 4 === 2
+          ? "Japanese, English"
+          : "German, French";
+  return JSON.stringify({
+    type: game.storefrontType,
+    categories: game.categories.map((description) => ({ description })),
+    supported_languages: languages,
+  });
+}
+
 /**
  * Seed a real SQLite database through the documented tables. One transaction
  * keeps the 20,000-Game fixture around a second instead of minutes.
  */
 export function seedPerfLibrary(db: BetterSqlite3.Database, options: SeedPerfOptions): void {
   const withMetadataRows = options.withMetadataRows ?? true;
+  const baseAppId = options.games[0]?.appId ?? 0;
   db.transaction(() => {
     for (const game of options.games) {
       runSync(
@@ -354,6 +494,7 @@ export function seedPerfLibrary(db: BetterSqlite3.Database, options: SeedPerfOpt
               genres_json: JSON.stringify(game.genres),
               categories_json: JSON.stringify(game.categories),
               platforms_json: JSON.stringify(game.platforms),
+              raw_store_json: perfRawStore(game),
               release_year: game.releaseYear,
               metacritic_score: game.metacriticScore,
               store_status: game.storefrontType === null ? "missing" : "ok",
@@ -446,8 +587,15 @@ export function seedPerfLibrary(db: BetterSqlite3.Database, options: SeedPerfOpt
             name: collection.name,
             kind: collection.kind,
             is_dynamic: collection.isDynamic ? 1 : 0,
-            filter_spec_json: collection.isDynamic ? '{"filter":true}' : null,
-            raw_value_json: "{}",
+            filter_spec_json: collection.isDynamic
+              ? JSON.stringify(collection.filterSpec ?? null)
+              : null,
+            raw_value_json: collection.isDynamic
+              ? JSON.stringify({
+                  added: (collection.addedOffsets ?? []).map((offset) => baseAppId + offset),
+                  removed: (collection.removedOffsets ?? []).map((offset) => baseAppId + offset),
+                })
+              : JSON.stringify({ name: collection.name, added: [], removed: [] }),
             imported_at: FETCHED_AT,
           })
           .compile(),

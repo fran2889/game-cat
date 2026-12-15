@@ -3,6 +3,7 @@ import { normalizeNameKey } from "../../shared/names.ts";
 import { hltbUrl, type HltbConfidence, type HltbTimes } from "../../shared/hltb.ts";
 import {
   GAME_SORTS,
+  PLATFORMS,
   type GameDetail,
   type GameOrder,
   type GamePlatforms,
@@ -16,7 +17,13 @@ import { allSync, firstSync, queryFor } from "../db/query.ts";
 import type { DatabaseSchema } from "../db/schema.ts";
 import { METADATA_SOURCE_NAMES } from "../../shared/types.ts";
 import { toIsoTimestamp as toIso } from "../timestamps.ts";
+import {
+  evaluateCollectionMemberships,
+  readMembershipSnapshotForGame,
+  type CollectionMembership,
+} from "./best-effort-membership.ts";
 import { pagination } from "./pagination.ts";
+import { readAllCollections } from "./steam-collection-rows.ts";
 
 export { GAME_SORTS };
 export type { GameOrder, GameSort };
@@ -123,7 +130,7 @@ function parsePlatforms(raw: string | null): GamePlatforms | null {
       return null;
     }
     const platforms: GamePlatforms = {};
-    for (const key of ["windows", "mac", "linux"] as const) {
+    for (const key of PLATFORMS) {
       const flag = (value as Record<string, unknown>)[key];
       if (typeof flag === "boolean") {
         platforms[key] = flag;
@@ -177,31 +184,46 @@ export function toGameSummary(row: GamesRow, tags: GameTag[] = []): GameSummary 
 }
 
 /** Load Tags for a page of Games in one query, ordered by votes then name. */
-export function readTagsForGames(
+function readTagRows(
   db: BetterSqlite3.Database,
-  appIds: number[],
+  appIds: readonly number[] | null,
 ): Map<number, GameTag[]> {
   const tags = new Map<number, GameTag[]>();
-  if (appIds.length === 0) {
-    return tags;
-  }
-  const query = queryFor(db)
+  const base = queryFor(db)
     .selectFrom("game_tags as gt")
     .innerJoin("tags as t", "t.id", "gt.tag_id")
-    .select(["gt.app_id as app_id", "t.name as name", "gt.votes as votes"])
-    .where("gt.app_id", "in", appIds)
-    .orderBy("gt.app_id", "asc")
-    .orderBy("gt.votes", "desc")
-    .orderBy("t.name", "asc")
-    .orderBy("t.id", "asc")
-    .compile();
-  const rows = allSync<{ app_id: number; name: string; votes: number }>(db, query);
+    .select(["gt.app_id as app_id", "t.name as name", "gt.votes as votes"]);
+  const query = appIds === null ? base : base.where("gt.app_id", "in", [...appIds]);
+  const rows = allSync<{ app_id: number; name: string; votes: number }>(
+    db,
+    query
+      .orderBy("gt.app_id", "asc")
+      .orderBy("gt.votes", "desc")
+      .orderBy("t.name", "asc")
+      .orderBy("t.id", "asc")
+      .compile(),
+  );
   for (const row of rows) {
     const list = tags.get(row.app_id) ?? [];
     list.push({ name: row.name, votes: row.votes });
     tags.set(row.app_id, list);
   }
   return tags;
+}
+
+export function readTagsForGames(
+  db: BetterSqlite3.Database,
+  appIds: number[],
+): Map<number, GameTag[]> {
+  if (appIds.length === 0) {
+    return new Map();
+  }
+  return readTagRows(db, appIds);
+}
+
+/** Read every Game's Tags in one query when the caller needs the whole Library. */
+export function readAllTagsForGames(db: BetterSqlite3.Database): Map<number, GameTag[]> {
+  return readTagRows(db, null);
 }
 
 function toDetail(
@@ -485,20 +507,40 @@ export class GamesRepository {
     );
   }
 
-  /** Static Steam Collections containing the Game, for GameDetail. */
+  /**
+   * Steam Collections containing the Game, for GameDetail: static membership
+   * rows plus dynamic Collections whose Best-Effort Membership includes it.
+   */
   collectionsFor(appId: number): Array<{ id: string; name: string; kind: string }> {
-    return allSync<{ id: string; name: string; kind: string }>(
-      this.db,
-      queryFor(this.db)
-        .selectFrom("steam_collections as c")
-        .innerJoin("steam_collection_games as scg", "scg.steam_collection_id", "c.id")
-        .select(["c.id as id", "c.name as name", "c.kind as kind"])
-        .where("scg.app_id", "=", appId)
-        .where("c.is_dynamic", "=", 0)
-        .orderBy("c.name", "asc")
-        .orderBy("c.id", "asc")
-        .compile(),
+    const staticMembership = new Set(
+      allSync<{ steam_collection_id: string }>(
+        this.db,
+        queryFor(this.db)
+          .selectFrom("steam_collection_games")
+          .select("steam_collection_id")
+          .where("app_id", "=", appId)
+          .compile(),
+      ).map((row) => row.steam_collection_id),
     );
+    const rows = readAllCollections(this.db);
+    const dynamicCollections = rows.filter((row) => row.isDynamic);
+    const dynamicMemberships =
+      dynamicCollections.length === 0
+        ? new Map<string, CollectionMembership>()
+        : evaluateCollectionMemberships(
+            readMembershipSnapshotForGame(this.db, appId),
+            dynamicCollections,
+          );
+    const collections: Array<{ id: string; name: string; kind: string }> = [];
+    for (const row of rows) {
+      const includes = row.isDynamic
+        ? (dynamicMemberships.get(row.id)?.appIdSet.has(appId) ?? false)
+        : staticMembership.has(row.id);
+      if (includes) {
+        collections.push({ id: row.id, name: row.name, kind: row.kind });
+      }
+    }
+    return collections;
   }
 
   counts(): LibraryCounts {

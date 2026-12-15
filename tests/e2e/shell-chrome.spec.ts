@@ -59,7 +59,8 @@ test("the shell renders icons instead of text glyphs and names its controls with
   await expect(page.locator('#sidebar .side-item[href^="/smart/"] svg')).toHaveCount(1);
   await expect(page.locator('.side-item[href="/"] svg')).toHaveCount(1);
   await expect(page.locator('.side-item[href="/installed"] svg')).toHaveCount(1);
-  await expect(page.locator('#sidebar a[href^="/steam/"] svg')).toHaveCount(1);
+  // Favorites plus the four dynamic Collections in the fixture.
+  await expect(page.locator('#sidebar a[href^="/steam/"] svg')).toHaveCount(5);
   await expect(page.locator("#steam-heading").locator("..").locator("svg")).toHaveCount(1);
   await expect(
     page.locator(".status-card").getByRole("button", { name: "Fetch" }).locator("svg"),

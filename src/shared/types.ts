@@ -101,11 +101,10 @@ export interface TagSummary {
   gameCount: number;
 }
 
-export interface GamePlatforms {
-  windows?: boolean;
-  mac?: boolean;
-  linux?: boolean;
-}
+export const PLATFORMS = ["windows", "mac", "linux"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+export type GamePlatforms = Partial<Record<Platform, boolean>>;
 
 export interface GameMetadataStatus {
   tagsStatus: string;
@@ -162,8 +161,10 @@ export interface SteamCollectionSummary {
   name: string;
   kind: SteamCollectionKind;
   isDynamic: boolean;
-  /** Static membership count; `null` for a dynamic Collection. */
-  gameCount: number | null;
+  /** Static membership count, or the computed Best-Effort Membership count. */
+  gameCount: number;
+  /** Deduplicated human-readable gaps; `[]` for static or fully applied filters. */
+  unappliedCriteria: string[];
 }
 
 export interface SteamCollectionsResponse {

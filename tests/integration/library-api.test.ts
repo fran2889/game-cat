@@ -769,8 +769,22 @@ describe("Steam Collection API", () => {
 
     expect(body.pagination).toEqual({ page: 1, pageSize: 2, totalItems: 6, totalPages: 3 });
     expect(body.data).toEqual([
-      { id: "uc-alpha", name: "Alpha", kind: "user", isDynamic: false, gameCount: 1 },
-      { id: "uc-alpha2", name: "Alpha", kind: "user", isDynamic: false, gameCount: 1 },
+      {
+        id: "uc-alpha",
+        name: "Alpha",
+        kind: "user",
+        isDynamic: false,
+        gameCount: 1,
+        unappliedCriteria: [],
+      },
+      {
+        id: "uc-alpha2",
+        name: "Alpha",
+        kind: "user",
+        isDynamic: false,
+        gameCount: 1,
+        unappliedCriteria: [],
+      },
     ]);
 
     const lastPage = (await get(test.app, "/api/steam-collections?page=3&pageSize=2")).json() as {
@@ -781,9 +795,13 @@ describe("Steam Collection API", () => {
     expect(lastPage.data.map((collection) => collection.id)).toEqual(["uc-empty", "favorite"]);
 
     const dynamic = (await get(test.app, "/api/steam-collections/uc-dynamic")).json() as {
-      data: { gameCount: number | null; isDynamic: boolean };
+      data: { gameCount: number; isDynamic: boolean; unappliedCriteria: string[] };
     };
-    expect(dynamic.data).toMatchObject({ gameCount: null, isDynamic: true });
+    expect(dynamic.data).toMatchObject({
+      gameCount: 1,
+      isDynamic: true,
+      unappliedCriteria: [],
+    });
   });
 
   it("returns one summary or 404 and never exposes the filterSpec or raw payload", async () => {
@@ -797,6 +815,7 @@ describe("Steam Collection API", () => {
       kind: "favorite",
       isDynamic: false,
       gameCount: 1,
+      unappliedCriteria: [],
     });
     expect(response.body).not.toContain("filter");
     expect(response.body).not.toContain("raw");
@@ -875,8 +894,8 @@ describe("Steam Collection API", () => {
     const dynamic = await get(test.app, "/api/steam-collections/uc-dynamic/games");
     expect(dynamic.statusCode).toBe(200);
     expect(dynamic.json()).toMatchObject({
-      data: [],
-      pagination: { totalItems: 0 },
+      data: [{ appId: 620 }],
+      pagination: { totalItems: 1 },
       meta: { dynamic: true },
     });
 
@@ -884,7 +903,7 @@ describe("Steam Collection API", () => {
     expect(missing.statusCode).toBe(404);
   });
 
-  it("includes only static Collections in GameDetail", async () => {
+  it("includes static and dynamic Collections in GameDetail without raw payloads", async () => {
     const test = await collectionHarness();
 
     const response = await get(test.app, "/api/games/620");
@@ -892,10 +911,11 @@ describe("Steam Collection API", () => {
 
     expect(detail.steamCollections).toEqual([
       { id: "uc-alpha2", name: "Alpha", kind: "user" },
+      { id: "uc-dynamic", name: "Dynamic", kind: "user" },
       { id: "favorite", name: "Favorites", kind: "favorite" },
     ]);
-    expect(detail).not.toHaveProperty("filterSpec");
-    expect(detail).not.toHaveProperty("rawValueJson");
+    expect(response.body).not.toContain("filterSpec");
+    expect(response.body).not.toContain("rawValueJson");
   });
 
   it("validates page and pageSize", async () => {

@@ -1,5 +1,6 @@
 import type BetterSqlite3 from "better-sqlite3";
 import { APP_NAME, APP_VERSION } from "../../shared/app.ts";
+import { PLATFORMS } from "../../shared/types.ts";
 import { normalizeNameKey } from "../../shared/names.ts";
 import { parseAppId } from "../app-id.ts";
 import { excludedColumns, firstSync, queryFor, runSync } from "../db/query.ts";
@@ -127,7 +128,7 @@ function platformsObject(value: unknown): Record<string, boolean> {
   if (!isRecord(value)) {
     return platforms;
   }
-  for (const key of ["windows", "mac", "linux"] as const) {
+  for (const key of PLATFORMS) {
     if (typeof value[key] === "boolean") {
       platforms[key] = value[key];
     }

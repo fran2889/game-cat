@@ -284,13 +284,14 @@ const smartCollectionListItem = {
 
 const steamCollectionSummary = {
   type: "object",
-  required: ["id", "name", "kind", "isDynamic", "gameCount"],
+  required: ["id", "name", "kind", "isDynamic", "gameCount", "unappliedCriteria"],
   properties: {
     id: { type: "string", minLength: 1 },
     name: { type: "string", minLength: 1 },
     kind: { type: "string", enum: [...STEAM_COLLECTION_KINDS] },
     isDynamic: { type: "boolean" },
-    gameCount: { type: ["integer", "null"], minimum: 0 },
+    gameCount: { type: "integer", minimum: 0 },
+    unappliedCriteria: { type: "array", items: { type: "string", minLength: 1 } },
   },
   additionalProperties: false,
 };

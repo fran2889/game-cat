@@ -146,10 +146,58 @@ export async function startTestApp(options: StartAppOptions = {}): Promise<TestA
       });
     }
     if (options.steamCollection !== false) {
+      const dynamicFilter = (groups: Array<{ options?: number[]; union?: boolean }>) => ({
+        nFormatVersion: 2,
+        strSearchText: "",
+        filterGroups: groups.map((group) => ({
+          rgOptions: group.options ?? [],
+          bAcceptUnion: group.union ?? false,
+        })),
+      });
       steam.writeCloudStorage([
         {
           key: "user-collections.favorite",
           value: JSON.stringify({ name: "Favorites", added: [620, 570], removed: [] }),
+        },
+        {
+          key: "user-collections.uc-ready-picks",
+          value: JSON.stringify({
+            name: "Ready picks",
+            added: [],
+            removed: [],
+            // Play state: Installed (1), plus an unknown Store tags gap.
+            filterSpec: dynamicFilter([{}, { options: [1] }, {}, {}, { options: [999999] }]),
+          }),
+        },
+        {
+          key: "user-collections.uc-unplayed-picks",
+          value: JSON.stringify({
+            name: "Unplayed picks",
+            added: [],
+            removed: [],
+            // Play state: Unplayed (4).
+            filterSpec: dynamicFilter([{}, { options: [4] }]),
+          }),
+        },
+        {
+          key: "user-collections.uc-dynamic-empty",
+          value: JSON.stringify({
+            name: "Empty picks",
+            added: [],
+            removed: [],
+            // Only an unknown Store tags criterion; computed matches are empty.
+            filterSpec: dynamicFilter([{}, {}, {}, {}, { options: [999999] }]),
+          }),
+        },
+        {
+          key: "user-collections.uc-action-picks",
+          value: JSON.stringify({
+            name: "Action picks",
+            added: [570],
+            removed: [730],
+            // Supported Store tag Action (19), with a manual pin and exclusion.
+            filterSpec: dynamicFilter([{}, {}, {}, {}, { options: [19] }]),
+          }),
         },
       ]);
     }
