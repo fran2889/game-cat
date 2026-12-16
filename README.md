@@ -143,17 +143,29 @@ npm run test:desktop:package  # package + launch the unpacked Linux artifact (of
 
 `build:desktop` runs the normal root build once, compiles `desktop/src/main.ts` and
 `desktop/src/server-entry.ts`, stages production dependencies in `desktop/build/app`, rebuilds
-`better-sqlite3` against the pinned Electron 45.7.0 headers with the generic prebuilds removed, and
-generates the GPL and third-party notices for the stage.
+`better-sqlite3` against the pinned Electron 45.7.0 headers for the requested architecture with the
+generic prebuilds removed, and generates the GPL and third-party notices for the stage. Electron
+45.7.0 embeds Node 24, keeping the v1 `Node >= 24` runtime floor inside the desktop app.
 
-`package:desktop` reuses that single stage and runs electron-builder once for the Linux `AppImage`
-and `deb` targets, leaving the unpacked packaged app at `desktop/build/artifacts/linux-unpacked`.
-Artifacts are written under the ignored `desktop/build/artifacts/` directory and their names carry
-`unsigned`; they are local/CI non-release builds, not signed release deliverables. The packaged app
-keeps the native Electron-ABI `better-sqlite3` addon in `resources/app.asar.unpacked`, and ships
-`LICENSE`, `desktop/resources/GPL-NOTICE.txt` (with version and corresponding-source information),
+`package:desktop` reuses that single stage and runs electron-builder for the selected platform.
+It supports `--platform linux|mac|win`, `--target` (Linux `AppImage,deb`; macOS `dmg,zip`; Windows
+`nsis`), and `--arch x64|arm64`; the default on Linux is the unsigned Linux `AppImage` and `deb`
+targets with the unpacked packaged app at `desktop/build/artifacts/linux-unpacked`. Supported
+architectures are Linux x64, macOS x64 and arm64, and Windows x64; packaging for a platform must run
+on a host of that platform (per architecture for the native SQLite addon). Local and CI builds lack
+signing credentials and are explicitly unsigned non-release artifacts: their names include
+`unsigned`, macOS signing/notarization and Windows Authenticode signing are disabled, and they must
+not be presented as release deliverables. Release env hooks (`CSC_LINK`, `APPLE_ID` or API-key
+notarization variables, `WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD` or `CSC_*` fallback, and optional
+`WIN_PUBLISHER_NAME`) enable signed/notarized names without `unsigned`; the full release procedure
+and pending macOS/Windows host checks are in
+[docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md).
+
+Artifacts are written under the ignored `desktop/build/artifacts/` directory. Every target keeps the
+native Electron-ABI `better-sqlite3` addon in `resources/app.asar.unpacked`, and ships `LICENSE`,
+`desktop/resources/GPL-NOTICE.txt` (with version and corresponding-source information),
 `desktop/resources/THIRD-PARTY-NOTICES.txt`, `LICENSE.electron.txt`, and `LICENSES.chromium.html` in
-its `resources/` directory as well as in `app.asar`. The package smoke test launches the
+its resources directory as well as in `app.asar`. The Linux package smoke test launches the
 electron-builder `linux-unpacked` binary (not the development stage) against a fresh data directory
 and synthetic Steam fixture, verifies migrations, `/api/status`, the UI, bundled HLTB snapshot, lock
 and log files, clean SIGTERM shutdown, and that removing an extracted install leaves the data
@@ -187,6 +199,7 @@ nightly/manual `perf` workflow (Node 24 with Chromium), not on every pull reques
 - [GLOSSARY.md](GLOSSARY.md) - the project's vocabulary.
 - [docs/specs/game-cat-v1.md](docs/specs/game-cat-v1.md) - the merged, authoritative v1 contract.
 - [docs/release/v1-checklist.md](docs/release/v1-checklist.md) - recorded v1 release results and gaps.
+- [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md) - v4 desktop Linux/macOS/Windows build, signing, and install checks with pending platform gaps.
 - [docs/adr/](docs/adr/) - architecture decisions.
 - [docs/research/](docs/research/) - research notes, one file per question, each on its own `research/<slug>` branch.
 

@@ -20,11 +20,15 @@ desktop package from a checkout of that revision, run:
   npm --prefix desktop ci
   npm run package:desktop
 
-If the source revision ends in "-dirty" or is marked "unknown", this is an
-unsigned local or CI build from a modified working tree or an exported source
-tree rather than a released tag; the corresponding source is that same tree.
+If the source revision ends in "-dirty" or is marked "unknown", this build is
+a local or CI build from a modified working tree or an exported source tree
+rather than a released tag; the corresponding source is that same tree.
 
-This desktop build is unsigned and is not a release artifact. SteamSpy data,
+Local and CI builds without platform signing and notarization credentials are
+unsigned non-release artifacts and their filenames include "unsigned"; they
+must not be presented as release deliverables. Signed release artifacts are
+built only with the release credentials documented in
+docs/release/v4-desktop-checklist.md in the source tree. SteamSpy data,
 store metadata, and Cover Art are not bundled and remain subject to their
 own terms (see the project README license section). Third-party component
 notices, including Electron and the bundled HLTB snapshot, are in

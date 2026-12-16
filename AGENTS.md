@@ -7,14 +7,16 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   the earlier data model and API, rule grammar, and run contract drafts.
 - Layout: `src/server` (config, startup, HTTP), `src/client` (React shell and views),
   `src/shared` (wire types), `desktop` (Electron shell with its own package/lockfile,
-  `desktop/electron-builder.config.cjs`, `desktop/resources` notices, `desktop/build/app` stage, and
-  ignored `desktop/build/artifacts` packaged output), `tests` (Vitest, browser Playwright, and
+  `desktop/electron-builder.config.cjs`, `desktop/build-config.cjs` platform/signing/target config,
+  `desktop/resources` notices and macOS entitlements, `desktop/build/app` stage, and ignored
+  `desktop/build/artifacts` packaged output), `tests` (Vitest, browser Playwright, and
   `tests/desktop` Electron Playwright), `scripts` (dev/build/package/perf/desktop build, packaging,
   and packaged-smoke checks).
 - Commands: `npm run dev`, `npm test`, `npm run check`, `npm run build`, `npm start`,
   `npm run test:e2e`, `npm run test:package`, `npm run test:perf`. Desktop:
   `npm --prefix desktop ci`, `npm run build:desktop`, `npm run package:desktop`,
-  `npm run typecheck:desktop`, `npm run test:desktop`, `npm run test:desktop:package`. Use
+  `npm run typecheck:desktop`, `npm run test:desktop`, `npm run test:desktop:package`, and
+  `node scripts/package-desktop.mjs --platform linux|mac|win --target ... --arch x64|arm64`. Use
   `GAME_CAT_DATA_DIR` to keep development data out of the OS data directory. Root `package.json`
   dependencies/devDependencies stay free of Electron and desktop tooling; test-only desktop seams are
   documented in README's Desktop shell section.
@@ -38,7 +40,9 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   builds on Node 24 and 26, runs E2E on Node 24 with Chromium, runs the package smoke test, and keeps
   performance in the nightly/manual workflow.
 - Release evidence: [docs/release/v1-checklist.md](docs/release/v1-checklist.md) records the Linux
-  results and the macOS/Windows and real-Steam gaps.
+  results and the macOS/Windows and real-Steam gaps. [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md)
+  records desktop build/signing/notarization/install checks and pending macOS/Windows gaps; unsigned
+  local/CI artifacts are labeled `unsigned` and are not release deliverables.
 - ADRs: [docs/adr/](docs/adr/).
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md) is canonical.
 - Research notes: `git show research/<slug>:docs/research/<slug>.md`; stable summaries in issues #2, #5, and #14.

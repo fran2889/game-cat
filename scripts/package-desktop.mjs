@@ -1,7 +1,9 @@
 // One desktop packaging pipeline: build the root server/client once (through
-// build-desktop.mjs), stage the app with the Electron-ABI addon, then invoke
-// electron-builder once for the Linux AppImage and deb targets. electron-builder
-// also leaves `linux-unpacked` in the output for the packaged-app smoke test.
+// build-desktop.mjs), stage the app with the Electron-ABI addon for the target
+// architecture, then invoke electron-builder for the selected platform
+// targets: Linux AppImage+deb, macOS DMG+zip (updater zip), or Windows NSIS.
+// electron-builder also leaves an unpacked directory in the output for the
+// Linux packaged-app smoke test.
 import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,6 +13,15 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
 const artifactsDir = join(desktopDir, "build", "artifacts");
+const requireDesktop = createRequire(join(desktopDir, "package.json"));
+const {
+  createDesktopConfig,
+  parsePackageArgs,
+  resolveMacSigning,
+  resolveWindowsSigning,
+  validateSigningForPlatform,
+  PLATFORM_LABELS,
+} = requireDesktop(join(desktopDir, "build-config.cjs"));
 
 function run(label, command, args) {
   console.log(`[desktop-package] ${label}`);
@@ -27,32 +38,74 @@ function run(label, command, args) {
   }
 }
 
-if (process.platform !== "linux") {
-  throw new Error("scripts/package-desktop.mjs currently packages Linux targets only");
+const rawArgs = process.argv.slice(2);
+if (rawArgs.includes("--help") || rawArgs.includes("-h")) {
+  console.log(
+    "Usage: node scripts/package-desktop.mjs [--platform linux|mac|win] " +
+      "[--target AppImage,deb|dmg,zip|nsis] [--arch x64|arm64]",
+  );
+  process.exit(0);
 }
 
-run("desktop build", process.execPath, [join(root, "scripts", "build-desktop.mjs")]);
+const options = parsePackageArgs(rawArgs, {
+  hostPlatform: process.platform,
+  hostArch: process.arch,
+});
+validateSigningForPlatform(options.platform, process.env);
+
+const config = createDesktopConfig(process.env);
+let signed = false;
+let signingDetail = "unsigned non-release";
+if (options.platform === "mac") {
+  const signing = resolveMacSigning(process.env);
+  signed = signing.signed;
+  signingDetail = signed
+    ? `signed Developer ID + notarized (${signing.notarization})`
+    : "unsigned non-release";
+} else if (options.platform === "win") {
+  const signing = resolveWindowsSigning(process.env);
+  signed = signing.signed;
+  signingDetail = signed ? `signed Authenticode via ${signing.linkSource}` : "unsigned non-release";
+}
+console.log(
+  `[desktop-package] ${PLATFORM_LABELS[options.platform]} ${options.arch} ` +
+    `targets ${options.targets.join(", ")} (${signingDetail})`,
+);
+
+run("desktop build", process.execPath, [
+  join(root, "scripts", "build-desktop.mjs"),
+  "--arch",
+  options.arch,
+]);
 rmSync(artifactsDir, { recursive: true, force: true });
 
-const requireDesktop = createRequire(join(desktopDir, "package.json"));
 const { build, Platform, Arch } = requireDesktop("electron-builder");
-const config = requireDesktop(join(desktopDir, "electron-builder.config.cjs"));
-const arch = Arch[process.arch];
-if (arch === undefined) {
-  throw new Error(`unsupported Linux architecture for packaging: ${process.arch}`);
+const platformApi = {
+  linux: Platform.LINUX,
+  mac: Platform.MAC,
+  win: Platform.WINDOWS,
+}[options.platform];
+const arch = Arch[options.arch];
+if (platformApi === undefined || arch === undefined) {
+  throw new Error(`unsupported desktop target: ${options.platform}/${options.arch}`);
 }
 
 const artifacts = await build({
   projectDir: join(desktopDir, "build", "app"),
-  targets: Platform.LINUX.createTarget(["AppImage", "deb"], arch),
+  targets: platformApi.createTarget(options.targets, arch),
   config,
   // Local and CI builds never contact a release feed or upload artifacts.
   publish: "never",
 });
-console.log(`[desktop-package] unsigned Linux artifacts in ${artifactsDir}:`);
+const label = signed ? "signed release-configured" : "unsigned non-release";
+console.log(
+  `[desktop-package] ${label} ${PLATFORM_LABELS[options.platform]} artifacts in ${artifactsDir}:`,
+);
 for (const artifact of artifacts) {
   console.log(`[desktop-package] ${artifact}`);
 }
-console.log(
-  `[desktop-package] unpacked smoke target: ${join(artifactsDir, "linux-unpacked", "game-cat")}`,
-);
+if (options.platform === "linux") {
+  console.log(
+    `[desktop-package] unpacked smoke target: ${join(artifactsDir, "linux-unpacked", "game-cat")}`,
+  );
+}
