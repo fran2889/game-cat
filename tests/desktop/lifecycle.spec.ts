@@ -353,7 +353,8 @@ interface SpawnedDesktop {
 }
 
 function spawnDesktop(args: readonly string[], env: Record<string, string>): SpawnedDesktop {
-  const child = spawn(electronExecutable(), [DESKTOP_APP_DIR, ...args], {
+  const sandboxFlag = process.platform === "linux" ? ["--no-sandbox"] : [];
+  const child = spawn(electronExecutable(), [...sandboxFlag, DESKTOP_APP_DIR, ...args], {
     env,
     stdio: ["ignore", "pipe", "pipe"],
   });

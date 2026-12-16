@@ -244,8 +244,19 @@ function assertPackagedLayout(identity) {
   const gplNotice = readFileSync(join(resourcesDir, "GPL-NOTICE.txt"), "utf8");
   assert(gplNotice.includes("GPL-3.0-only"), "GPL notice does not identify GPL-3.0-only");
   assert(gplNotice.includes(identity.version), "GPL notice does not name the app version");
+  const sourceLine = gplNotice
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.startsWith("Corresponding source: "));
+  assert(sourceLine !== undefined, "GPL notice does not include corresponding-source info");
+  const sourceUrl = new URL(sourceLine.slice("Corresponding source: ".length));
+  const sourcePath = "/fran2889/game-cat";
   assert(
-    gplNotice.includes("https://github.com/fran2889/game-cat"),
+    sourceUrl.protocol === "https:" &&
+      sourceUrl.hostname === "github.com" &&
+      (sourceUrl.pathname === sourcePath ||
+        (sourceUrl.pathname.startsWith(`${sourcePath}/tree/`) &&
+          sourceUrl.pathname.slice(`${sourcePath}/tree/`.length).length > 0)),
     "GPL notice does not include corresponding-source information",
   );
   assert(!gplNotice.includes("@APP_VERSION@"), "GPL notice has unresolved placeholders");
@@ -391,7 +402,8 @@ try {
     GAME_CAT_DESKTOP_TEST_READY_LOG: readyLog,
     GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: externalOpenLog,
   });
-  child = spawn(packagedBinary, ["--data-dir", dataDir], {
+  const sandboxFlag = process.platform === "linux" ? ["--no-sandbox"] : [];
+  child = spawn(packagedBinary, [...sandboxFlag, "--data-dir", dataDir], {
     env,
     stdio: ["ignore", "pipe", "pipe"],
   });

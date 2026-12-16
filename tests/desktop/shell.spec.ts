@@ -187,10 +187,10 @@ test("desktop shell opens the Library from a Steam fixture and quits cleanly", a
     expect(existsSync(join(fixture.dataDir, "game-cat.sqlite"))).toBe(true);
     // Every non-loopback request (Library cover art only) was aborted at the
     // Electron context boundary; no metadata or update host was contacted.
-    expect(externalRequests).toEqual(
-      expect.arrayContaining([expect.stringContaining("cdn.akamai.steamstatic.com")]),
-    );
-    expect(externalRequests.every((url) => url.includes("cdn.akamai.steamstatic.com"))).toBe(true);
+    expect(externalRequests.length).toBeGreaterThan(0);
+    expect(
+      externalRequests.every((url) => new URL(url).hostname === "cdn.akamai.steamstatic.com"),
+    ).toBe(true);
   } finally {
     if (electronApp !== undefined) {
       await electronApp.close().catch(() => {});
@@ -209,13 +209,18 @@ test("a structured startup failure exits non-zero without opening a window", asy
     });
 
     const result = await new Promise<{ code: number | null; output: string }>((resolve) => {
-      const child = spawn(electronExecutable(), [DESKTOP_APP_DIR, "--data-dir", invalidDataDir], {
-        env: desktopEnv(fixture.steam.root, {
-          GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
-          GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
-        }),
-        stdio: ["ignore", "pipe", "pipe"],
-      });
+      const sandboxFlag = process.platform === "linux" ? ["--no-sandbox"] : [];
+      const child = spawn(
+        electronExecutable(),
+        [...sandboxFlag, DESKTOP_APP_DIR, "--data-dir", invalidDataDir],
+        {
+          env: desktopEnv(fixture.steam.root, {
+            GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
+            GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
+          }),
+          stdio: ["ignore", "pipe", "pipe"],
+        },
+      );
       let output = "";
       child.stdout?.on("data", (chunk: Buffer) => {
         output += chunk.toString();

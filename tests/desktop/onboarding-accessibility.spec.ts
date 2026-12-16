@@ -102,7 +102,9 @@ test("onboarding completes inside the desktop window offline and opens the Libra
     expect(games.map((game) => game.name)).toEqual(["Portal 2"]);
 
     expect(
-      launched.externalRequests.every((url) => url.includes("cdn.akamai.steamstatic.com")),
+      launched.externalRequests.every(
+        (url) => new URL(url).hostname === "cdn.akamai.steamstatic.com",
+      ),
     ).toBe(true);
   } finally {
     if (app !== undefined) {
@@ -163,7 +165,9 @@ test("the Electron window preserves axe accessibility and keyboard focus behavio
     await expect(detail).toHaveCount(0);
 
     expect(
-      launched.externalRequests.every((url) => url.includes("cdn.akamai.steamstatic.com")),
+      launched.externalRequests.every(
+        (url) => new URL(url).hostname === "cdn.akamai.steamstatic.com",
+      ),
     ).toBe(true);
   } finally {
     if (app !== undefined) {
