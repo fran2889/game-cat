@@ -9,6 +9,8 @@ export default [
     ignores: [
       "**/.git",
       "**/.git/**",
+      "node_modules",
+      "**/node_modules",
       "**/node_modules/",
       "**/dist/",
       "**/build/",

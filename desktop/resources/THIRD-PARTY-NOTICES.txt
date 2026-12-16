@@ -1,0 +1,26 @@
+game-cat desktop - third-party notices
+
+game-cat is licensed under GPL-3.0-only (see LICENSE and GPL-NOTICE.txt).
+This build bundles the following third-party software and data:
+
+Electron 45.7.0
+  License: MIT (Electron), plus the licenses of bundled Chromium and Node.js.
+  Electron's license text is included as resources/LICENSE.electron.txt and
+  the Chromium third-party licenses are included as
+  resources/LICENSES.chromium.html. Electron embeds Node.js 24 and Chromium.
+
+electron-updater @ELECTRON_UPDATER_VERSION@ (bundled into the desktop main process)
+  License: MIT. Used only for generic update-feed checks and artifact download;
+  game-cat verifies signed update manifests before downloading and asks before
+  installing.
+
+Bundled HLTB snapshot (resources/hltb-dataset.tsv and .meta.json)
+  Version: @HLTB_VERSION@ (@HLTB_ROWS@ rows)
+  License: MIT, covering the transformed factual dataset from the Kaggle
+  "Video Games Playtime Duration Dataset" by B4n4n4 P0wer. Provenance and
+  licence details are in docs/third-party/hltb-dataset.md in the source tree
+  at the corresponding-source URL in GPL-NOTICE.txt.
+
+Production npm dependencies bundled in app.asar (name@version, license
+declared in the root package-lock.json):
+@RUNTIME_DEPENDENCIES@

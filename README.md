@@ -2,7 +2,8 @@
 
 A better way to browse and filter a Steam library: a locally-run web app that reads local Steam data, adds metadata from SteamSpy, the storefront, and Steam reviews, and saves reusable Smart Collections.
 
-Steam-only for now. Later phases add How Long To Beat times, writing Smart Collections back to Steam as Steam Collections, and a desktop wrapper.
+Steam-only for now. Later phases add writing Smart Collections back to Steam as Steam Collections,
+and the Electron desktop shell lives under [`desktop/`](desktop/README.md).
 
 ## Status
 
@@ -125,6 +126,21 @@ console.log(server.url); // readiness: GET /api/status returns 200
 await server.close(); // resolves after SQLite closes
 ```
 
+### Desktop shell
+
+The Electron desktop wrapper lives under [`desktop/`](desktop/README.md) with its own
+`package.json` and lockfile, so Electron and desktop build tooling are never part of the root CLI
+package's dependency or install path. It starts the existing v1 server in a utility process, loads
+the loopback UI in a sandboxed, context-isolated window with no preload, and preserves the v1 data
+directory, lifecycle, and API/UI contract. Wrapper preferences and profile state live in a separate
+`game-cat-desktop` Electron profile path, never in the game-cat data directory.
+
+Desktop layout, build/test commands, runtime update and profile behavior, and test-only environment
+seams are canonical in [`desktop/README.md`](desktop/README.md). Update feed/manifest signing and
+publishing, unsigned non-release artifact labeling, and platform release checks/gaps are canonical
+in
+[`docs/release/v4-desktop-checklist.md`](docs/release/v4-desktop-checklist.md).
+
 `npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs
 `npm run check`, `npm run build`, and `npm test` on Node 24 and 26 (Linux),
 E2E on Node 24 with Chromium, and the package smoke test on Node 24. Performance budgets run in the
@@ -137,6 +153,7 @@ nightly/manual `perf` workflow (Node 24 with Chromium), not on every pull reques
 - [GLOSSARY.md](GLOSSARY.md) - the project's vocabulary.
 - [docs/specs/game-cat-v1.md](docs/specs/game-cat-v1.md) - the merged, authoritative v1 contract.
 - [docs/release/v1-checklist.md](docs/release/v1-checklist.md) - recorded v1 release results and gaps.
+- [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md) - v4 desktop Linux/macOS/Windows build, signing, update feed, and install checks with pending platform gaps.
 - [docs/adr/](docs/adr/) - architecture decisions.
 - [docs/research/](docs/research/) - research notes, one file per question, each on its own `research/<slug>` branch.
 
