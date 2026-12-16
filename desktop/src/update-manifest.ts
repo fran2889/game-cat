@@ -21,6 +21,7 @@ export interface UpdateManifestFile {
   sha512: string;
   size?: number;
   blockMapUrl?: string;
+  blockMapSize?: number;
   [key: string]: unknown;
 }
 
@@ -69,8 +70,14 @@ export function canonicalizeForSigning(info: UpdateManifestInfo): string {
     lines.push("allowCatalogSignature:true");
   }
   const files = (info.files ?? []).map((file) => {
-    const record = `file:${encodeField(file?.url)}\t${encodeField(file?.sha512)}\t${encodeField(file?.size)}`;
-    return file?.blockMapUrl == null ? record : `${record}\t${encodeField(file.blockMapUrl)}`;
+    const fields = [encodeField(file?.url), encodeField(file?.sha512), encodeField(file?.size)];
+    if (file?.blockMapUrl != null) {
+      fields.push(encodeField(file.blockMapUrl));
+    }
+    if (file?.blockMapSize != null) {
+      fields.push(`blockMapSize:${encodeField(file.blockMapSize)}`);
+    }
+    return `file:${fields.join("\t")}`;
   });
   files.sort();
   lines.push(...files);
@@ -156,6 +163,9 @@ export function validateSignedManifestShape(info: UpdateManifestInfo | null): st
     }
     if (file.size != null && typeof file.size !== "number") {
       return `files[${index}].size must be a number`;
+    }
+    if (file.blockMapSize != null && typeof file.blockMapSize !== "number") {
+      return `files[${index}].blockMapSize must be a number`;
     }
     const fileUrlError = manifestArtifactUrlError(file.url);
     if (fileUrlError !== null) {

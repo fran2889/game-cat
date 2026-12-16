@@ -91,6 +91,22 @@ describe("update manifest signing (EBUM1)", () => {
     expect(verifyManifestSignatures(tamperedDigest, [keys.publicKey]).ok).toBe(false);
   });
 
+  it("covers blockMapSize in the signed file record", () => {
+    const manifest = {
+      version: "1.2.3",
+      files: [{ url: "App-1.2.3.AppImage", sha512: "abc123", size: 100, blockMapSize: 12 }],
+    };
+    expect(canonicalizeForSigning(manifest)).toContain(
+      'file:"App-1.2.3.AppImage"\t"abc123"\t100\tblockMapSize:12',
+    );
+    expect(
+      validateSignedManifestShape({
+        version: "1.2.3",
+        files: [{ url: "App-1.2.3.AppImage", sha512: "abc123", blockMapSize: "12" }],
+      }),
+    ).toMatch(/blockMapSize/);
+  });
+
   it("rejects unsigned manifests and invalid shapes", () => {
     const keys = makeKeyPair();
     expect(verifyManifestSignatures(sampleManifest(), [keys.publicKey]).ok).toBe(false);

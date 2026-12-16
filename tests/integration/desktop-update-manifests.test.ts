@@ -40,6 +40,7 @@ describe("update manifest release CLI", () => {
         "  - url: game-cat-1.2.3-linux-x64-unsigned.AppImage",
         "    sha512: abc123",
         "    size: 42",
+        "    blockMapSize: 12",
         "path: game-cat-1.2.3-linux-x64-unsigned.AppImage",
         "sha512: abc123",
         "releaseDate: '2026-12-16T00:00:00.000Z'",
