@@ -56,11 +56,12 @@ Use **Electron** for the v4 desktop wrapper.
   A later v4 keychain implementation plugs into `SecretStore`; it does not change Refresh or the
   API.
 - **Package and update with Electron tooling.** Use the standard Electron packaging/update path
-  (Electron Forge or electron-builder with `electron-updater`) for platform installers
-  (NSIS/Windows, DMG/macOS, AppImage/deb/rpm/Linux as supported), code signing, macOS hardening and
-  notarization, and signed update manifests. Auto-update must not add telemetry or weaken the
-  existing secret redaction. Release artifacts still carry the complete corresponding source and
-  notices required by [ADR 0002](0002-license.md).
+  (electron-builder with `electron-updater`) for platform installers (NSIS/Windows, DMG/macOS,
+  AppImage/deb/Linux as supported) and signed update manifests. OS code signing/notarization
+  (Developer ID, hardened runtime, Gatekeeper notarization, and Windows Authenticode) is not
+  configured in this pipeline; artifacts are explicitly unsigned non-release builds. Auto-update
+  must not add telemetry or weaken the existing secret redaction. Release artifacts still carry the
+  complete corresponding source and notices required by [ADR 0002](0002-license.md).
 - **Rebuild and unpack the native SQLite addon.** `better-sqlite3` stays as the SQLite driver
   ([ADR 0005](0005-defer-node-sqlite.md)) and must be built for Electron's Node ABI and kept outside
   the ASAR archive (for example, rebuilt by the packaging step and unpacked from
@@ -106,8 +107,8 @@ Use **Electron** for the v4 desktop wrapper.
   reused. The new code is an Electron main and utility entry (no preload), window and external-link
   handling, packaging configuration, an optional OS-keychain `SecretStore`, and desktop smoke
   coverage. The existing Chromium Playwright/axe suite still exercises the renderer.
-- **Release engineering is the real v4 work.** Per-platform signed installers, macOS notarization,
-  Windows Authenticode, Linux packaging, update feeds, and a rebuilt `better-sqlite3` binary for each
+- **Release engineering is the real v4 work.** Per-platform unsigned non-release installers, update
+  feeds authenticated by signed update manifests, and a rebuilt `better-sqlite3` binary for each
   Electron ABI are release gates. The native-addon work extends the existing
   [§11](../specs/game-cat-v1.md#11-open-risks) prebuild risk rather than creating a new driver
   dependency.

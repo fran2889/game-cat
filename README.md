@@ -136,9 +136,9 @@ directory, lifecycle, and API/UI contract. Wrapper preferences and profile state
 `game-cat-desktop` Electron profile path, never in the game-cat data directory.
 
 Desktop layout, build/test commands, runtime update and profile behavior, and test-only environment
-seams are canonical in [`desktop/README.md`](desktop/README.md). Release signing/notarization
-environment, update feed/manifest signing and publishing, and platform release checks/gaps are
-canonical in
+seams are canonical in [`desktop/README.md`](desktop/README.md). Update feed/manifest signing and
+publishing, unsigned non-release artifact labeling, and platform release checks/gaps are canonical
+in
 [`docs/release/v4-desktop-checklist.md`](docs/release/v4-desktop-checklist.md).
 
 `npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs

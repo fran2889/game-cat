@@ -295,8 +295,8 @@ function assertPackagedLayout(identity) {
       "signed update policy is missing its public key",
     );
     assert(
-      updatePolicy.platformVerification !== "none",
-      "signed update policy is missing platform verification",
+      updatePolicy.platformVerification === "signed-manifest-sha512",
+      "signed update policy is missing signed-manifest SHA-512 verification",
     );
   } else {
     assert(
@@ -305,7 +305,7 @@ function assertPackagedLayout(identity) {
     );
     assert(
       updatePolicy.platformVerification === "none",
-      "unsigned update policy unexpectedly claims platform verification",
+      "unsigned update policy unexpectedly claims verification",
     );
   }
 

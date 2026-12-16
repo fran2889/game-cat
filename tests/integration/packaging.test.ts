@@ -76,7 +76,6 @@ describe("desktop packaging layout", () => {
           configured: boolean;
           keySource: string | null;
         };
-        validateSigningForPlatform: (platform: string, env: Record<string, string>) => void;
       };
     };
     const config = configModule.createDesktopConfig({});
@@ -109,16 +108,6 @@ describe("desktop packaging layout", () => {
         GAME_CAT_UPDATE_FEED_URL: "https://user:pass@updates.example.test/game-cat",
       }),
     ).toThrow(/credentials/i);
-    expect(() =>
-      configModule.helpers.validateSigningForPlatform("win", {
-        ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE: "update-key.pem",
-      }),
-    ).toThrow(/Windows update manifest signing/);
-    expect(() =>
-      configModule.helpers.validateSigningForPlatform("mac", {
-        ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE: "update-key.pem",
-      }),
-    ).toThrow(/macOS update manifest signing/);
   });
 
   it("configures macOS DMG+zip and Windows NSIS targets from the same stage", () => {
@@ -189,19 +178,19 @@ describe("desktop packaging layout", () => {
         "LICENSES.chromium.html",
       ]),
     );
-    const signed = configModule.createDesktopConfig({
+    const withSigningEnv = configModule.createDesktopConfig({
       CSC_LINK: "test-cert-placeholder",
       APPLE_ID: "release@example.test",
       APPLE_APP_SPECIFIC_PASSWORD: "test-placeholder",
       APPLE_TEAM_ID: "TEAMID1234",
       WIN_CSC_LINK: "test-win-cert-placeholder",
     });
-    expect(signed.files).toEqual(config.files);
-    expect(signed.extraResources).toEqual(config.extraResources);
+    expect(withSigningEnv.files).toEqual(config.files);
+    expect(withSigningEnv.extraResources).toEqual(config.extraResources);
   });
 });
 
-describe("desktop signing configuration", () => {
+describe("desktop unsigned artifact configuration", () => {
   type DesktopConfig = {
     mac?: {
       identity?: string | null;
@@ -222,135 +211,42 @@ describe("desktop signing configuration", () => {
     [key: string]: unknown;
   };
 
-  function configModule() {
-    const require = createRequire(import.meta.url);
-    return require(join(ROOT, "desktop/electron-builder.config.cjs")) as {
-      createDesktopConfig: (env: Record<string, string>) => DesktopConfig;
-      helpers: {
-        validateSigningForPlatform: (platform: string, env: Record<string, string>) => void;
-      };
-    };
-  }
-
   function configFor(env: Record<string, string>): DesktopConfig {
-    return configModule().createDesktopConfig(env);
+    const require = createRequire(import.meta.url);
+    return (
+      require(join(ROOT, "desktop/electron-builder.config.cjs")) as {
+        createDesktopConfig: (env: Record<string, string>) => DesktopConfig;
+      }
+    ).createDesktopConfig(env);
   }
 
-  it("explicitly disables macOS signing and notarization when credentials are absent", () => {
-    const config = configFor({});
-    expect(config.mac?.identity).toBeNull();
-    expect(config.mac?.hardenedRuntime).toBe(false);
-    expect(config.mac?.notarize).toBe(false);
-    expect(config.mac?.forceCodeSigning).toBe(false);
-    expect(config.mac?.artifactName).toContain("unsigned");
-    expect(config.mac?.entitlements).toBeUndefined();
-  });
-
-  it.each([
-    [
-      "Apple ID",
-      {
-        CSC_LINK: "test-cert-placeholder",
-        CSC_KEY_PASSWORD: "test-password-placeholder",
-        APPLE_ID: "release@example.test",
-        APPLE_APP_SPECIFIC_PASSWORD: "test-app-password-placeholder",
-        APPLE_TEAM_ID: "TEAMID1234",
-      },
-    ],
-    [
-      "App Store Connect API key",
-      {
-        CSC_LINK: "test-cert-placeholder",
-        CSC_KEY_PASSWORD: "test-password-placeholder",
-        APPLE_API_KEY: "release-api-key.p8",
-        APPLE_API_KEY_ID: "APIKEY1234",
-        APPLE_API_ISSUER: "issuer-placeholder",
-      },
-    ],
-  ])("enables macOS hardened runtime, entitlements, and notarization with %s", (_label, env) => {
-    const config = configFor(env);
-    expect(config.mac?.identity).not.toBeNull();
-    expect(config.mac?.hardenedRuntime).toBe(true);
-    expect(config.mac?.notarize).toBe(true);
-    expect(config.mac?.forceCodeSigning).toBe(true);
-    expect(config.mac?.artifactName).toBe("${productName}-${version}-mac-${arch}.${ext}");
-    expect(config.mac?.entitlements).toBe(join(ROOT, "desktop/resources/entitlements.mac.plist"));
-    expect(config.mac?.entitlementsInherit).toBe(
-      join(ROOT, "desktop/resources/entitlements.mac.inherit.plist"),
-    );
-    for (const file of [config.mac?.entitlements, config.mac?.entitlementsInherit]) {
-      const plist = readFileSync(file as string, "utf8");
-      expect(plist).toContain("com.apple.security.cs.allow-jit");
-      expect(plist).toContain("com.apple.security.cs.allow-unsigned-executable-memory");
-      expect(plist).toContain("com.apple.security.cs.disable-library-validation");
-    }
-  });
-
-  it("validates macOS signing certificates without notarization as non-release", () => {
-    const env = { CSC_LINK: "test-cert-placeholder" };
-    expect(configFor(env).mac?.notarize).toBe(false);
-    expect(configFor(env).mac?.artifactName).toContain("unsigned");
-    expect(() => configModule().helpers.validateSigningForPlatform("mac", env)).toThrow(/macOS/i);
-  });
-
-  it.each([
-    [
-      "incomplete Apple ID credentials",
-      { CSC_LINK: "test-cert-placeholder", APPLE_ID: "release@example.test" },
-    ],
-    [
-      "incomplete API key credentials",
-      { CSC_LINK: "test-cert-placeholder", APPLE_API_KEY: "release-api-key.p8" },
-    ],
-    [
-      "notarization credentials without a signing certificate",
-      {
-        APPLE_ID: "release@example.test",
-        APPLE_APP_SPECIFIC_PASSWORD: "test-placeholder",
-        APPLE_TEAM_ID: "TEAMID1234",
-      },
-    ],
-  ])("rejects partial macOS release credentials: %s", (_label, env) => {
-    expect(() => configFor(env)).toThrow(/macOS/i);
-  });
-
-  it("enables Windows Authenticode signing and update signature verification with credentials", () => {
+  it("ignores release signing environment and always produces unsigned non-release artifacts", () => {
     const config = configFor({
+      CSC_LINK: "test-cert-placeholder",
+      CSC_KEY_PASSWORD: "test-password-placeholder",
+      APPLE_ID: "release@example.test",
+      APPLE_APP_SPECIFIC_PASSWORD: "test-app-password-placeholder",
+      APPLE_TEAM_ID: "TEAMID1234",
       WIN_CSC_LINK: "test-win-cert-placeholder",
       WIN_CSC_KEY_PASSWORD: "test-win-password-placeholder",
       WIN_PUBLISHER_NAME: "Example Publisher",
     });
-    expect(config.win?.signExecutable).not.toBe(false);
-    expect(config.win?.verifyUpdateCodeSignature).toBe(true);
-    expect(config.win?.forceCodeSigning).toBe(true);
-    expect(config.win?.signtoolOptions?.publisherName).toBe("Example Publisher");
-    expect(config.win?.artifactName).toBe("${productName}-${version}-win-${arch}.${ext}");
-  });
-
-  it("falls back to CSC_LINK/CSC_KEY_PASSWORD for Windows signing", () => {
-    const config = configFor({
-      CSC_LINK: "test-win-cert-placeholder",
-      CSC_KEY_PASSWORD: "test-win-password-placeholder",
+    expect(config.mac).toMatchObject({
+      identity: null,
+      hardenedRuntime: false,
+      notarize: false,
+      forceCodeSigning: false,
+      artifactName: "${productName}-${version}-mac-${arch}-unsigned.${ext}",
     });
-    expect(config.win?.signExecutable).not.toBe(false);
-    expect(config.win?.verifyUpdateCodeSignature).toBe(true);
-    expect(config.win?.forceCodeSigning).toBe(true);
-    expect(config.win?.artifactName).not.toContain("unsigned");
-  });
-
-  it("explicitly disables Windows signing and update signature verification without credentials", () => {
-    const config = configFor({});
-    expect(config.win?.signExecutable).toBe(false);
-    expect(config.win?.verifyUpdateCodeSignature).toBe(false);
-    expect(config.win?.forceCodeSigning).toBe(false);
+    expect(config.mac?.entitlements).toBeUndefined();
+    expect(config.mac?.entitlementsInherit).toBeUndefined();
+    expect(config.win).toMatchObject({
+      signExecutable: false,
+      verifyUpdateCodeSignature: false,
+      forceCodeSigning: false,
+      artifactName: "${productName}-${version}-win-${arch}-unsigned.${ext}",
+    });
     expect(config.win?.signtoolOptions).toBeUndefined();
-    expect(config.win?.artifactName).toBe("${productName}-${version}-win-${arch}-unsigned.${ext}");
-  });
-
-  it("rejects Windows signing passwords without a certificate link", () => {
-    expect(() => configFor({ WIN_CSC_KEY_PASSWORD: "test-win-password-placeholder" })).toThrow(
-      /Windows/i,
-    );
   });
 });
 

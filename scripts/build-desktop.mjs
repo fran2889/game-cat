@@ -16,13 +16,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
 const stage = join(desktopDir, "build", "app");
 const requireRoot = createRequire(import.meta.url);
-const {
-  SUPPORTED_ARCHITECTURES,
-  platformForHost,
-  PLATFORM_LABELS,
-  resolveUpdateManifestSigning,
-  validateUpdateSigningForPlatform,
-} = requireRoot(join(desktopDir, "build-config.cjs"));
+const { SUPPORTED_ARCHITECTURES, platformForHost, PLATFORM_LABELS, resolveUpdateManifestSigning } =
+  requireRoot(join(desktopDir, "build-config.cjs"));
 
 function parseBuildArch(argv, platform) {
   let arch = process.arch;
@@ -325,10 +320,9 @@ for (const [source, target] of [
 cpSync(join(root, "LICENSE"), join(stage, "LICENSE"));
 const notices = renderNotices(stage);
 
-// 6. Embed the wrapper update policy: release builds with an update-manifest
-//    signing key embed its public key and their platform verification mode;
-//    local unsigned builds embed a fail-closed policy with no public key.
-validateUpdateSigningForPlatform(hostPlatform, process.env);
+// 6. Embed the wrapper update policy: builds with an update-manifest signing
+//    key embed its public key and signed-manifest SHA-512 verification; builds
+//    without a key embed a fail-closed policy with no public key.
 const updateSigning = resolveUpdateManifestSigning(process.env);
 const updateSigningKey = updateSigning.configured ? loadUpdateSigningKey(process.env, root) : null;
 const platformVerification = updateSigningKey === null ? "none" : "signed-manifest-sha512";

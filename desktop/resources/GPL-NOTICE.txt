@@ -24,10 +24,10 @@ If the source revision ends in "-dirty" or is marked "unknown", this build is
 a local or CI build from a modified working tree or an exported source tree
 rather than a released tag; the corresponding source is that same tree.
 
-Local and CI builds without platform signing and notarization credentials are
-unsigned non-release artifacts and their filenames include "unsigned"; they
-must not be presented as release deliverables. Signed release artifacts are
-built only with the release credentials documented in
+All builds produced by this desktop pipeline are unsigned non-release
+artifacts and their filenames include "unsigned"; they must not be presented
+as release deliverables. The desktop update metadata can still be signed with
+the release Ed25519 manifest key documented in
 docs/release/v4-desktop-checklist.md in the source tree. SteamSpy data,
 store metadata, and Cover Art are not bundled and remain subject to their
 own terms (see the project README license section). Third-party component

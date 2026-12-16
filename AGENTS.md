@@ -7,9 +7,9 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   the earlier data model and API, rule grammar, and run contract drafts.
 - Layout: `src/server` (config, startup, HTTP), `src/client` (React shell and views),
   `src/shared` (wire types), `desktop` (Electron shell with its own package/lockfile,
-  `desktop/electron-builder.config.cjs`, `desktop/build-config.cjs` platform/signing/target/update
-  config, update policy/preferences/controller/manifest/provider modules under `desktop/src`,
-  `desktop/resources` notices and macOS entitlements, `desktop/build/app` stage, and ignored
+  `desktop/electron-builder.config.cjs`, `desktop/build-config.cjs` platform/target/update config,
+  update policy/preferences/controller/manifest/provider modules under `desktop/src`,
+  `desktop/resources` notices, `desktop/build/app` stage, and ignored
   `desktop/build/artifacts` packaged output), `tests` (Vitest, browser Playwright, and
   `tests/desktop` Electron Playwright), `scripts` (dev/build/package/perf/desktop build, packaging,
   update-manifest signing, and packaged-smoke checks).
@@ -43,11 +43,11 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   performance in the nightly/manual workflow.
 - Release evidence: [docs/release/v1-checklist.md](docs/release/v1-checklist.md) records the Linux
   results and the macOS/Windows and real-Steam gaps. [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md)
-  is canonical for desktop build/signing/notarization/install checks, update feed/manifest
-  signing/publishing/manual verification steps, and pending macOS/Windows gaps; unsigned local/CI
-  artifacts are labeled `unsigned` and are not release deliverables. Desktop layout, runtime update
-  and profile behavior, and test-only seams are canonical in
-  [desktop/README.md](desktop/README.md).
+  is canonical for desktop build/install checks, update feed/manifest signing/publishing/manual
+  verification steps, and pending macOS/Windows gaps; desktop artifacts are unsigned non-release
+  builds labeled `unsigned` and are not release deliverables (OS code signing/notarization is not
+  configured). Desktop layout, runtime update and profile behavior, and test-only seams are
+  canonical in [desktop/README.md](desktop/README.md).
 - ADRs: [docs/adr/](docs/adr/).
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md) is canonical.
 - Research notes: `git show research/<slug>:docs/research/<slug>.md`; stable summaries in issues #2, #5, and #14.

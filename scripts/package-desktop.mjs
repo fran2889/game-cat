@@ -20,15 +20,8 @@ const requireDesktop = createRequire(join(desktopDir, "package.json"));
 // needs the Electron license files next to that binary even when no test has
 // launched Electron yet, so resolve it explicitly before electron-builder runs.
 requireDesktop("electron");
-const {
-  createDesktopConfig,
-  parsePackageArgs,
-  resolveMacSigning,
-  resolveWindowsSigning,
-  resolveUpdateManifestSigning,
-  validateSigningForPlatform,
-  PLATFORM_LABELS,
-} = requireDesktop(join(desktopDir, "build-config.cjs"));
+const { createDesktopConfig, parsePackageArgs, resolveUpdateManifestSigning, PLATFORM_LABELS } =
+  requireDesktop(join(desktopDir, "build-config.cjs"));
 
 function run(label, command, args) {
   console.log(`[desktop-package] ${label}`);
@@ -58,25 +51,11 @@ const options = parsePackageArgs(rawArgs, {
   hostPlatform: process.platform,
   hostArch: process.arch,
 });
-validateSigningForPlatform(options.platform, process.env);
 
 const config = createDesktopConfig(process.env);
-let signed = false;
-let signingDetail = "unsigned non-release";
-if (options.platform === "mac") {
-  const signing = resolveMacSigning(process.env);
-  signed = signing.signed;
-  signingDetail = signed
-    ? `signed Developer ID + notarized (${signing.notarization})`
-    : "unsigned non-release";
-} else if (options.platform === "win") {
-  const signing = resolveWindowsSigning(process.env);
-  signed = signing.signed;
-  signingDetail = signed ? `signed Authenticode via ${signing.linkSource}` : "unsigned non-release";
-}
 console.log(
   `[desktop-package] ${PLATFORM_LABELS[options.platform]} ${options.arch} ` +
-    `targets ${options.targets.join(", ")} (${signingDetail})`,
+    `targets ${options.targets.join(", ")} (unsigned non-release)`,
 );
 
 run("desktop build", process.execPath, [
@@ -120,9 +99,8 @@ if (resolveUpdateManifestSigning(process.env).configured) {
   );
 }
 
-const label = signed ? "signed release-configured" : "unsigned non-release";
 console.log(
-  `[desktop-package] ${label} ${PLATFORM_LABELS[options.platform]} artifacts in ${artifactsDir}:`,
+  `[desktop-package] unsigned non-release ${PLATFORM_LABELS[options.platform]} artifacts in ${artifactsDir}:`,
 );
 for (const artifact of artifacts) {
   console.log(`[desktop-package] ${artifact}`);

@@ -4,8 +4,8 @@
 // `desktop/build/app` (root dist, compiled shell, migrations, resources,
 // production node_modules, notices, and the Electron-ABI better-sqlite3
 // addon) and runs electron-builder once for the selected platform targets.
-// Signing and notarization are driven only by release environment variables;
-// absent credentials produce explicitly unsigned, non-release artifacts.
+// Desktop artifacts are unsigned non-release builds; OS code signing and
+// notarization are intentionally not configured.
 const { existsSync, readFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 
@@ -120,83 +120,6 @@ function parsePackageArgs(argv, { hostPlatform = process.platform, hostArch = pr
   return { platform, targets: dedupedTargets, arch };
 }
 
-function credentialGroup(env, names) {
-  const missing = names.filter((name) => readEnv(env, name) === undefined);
-  const present = names.filter((name) => readEnv(env, name) !== undefined);
-  return { any: present.length > 0, complete: missing.length === 0, missing };
-}
-
-function resolveMacSigning(env = process.env) {
-  const cscLink = readEnv(env, "CSC_LINK");
-  const appleId = credentialGroup(env, [
-    "APPLE_ID",
-    "APPLE_APP_SPECIFIC_PASSWORD",
-    "APPLE_TEAM_ID",
-  ]);
-  const apiKey = credentialGroup(env, ["APPLE_API_KEY", "APPLE_API_KEY_ID", "APPLE_API_ISSUER"]);
-  const keychain = readEnv(env, "APPLE_KEYCHAIN");
-  const keychainProfile = readEnv(env, "APPLE_KEYCHAIN_PROFILE");
-
-  if (appleId.any && !appleId.complete) {
-    throw new Error(
-      `macOS notarization credentials are incomplete: set ${appleId.missing.join(", ")}`,
-    );
-  }
-  if (apiKey.any && !apiKey.complete) {
-    throw new Error(
-      `macOS notarization credentials are incomplete: set ${apiKey.missing.join(", ")}`,
-    );
-  }
-  if (keychain !== undefined && keychainProfile === undefined) {
-    throw new Error("macOS notarization credentials are incomplete: set APPLE_KEYCHAIN_PROFILE");
-  }
-
-  let notarization = null;
-  if (appleId.complete) {
-    notarization = "apple-id";
-  } else if (apiKey.complete) {
-    notarization = "api-key";
-  } else if (keychainProfile !== undefined) {
-    notarization = "keychain";
-  }
-
-  if (cscLink === undefined && notarization !== null) {
-    throw new Error("macOS notarization credentials require CSC_LINK and CSC_KEY_PASSWORD");
-  }
-
-  return {
-    signed: cscLink !== undefined && notarization !== null,
-    // CSC_LINK is also the documented Windows fallback, so a certificate
-    // without notarization credentials is not a global config error. macOS
-    // packaging validates it as an incomplete release configuration.
-    incomplete: cscLink !== undefined && notarization === null,
-    notarization,
-    passwordConfigured: readEnv(env, "CSC_KEY_PASSWORD") !== undefined,
-  };
-}
-
-function resolveWindowsSigning(env = process.env) {
-  const winLink = readEnv(env, "WIN_CSC_LINK");
-  const cscLink = readEnv(env, "CSC_LINK");
-  const linkSource =
-    winLink !== undefined ? "WIN_CSC_LINK" : cscLink !== undefined ? "CSC_LINK" : null;
-  const winPassword = readEnv(env, "WIN_CSC_KEY_PASSWORD");
-  const cscPassword = readEnv(env, "CSC_KEY_PASSWORD");
-
-  if (linkSource === null) {
-    if (winPassword !== undefined || cscPassword !== undefined) {
-      throw new Error("Windows code signing password is set without WIN_CSC_LINK or CSC_LINK");
-    }
-    return { signed: false, linkSource: null, publisherName: null };
-  }
-
-  return {
-    signed: true,
-    linkSource,
-    publisherName: readEnv(env, "WIN_PUBLISHER_NAME") ?? null,
-  };
-}
-
 function resolveUpdateFeedUrl(env = process.env) {
   const override = readEnv(env, "GAME_CAT_UPDATE_FEED_URL");
   const raw = override ?? DEFAULT_UPDATE_FEED_URL;
@@ -240,34 +163,6 @@ function resolveUpdateManifestSigning(env = process.env) {
     signingKey: null,
     signingKeyFile: null,
   };
-}
-
-function validateUpdateSigningForPlatform(platform, env = process.env) {
-  if (!resolveUpdateManifestSigning(env).configured) {
-    return;
-  }
-  if (platform === "mac" && !resolveMacSigning(env).signed) {
-    throw new Error("macOS update manifest signing requires a signed and notarized macOS build");
-  }
-  if (platform === "win" && !resolveWindowsSigning(env).signed) {
-    throw new Error(
-      "Windows update manifest signing requires Windows Authenticode signing credentials",
-    );
-  }
-}
-
-function validateSigningForPlatform(platform, env = process.env) {
-  if (platform === "mac") {
-    const macSigning = resolveMacSigning(env);
-    if (macSigning.incomplete) {
-      throw new Error(
-        "macOS signing requires notarization credentials (APPLE_ID/APPLE_APP_SPECIFIC_PASSWORD/APPLE_TEAM_ID, APPLE_API_KEY/APPLE_API_KEY_ID/APPLE_API_ISSUER, or APPLE_KEYCHAIN_PROFILE)",
-      );
-    }
-  } else if (platform === "win") {
-    resolveWindowsSigning(env);
-  }
-  validateUpdateSigningForPlatform(platform, env);
 }
 
 function embedUpdateManifestPublicKey(context) {
@@ -314,46 +209,24 @@ function embedUpdateManifestPublicKey(context) {
 }
 
 function createDesktopConfig(env = process.env) {
-  const macSigning = resolveMacSigning(env);
-  const windowsSigning = resolveWindowsSigning(env);
   const updateFeedUrl = resolveUpdateFeedUrl(env);
   const updateSigning = resolveUpdateManifestSigning(env);
-  const macUnsignedName = "${productName}-${version}-mac-${arch}-unsigned.${ext}";
-  const winUnsignedName = "${productName}-${version}-win-${arch}-unsigned.${ext}";
   const macConfig = {
     target: [...DEFAULT_TARGETS.mac],
     category: "public.app-category.utilities",
-    artifactName: macSigning.signed
-      ? "${productName}-${version}-mac-${arch}.${ext}"
-      : macUnsignedName,
-    ...(macSigning.signed
-      ? {
-          identity: "Developer ID Application",
-          hardenedRuntime: true,
-          entitlements: join(resourcesDir, "entitlements.mac.plist"),
-          entitlementsInherit: join(resourcesDir, "entitlements.mac.inherit.plist"),
-          notarize: true,
-          forceCodeSigning: true,
-        }
-      : {
-          identity: null,
-          hardenedRuntime: false,
-          notarize: false,
-          forceCodeSigning: false,
-        }),
+    artifactName: "${productName}-${version}-mac-${arch}-unsigned.${ext}",
+    identity: null,
+    hardenedRuntime: false,
+    notarize: false,
+    forceCodeSigning: false,
   };
   const winConfig = {
     target: [...DEFAULT_TARGETS.win],
-    artifactName: windowsSigning.signed
-      ? "${productName}-${version}-win-${arch}.${ext}"
-      : winUnsignedName,
+    artifactName: "${productName}-${version}-win-${arch}-unsigned.${ext}",
     executableName: "game-cat",
-    signExecutable: windowsSigning.signed,
-    verifyUpdateCodeSignature: windowsSigning.signed,
-    forceCodeSigning: windowsSigning.signed,
-    ...(windowsSigning.signed && windowsSigning.publisherName !== null
-      ? { signtoolOptions: { publisherName: windowsSigning.publisherName } }
-      : {}),
+    signExecutable: false,
+    verifyUpdateCodeSignature: false,
+    forceCodeSigning: false,
   };
   const sharedFiles = [
     "package.json",
@@ -400,8 +273,8 @@ function createDesktopConfig(env = process.env) {
     // assembled, so signed builds embed the update-manifest public key in every
     // artifact (including AppImage/DMG/NSIS payloads).
     afterPack: embedUpdateManifestPublicKey,
-    // Artifact names are per platform so signed release artifacts never carry
-    // the unsigned/non-release marker.
+    // All artifact names carry the unsigned/non-release marker because OS
+    // code signing is not configured by this pipeline.
     linux: {
       target: [...DEFAULT_TARGETS.linux],
       artifactName: "${productName}-${version}-linux-${arch}-unsigned.${ext}",
@@ -452,12 +325,8 @@ module.exports = {
   platformForHost,
   parsePackageArgs,
   readEnv,
-  resolveMacSigning,
-  resolveWindowsSigning,
   resolveUpdateFeedUrl,
   resolveUpdateManifestSigning,
-  validateUpdateSigningForPlatform,
-  validateSigningForPlatform,
   embedUpdateManifestPublicKey,
   createDesktopConfig,
 };

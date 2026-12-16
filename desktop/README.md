@@ -3,9 +3,11 @@
 Electron shell for the v4 desktop wrapper. Its tooling and lockfile are isolated from the root CLI
 package; run `npm --prefix desktop ci` from the repository root before changing or running it.
 This file is the canonical owner for the desktop layout, build/test commands, runtime update and
-profile behavior, and test-only seams. Release signing/notarization environment, update
-feed/manifest signing and publishing, and pending platform release checks are canonical in
-[docs/release/v4-desktop-checklist.md](../docs/release/v4-desktop-checklist.md).
+profile behavior, and test-only seams. Release environment, update feed/manifest signing and
+publishing, and pending platform release checks are canonical in
+[docs/release/v4-desktop-checklist.md](../docs/release/v4-desktop-checklist.md). All desktop
+installers produced here are unsigned non-release artifacts; OS certificate signing and
+notarization are not configured.
 
 ## Layout
 
@@ -29,9 +31,8 @@ feed/manifest signing and publishing, and pending platform release checks are ca
   shape/URL validation, and `ELECTRON_BUILDER_UPDATE_SIGN_KEY(_FILE)` key loading shared by
   packaging and runtime. This is a compatibility seam for the pinned toolchain; see the release
   checklist for the rationale.
-- `src/update-verify.ts` — fail-closed post-download artifact verification: Linux signed-manifest
-  SHA-512 digest, Windows observed `electron-updater` Authenticode verification evidence, and macOS
-  `codesign` verification of the extracted `.app` bundle.
+- `src/update-verify.ts` — fail-closed post-download artifact verification: downloaded file name,
+  optional size, and SHA-512 digest against the Ed25519-signed update manifest.
 - `src/update-controller.ts` — pure update state machine: preference/disabled guards, fail-closed
   signature checks, automatic download, Later/Restart prompt flow, graceful-restart ordering, and
   bounded safe logging.
@@ -42,22 +43,19 @@ feed/manifest signing and publishing, and pending platform release checks are ca
   enables it.
 - `src/jsonl-recorder.ts` — shared best-effort JSONL recorder for the test update seam.
 - `electron-builder.config.cjs` — shared electron-builder configuration evaluated from
-  `build-config.cjs` for the current environment: Linux AppImage/deb, macOS dmg/zip, and Windows NSIS
-  targets, asar unpacking for the Electron-ABI `better-sqlite3` addon, notice resources, generic
-  update-feed publish config, update-policy resource, and env-driven macOS/Windows signing,
-  notarization, and update-manifest hooks.
+  `build-config.cjs` for the current environment: unsigned Linux AppImage/deb, macOS dmg/zip, and
+  Windows NSIS targets, asar unpacking for the Electron-ABI `better-sqlite3` addon, notice resources,
+  generic update-feed publish config, update-policy resource, and update-manifest hooks.
 - `build-config.cjs` — pure platform/target/architecture selection (`--platform`, `--target`,
-  `--arch`) plus signed/unsigned naming, HTTPS update feed URL (`GAME_CAT_UPDATE_FEED_URL`), update
-  signing key (`ELECTRON_BUILDER_UPDATE_SIGN_KEY(_FILE)`), and release-env resolution helpers used by
-  the packaging script and tests. `afterPack` embeds the signed build's public key into the generated
+  `--arch`) plus unsigned artifact naming, HTTPS update feed URL (`GAME_CAT_UPDATE_FEED_URL`), update
+  signing key (`ELECTRON_BUILDER_UPDATE_SIGN_KEY(_FILE)`), and update-manifest helpers used by the
+  packaging script and tests. `afterPack` embeds the build's manifest public key into the generated
   `app-update.yml`.
 - `../scripts/desktop-update-manifests.mjs` and `../scripts/sign-update-manifest.mjs` — sign and verify
   generated `latest*.yml` manifests with the EBUM1 scheme (`--verify`, `--public-key-file`).
 - `resources/GPL-NOTICE.txt` and `resources/THIRD-PARTY-NOTICES.txt` — GPL-3.0-only license and
   corresponding-source notice template plus Electron/bundled-dependency third-party notices; the
   build script fills in the version, source revision, and runtime dependency list.
-- `resources/entitlements.mac.plist` and `resources/entitlements.mac.inherit.plist` — hardened
-  runtime entitlements used only by signed/notarized macOS builds.
 - `build/app` (ignored) — staged application payload consumed by the Electron smoke test and the
   electron-builder package step: root `dist/`, compiled `desktop/dist/`, `resources/`, `migrations/`,
   notices, and Electron-ABI production dependencies for the target architecture.
@@ -90,13 +88,12 @@ Linux `AppImage` + `deb` (leaving `desktop/build/artifacts/linux-unpacked`), mac
 `zip`, or Windows `nsis`. Select with `--platform linux|mac|win`, optional `--target`, and `--arch
 x64|arm64`; the defaults are the host platform's full target set (Linux x64 for the existing
 scripts). Supported architectures are Linux x64, macOS x64/arm64, and Windows x64, with packaging
-run on the matching host OS/architecture for the rebuilt native SQLite addon. Local and CI builds
-without release credentials are explicitly unsigned non-release artifacts and must never be
-presented as release deliverables.
+run on the matching host OS/architecture for the rebuilt native SQLite addon. Every desktop artifact
+is explicitly labeled `unsigned` and is a non-release artifact; OS code signing and notarization are
+not configured, so unsigned installers must never be presented as release deliverables.
 
-Release signing/notarization variables, update feed/manifest signing keys, key generation, publishing
-steps, and pending host checks are documented in
-[docs/release/v4-desktop-checklist.md](../docs/release/v4-desktop-checklist.md).
+Update feed/manifest signing keys, key generation, publishing steps, and pending host checks are
+documented in [docs/release/v4-desktop-checklist.md](../docs/release/v4-desktop-checklist.md).
 
 ## Desktop behavior
 
@@ -116,13 +113,11 @@ custom headers/body, and the staging-id header is suppressed. The production fee
 with no credentials; packaging and runtime (`app-update.yml`) reject plaintext HTTP or malformed
 URLs, and a non-HTTPS embedded feed fails closed with `ERR_UPDATER_FEED_URL_INVALID` before any
 request. Before downloading, the EBUM1 manifest signature must verify against the embedded public
-key and the configured platform verifier must be actually available (Linux signed-manifest SHA-512
-verification; Windows `publisherName` plus the NSIS Authenticode verifier; macOS `codesign`/`ditto`
-on macOS). Unsigned, tampered, plaintext-HTTP, or unverified manifests/artifacts are refused
-fail-closed and logged without crashing or blocking startup. After download the artifact is verified
-before any prompt (Linux SHA-512 against the signed manifest, Windows observed Authenticode
-verification, macOS `codesign --verify --deep --strict` of the extracted `.app`); if verification
-fails or cannot be observed, the update is refused with
+key and signed-manifest SHA-512 verification must be configured (`platformVerification:
+"signed-manifest-sha512"`). Unsigned, tampered, plaintext-HTTP, or unverified manifests/artifacts
+are refused fail-closed and logged without crashing or blocking startup. After download the artifact
+file name, optional size, and SHA-512 digest are verified against the signed manifest before any
+prompt; if verification fails or cannot be observed, the update is refused with
 `ERR_UPDATER_ARTIFACT_SIGNATURE_UNVERIFIED`. A native dialog then offers `Restart now` / `Later`;
 `Later` leaves the app, server, and active Refresh untouched and `autoInstallOnAppQuit` stays
 disabled; `Restart now` waits for the existing graceful server shutdown (interrupting Refresh,
@@ -136,8 +131,9 @@ record to stderr (and the fake recorder in tests) with no secrets or Library dat
 
 The packaged app unpacks `node_modules/better-sqlite3` from `app.asar` into `app.asar.unpacked` and
 ships GPL, corresponding source, Electron, Chromium, and runtime-dependency notices in `resources/`
-on every platform. `test:desktop:package` packages and then launches the `linux-unpacked` binary (not
-the development stage) against a fresh temporary data directory and synthetic Steam fixture: it
+on every platform. `test:desktop:package` is Linux-only; it packages and then launches the
+`linux-unpacked` binary (not the development stage) against a fresh temporary data directory and
+synthetic Steam fixture: it
 checks migrations, `/api/status`, the UI, bundled HLTB snapshot, lock/log files, clean SIGTERM
 shutdown, version/schema consistency with the repository build, and that removing an extracted deb
 install leaves the data directory untouched. On headless Linux, run the desktop tests under
