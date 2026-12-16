@@ -9,6 +9,11 @@ Electron 45.7.0
   the Chromium third-party licenses are included as
   resources/LICENSES.chromium.html. Electron embeds Node.js 24 and Chromium.
 
+electron-updater @ELECTRON_UPDATER_VERSION@ (bundled into the desktop main process)
+  License: MIT. Used only for generic update-feed checks and artifact download;
+  game-cat verifies signed update manifests before downloading and asks before
+  installing.
+
 Bundled HLTB snapshot (resources/hltb-dataset.tsv and .meta.json)
   Version: @HLTB_VERSION@ (@HLTB_ROWS@ rows)
   License: MIT, covering the transformed factual dataset from the Kaggle

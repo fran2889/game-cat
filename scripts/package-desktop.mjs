@@ -9,6 +9,8 @@ import { rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadUpdateSigningKey } from "../desktop/src/update-manifest.ts";
+import { findUpdateManifestFiles, signUpdateManifestFiles } from "./desktop-update-manifests.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
@@ -19,6 +21,7 @@ const {
   parsePackageArgs,
   resolveMacSigning,
   resolveWindowsSigning,
+  resolveUpdateManifestSigning,
   validateSigningForPlatform,
   PLATFORM_LABELS,
 } = requireDesktop(join(desktopDir, "build-config.cjs"));
@@ -93,10 +96,26 @@ if (platformApi === undefined || arch === undefined) {
 const artifacts = await build({
   projectDir: join(desktopDir, "build", "app"),
   targets: platformApi.createTarget(options.targets, arch),
-  config,
+  // Strip wrapper-only non-enumerable helper metadata (updateManifest) before
+  // handing the config to the pinned electron-builder 26 schema validator.
+  config: { ...config },
   // Local and CI builds never contact a release feed or upload artifacts.
   publish: "never",
 });
+
+const updateManifests = findUpdateManifestFiles(artifactsDir);
+if (resolveUpdateManifestSigning(process.env).configured) {
+  const updateKey = loadUpdateSigningKey(process.env, root);
+  if (updateKey === null) {
+    throw new Error("update manifest signing key could not be loaded");
+  }
+  signUpdateManifestFiles(updateManifests, updateKey.privateKey, updateKey.publicKeyPem);
+} else if (updateManifests.length > 0) {
+  console.log(
+    `[desktop-package] update metadata unsigned non-release (${updateManifests.length} manifest(s)); do not publish`,
+  );
+}
+
 const label = signed ? "signed release-configured" : "unsigned non-release";
 console.log(
   `[desktop-package] ${label} ${PLATFORM_LABELS[options.platform]} artifacts in ${artifactsDir}:`,

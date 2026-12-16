@@ -7,11 +7,12 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   the earlier data model and API, rule grammar, and run contract drafts.
 - Layout: `src/server` (config, startup, HTTP), `src/client` (React shell and views),
   `src/shared` (wire types), `desktop` (Electron shell with its own package/lockfile,
-  `desktop/electron-builder.config.cjs`, `desktop/build-config.cjs` platform/signing/target config,
+  `desktop/electron-builder.config.cjs`, `desktop/build-config.cjs` platform/signing/target/update
+  config, update policy/preferences/controller/manifest/provider modules under `desktop/src`,
   `desktop/resources` notices and macOS entitlements, `desktop/build/app` stage, and ignored
   `desktop/build/artifacts` packaged output), `tests` (Vitest, browser Playwright, and
   `tests/desktop` Electron Playwright), `scripts` (dev/build/package/perf/desktop build, packaging,
-  and packaged-smoke checks).
+  update-manifest signing, and packaged-smoke checks).
 - Commands: `npm run dev`, `npm test`, `npm run check`, `npm run build`, `npm start`,
   `npm run test:e2e`, `npm run test:package`, `npm run test:perf`. Desktop:
   `npm --prefix desktop ci`, `npm run build:desktop`, `npm run package:desktop`,
@@ -41,8 +42,13 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   performance in the nightly/manual workflow.
 - Release evidence: [docs/release/v1-checklist.md](docs/release/v1-checklist.md) records the Linux
   results and the macOS/Windows and real-Steam gaps. [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md)
-  records desktop build/signing/notarization/install checks and pending macOS/Windows gaps; unsigned
-  local/CI artifacts are labeled `unsigned` and are not release deliverables.
+  records desktop build/signing/notarization/install checks, update feed/manifest signing and
+  publishing/manual verification steps, and pending macOS/Windows gaps; unsigned local/CI artifacts
+  are labeled `unsigned` and are not release deliverables. Desktop updates use a generic feed
+  (`GAME_CAT_UPDATE_FEED_URL`), Ed25519 EBUM1 manifest signing
+  (`ELECTRON_BUILDER_UPDATE_SIGN_KEY(_FILE)`), fail-closed runtime verification, consent before
+  restart, and wrapper-only preferences in Electron userData; test-only update seams are documented
+  in README/desktop README.
 - ADRs: [docs/adr/](docs/adr/).
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md) is canonical.
 - Research notes: `git show research/<slug>:docs/research/<slug>.md`; stable summaries in issues #2, #5, and #14.

@@ -9,14 +9,19 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadUpdateSigningKey } from "../desktop/src/update-manifest.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
 const stage = join(desktopDir, "build", "app");
 const requireRoot = createRequire(import.meta.url);
-const { SUPPORTED_ARCHITECTURES, platformForHost, PLATFORM_LABELS } = requireRoot(
-  join(desktopDir, "build-config.cjs"),
-);
+const {
+  SUPPORTED_ARCHITECTURES,
+  platformForHost,
+  PLATFORM_LABELS,
+  resolveUpdateManifestSigning,
+  validateUpdateSigningForPlatform,
+} = requireRoot(join(desktopDir, "build-config.cjs"));
 
 function parseBuildArch(argv, platform) {
   let arch = process.arch;
@@ -163,6 +168,9 @@ function renderNotices(target) {
     "@HLTB_VERSION@": String(hltbMeta.version ?? "unknown"),
     "@HLTB_ROWS@": String(hltbMeta.rows ?? 0),
     "@RUNTIME_DEPENDENCIES@": runtimeDependencies.join("\n"),
+    "@ELECTRON_UPDATER_VERSION@": String(
+      desktopPackage.devDependencies?.["electron-updater"] ?? "unknown",
+    ),
   };
   for (const name of ["GPL-NOTICE.txt", "THIRD-PARTY-NOTICES.txt"]) {
     let content = readFileSync(join(desktopDir, "resources", name), "utf8");
@@ -312,6 +320,33 @@ for (const [source, target] of [
 cpSync(join(root, "LICENSE"), join(stage, "LICENSE"));
 const notices = renderNotices(stage);
 
+// 6. Embed the wrapper update policy: release builds with an update-manifest
+//    signing key embed its public key and their platform verification mode;
+//    local unsigned builds embed a fail-closed policy with no public key.
+validateUpdateSigningForPlatform(hostPlatform, process.env);
+const updateSigning = resolveUpdateManifestSigning(process.env);
+const updateSigningKey = updateSigning.configured ? loadUpdateSigningKey(process.env, root) : null;
+let platformVerification = "none";
+if (updateSigningKey !== null) {
+  if (hostPlatform === "linux") {
+    platformVerification = "linux-signed-manifest-sha512";
+  } else if (hostPlatform === "mac") {
+    platformVerification = "macos-code-signature";
+  } else if (hostPlatform === "win") {
+    platformVerification = "windows-authenticode";
+  }
+}
+const updatePolicy = {
+  schemaVersion: 1,
+  updateManifestSigned: updateSigningKey !== null,
+  updateManifestPublicKey: updateSigningKey?.publicKeyPem ?? null,
+  platformVerification,
+};
+writeFileSync(join(stage, "update-policy.json"), `${JSON.stringify(updatePolicy, null, 2)}\n`, {
+  encoding: "utf8",
+  mode: 0o644,
+});
+
 for (const required of [
   join(stage, "desktop", "dist", "main.cjs"),
   join(stage, "desktop", "dist", "server-entry.cjs"),
@@ -320,6 +355,7 @@ for (const required of [
   join(stage, "resources", "hltb-dataset.tsv"),
   join(stage, "GPL-NOTICE.txt"),
   join(stage, "THIRD-PARTY-NOTICES.txt"),
+  join(stage, "update-policy.json"),
   nativeBinary,
 ]) {
   if (!existsSync(required)) {

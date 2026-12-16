@@ -6,6 +6,7 @@
 // addon) and runs electron-builder once for the selected platform targets.
 // Signing and notarization are driven only by release environment variables;
 // absent credentials produce explicitly unsigned, non-release artifacts.
+const { existsSync, readFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 
 const desktopDir = __dirname;
@@ -14,6 +15,7 @@ const electronDist = join(desktopDir, "node_modules", "electron", "dist");
 const resourcesDir = join(desktopDir, "resources");
 
 const ELECTRON_VERSION = "45.7.0";
+const DEFAULT_UPDATE_FEED_URL = "https://github.com/fran2889/game-cat/releases/latest/download";
 
 const SUPPORTED_ARCHITECTURES = Object.freeze({
   linux: Object.freeze(["x64"]),
@@ -195,6 +197,65 @@ function resolveWindowsSigning(env = process.env) {
   };
 }
 
+function resolveUpdateFeedUrl(env = process.env) {
+  const override = readEnv(env, "GAME_CAT_UPDATE_FEED_URL");
+  const raw = override ?? DEFAULT_UPDATE_FEED_URL;
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error("GAME_CAT_UPDATE_FEED_URL must be a valid http(s) URL");
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error("GAME_CAT_UPDATE_FEED_URL must use http or https");
+  }
+  if (parsed.username !== "" || parsed.password !== "") {
+    throw new Error("GAME_CAT_UPDATE_FEED_URL must not contain credentials");
+  }
+  return raw.replace(/\/+$/, "");
+}
+
+function resolveUpdateManifestSigning(env = process.env) {
+  const signingKey = readEnv(env, "ELECTRON_BUILDER_UPDATE_SIGN_KEY");
+  const signingKeyFile = readEnv(env, "ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE");
+  if (signingKey !== undefined) {
+    return {
+      configured: true,
+      keySource: "ELECTRON_BUILDER_UPDATE_SIGN_KEY",
+      signingKey,
+      signingKeyFile: null,
+    };
+  }
+  if (signingKeyFile !== undefined) {
+    return {
+      configured: true,
+      keySource: "ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE",
+      signingKey: null,
+      signingKeyFile,
+    };
+  }
+  return {
+    configured: false,
+    keySource: null,
+    signingKey: null,
+    signingKeyFile: null,
+  };
+}
+
+function validateUpdateSigningForPlatform(platform, env = process.env) {
+  if (!resolveUpdateManifestSigning(env).configured) {
+    return;
+  }
+  if (platform === "mac" && !resolveMacSigning(env).signed) {
+    throw new Error("macOS update manifest signing requires a signed and notarized macOS build");
+  }
+  if (platform === "win" && !resolveWindowsSigning(env).signed) {
+    throw new Error(
+      "Windows update manifest signing requires Windows Authenticode signing credentials",
+    );
+  }
+}
+
 function validateSigningForPlatform(platform, env = process.env) {
   if (platform === "mac") {
     const macSigning = resolveMacSigning(env);
@@ -206,11 +267,57 @@ function validateSigningForPlatform(platform, env = process.env) {
   } else if (platform === "win") {
     resolveWindowsSigning(env);
   }
+  validateUpdateSigningForPlatform(platform, env);
+}
+
+function embedUpdateManifestPublicKey(context) {
+  const policyPath = join(stageDir, "update-policy.json");
+  if (!existsSync(policyPath)) {
+    return;
+  }
+  let policy;
+  try {
+    policy = JSON.parse(readFileSync(policyPath, "utf8"));
+  } catch {
+    throw new Error("staged update-policy.json is invalid");
+  }
+  if (
+    policy.updateManifestSigned !== true ||
+    typeof policy.updateManifestPublicKey !== "string" ||
+    policy.updateManifestPublicKey.trim() === ""
+  ) {
+    return;
+  }
+  // electron-builder 26 writes app-update.yml from the publish config again
+  // inside each target (AppImage/deb/mac/NSIS); add the public key to the
+  // already schema-validated publish entries so those writes embed it too.
+  const publish = context.packager.config.publish;
+  const publishEntries = Array.isArray(publish) ? publish : publish == null ? [] : [publish];
+  for (const entry of publishEntries) {
+    if (typeof entry === "object" && entry !== null && !Array.isArray(entry)) {
+      entry.updateManifestPublicKey = policy.updateManifestPublicKey;
+    }
+  }
+  const resourcesDir = context.packager.getResourcesDir(context.appOutDir);
+  const appUpdatePath = join(resourcesDir, "app-update.yml");
+  if (!existsSync(appUpdatePath)) {
+    return;
+  }
+  const current = readFileSync(appUpdatePath, "utf8");
+  if (/^updateManifestPublicKey:/m.test(current)) {
+    return;
+  }
+  const line = `updateManifestPublicKey: ${JSON.stringify(policy.updateManifestPublicKey)}\n`;
+  writeFileSync(appUpdatePath, `${current}${current.endsWith("\n") ? "" : "\n"}${line}`, {
+    encoding: "utf8",
+  });
 }
 
 function createDesktopConfig(env = process.env) {
   const macSigning = resolveMacSigning(env);
   const windowsSigning = resolveWindowsSigning(env);
+  const updateFeedUrl = resolveUpdateFeedUrl(env);
+  const updateSigning = resolveUpdateManifestSigning(env);
   const macUnsignedName = "${productName}-${version}-mac-${arch}-unsigned.${ext}";
   const winUnsignedName = "${productName}-${version}-win-${arch}-unsigned.${ext}";
   const macConfig = {
@@ -265,11 +372,12 @@ function createDesktopConfig(env = process.env) {
     { from: join(stageDir, "LICENSE"), to: "LICENSE" },
     { from: join(stageDir, "GPL-NOTICE.txt"), to: "GPL-NOTICE.txt" },
     { from: join(stageDir, "THIRD-PARTY-NOTICES.txt"), to: "THIRD-PARTY-NOTICES.txt" },
+    { from: join(stageDir, "update-policy.json"), to: "update-policy.json" },
     { from: join(electronDist, "LICENSE"), to: "LICENSE.electron.txt" },
     { from: join(electronDist, "LICENSES.chromium.html"), to: "LICENSES.chromium.html" },
   ];
 
-  return {
+  const config = {
     appId: "io.github.fran2889.game-cat",
     productName: "game-cat",
     copyright: "Copyright (C) 2026 Fran",
@@ -285,9 +393,15 @@ function createDesktopConfig(env = process.env) {
     },
     files: sharedFiles,
     extraResources,
+    // Generic update feed written into resources/app-update.yml. Local builds
+    // still pass publish:"never"; metadata is signed locally after packaging.
+    publish: [{ provider: "generic", url: updateFeedUrl }],
+    // Runs after electron-builder writes app-update.yml and before targets are
+    // assembled, so signed builds embed the update-manifest public key in every
+    // artifact (including AppImage/DMG/NSIS payloads).
+    afterPack: embedUpdateManifestPublicKey,
     // Artifact names are per platform so signed release artifacts never carry
-    // the unsigned/non-release marker. #123 adds update feed/publish config
-    // here without changing these unsigned/signed signing branches.
+    // the unsigned/non-release marker.
     linux: {
       target: [...DEFAULT_TARGETS.linux],
       artifactName: "${productName}-${version}-linux-${arch}-unsigned.${ext}",
@@ -310,10 +424,28 @@ function createDesktopConfig(env = process.env) {
       license: join(stageDir, "LICENSE"),
     },
   };
+  // electron-builder 26.18.0's config schema predates updateManifest; keep the
+  // signing metadata available to game-cat's own packager/scripts without
+  // tripping the pinned builder's strict schema validation.
+  Object.defineProperty(config, "updateManifest", {
+    value: updateSigning.configured
+      ? {
+          ...(updateSigning.signingKey === null ? {} : { signingKey: updateSigning.signingKey }),
+          ...(updateSigning.signingKeyFile === null
+            ? {}
+            : { signingKeyFile: updateSigning.signingKeyFile }),
+          publicKey: null,
+        }
+      : false,
+    enumerable: false,
+    configurable: true,
+  });
+  return config;
 }
 
 module.exports = {
   ELECTRON_VERSION,
+  DEFAULT_UPDATE_FEED_URL,
   SUPPORTED_ARCHITECTURES,
   DEFAULT_TARGETS,
   PLATFORM_LABELS,
@@ -322,6 +454,10 @@ module.exports = {
   readEnv,
   resolveMacSigning,
   resolveWindowsSigning,
+  resolveUpdateFeedUrl,
+  resolveUpdateManifestSigning,
+  validateUpdateSigningForPlatform,
   validateSigningForPlatform,
+  embedUpdateManifestPublicKey,
   createDesktopConfig,
 };

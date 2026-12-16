@@ -1,6 +1,16 @@
+import { appendFileSync } from "node:fs";
 import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { app, BrowserWindow, dialog, shell, utilityProcess, type UtilityProcess } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  Menu,
+  shell,
+  utilityProcess,
+  type MenuItemConstructorOptions,
+  type UtilityProcess,
+} from "electron";
 import { DesktopArgsError, parseDesktopArgs } from "./args.ts";
 import {
   parseServerToMainMessage,
@@ -9,10 +19,27 @@ import {
   type ShutdownServerMessage,
 } from "./ipc.ts";
 import { attachWindowSecurity, isAllowedExternalUrl } from "./security.ts";
+import { UpdateController, type UpdateLogEvent, type UpdateProvider } from "./update-controller.ts";
+import { ElectronUpdateProvider } from "./update-electron.ts";
+import {
+  DisabledUpdateProvider,
+  FakeUpdateProvider,
+  loadFakeUpdateConfig,
+  type FakeUpdateConfig,
+} from "./update-fake.ts";
+import { resolveUpdateMode, sanitizeUpdateErrorMessage, type UpdateMode } from "./update-policy.ts";
+import {
+  loadUpdatePreferences,
+  preferencesFilePath,
+  saveUpdatePreferences,
+  type UpdatePreferences,
+} from "./update-preferences.ts";
 
 const NO_DIALOG_ENV = "GAME_CAT_DESKTOP_TEST_NO_DIALOG";
 const EXTERNAL_OPEN_LOG_ENV = "GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG";
 const READY_LOG_ENV = "GAME_CAT_DESKTOP_TEST_READY_LOG";
+const DISABLE_UPDATE_ENV = "GAME_CAT_DESKTOP_TEST_DISABLE_UPDATE";
+const FAKE_UPDATE_ENV = "GAME_CAT_DESKTOP_TEST_UPDATE_FAKE";
 const SHUTDOWN_GRACE_MS = 15_000;
 const EXIT_WAIT_MS = 2_000;
 
@@ -320,16 +347,26 @@ async function run(): Promise<void> {
     reportStartupFailure(toStartupFailure(error));
     return;
   }
+
   let mainWindow: BrowserWindow | null = null;
   let shutdownStarted = false;
   let shutdownComplete = false;
+  let allowingUpdateQuit = false;
+  let serverStopPromise: Promise<void> | null = null;
+
+  const stopServer = (): Promise<void> => {
+    if (serverStopPromise === null) {
+      serverStopPromise = server.stop();
+    }
+    return serverStopPromise;
+  };
 
   const beginShutdown = (): void => {
     if (shutdownStarted) {
       return;
     }
     shutdownStarted = true;
-    void server.stop().finally(() => {
+    void stopServer().finally(() => {
       shutdownComplete = true;
       app.quit();
     });
@@ -339,7 +376,7 @@ async function run(): Promise<void> {
     app.quit();
   });
   app.on("before-quit", (event) => {
-    if (shutdownComplete) {
+    if (shutdownComplete || allowingUpdateQuit) {
       return;
     }
     event.preventDefault();
@@ -353,6 +390,191 @@ async function run(): Promise<void> {
     });
   }
 
+  // Wrapper-only update preferences live in Electron's userData profile, never
+  // in the game-cat data directory or config.json.
+  const preferencesPath = preferencesFilePath(app.getPath("userData"));
+  const loadedPreferences = loadUpdatePreferences(preferencesPath);
+  const disableUpdates = process.env[DISABLE_UPDATE_ENV] === "1";
+  const rawFakeUpdatePath = process.env[FAKE_UPDATE_ENV]?.trim();
+  const fakeUpdatePath =
+    rawFakeUpdatePath === undefined || rawFakeUpdatePath === "" ? undefined : rawFakeUpdatePath;
+  let mode: UpdateMode = resolveUpdateMode({
+    isPackaged: app.isPackaged,
+    appPath: app.getAppPath(),
+    resourcesPath: process.resourcesPath,
+    execPath: process.execPath,
+    disableForTests: disableUpdates,
+    fakeProviderRequested: fakeUpdatePath !== undefined,
+  }).mode;
+  let fakeConfig: FakeUpdateConfig | undefined;
+  let fakeConfigError: string | undefined;
+  if (mode === "fake" && fakeUpdatePath !== undefined) {
+    try {
+      fakeConfig = loadFakeUpdateConfig(fakeUpdatePath);
+    } catch (error) {
+      fakeConfigError = sanitizeUpdateErrorMessage(error).message;
+      fakeConfig = undefined;
+      mode = "disabled";
+    }
+  }
+  const recorderPath = fakeConfig?.recorder;
+  const recordUpdateEvent = (event: Record<string, unknown>): void => {
+    if (recorderPath === undefined) {
+      return;
+    }
+    try {
+      appendFileSync(recorderPath, `${JSON.stringify(event)}\n`, {
+        encoding: "utf8",
+        mode: 0o600,
+      });
+    } catch {
+      // Test recording must never affect the app lifecycle.
+    }
+  };
+  const updateLog = (event: UpdateLogEvent): void => {
+    process.stderr.write(`[desktop] update ${JSON.stringify(event)}\n`);
+    recordUpdateEvent({ type: "log", event });
+  };
+
+  let provider: UpdateProvider;
+  if (mode === "fake" && fakeConfig !== undefined) {
+    provider = new FakeUpdateProvider({
+      config: fakeConfig,
+      recorderPath,
+      onQuitAndInstall: () => {
+        app.quit();
+      },
+    });
+  } else if (mode === "real") {
+    provider = new ElectronUpdateProvider();
+  } else {
+    provider = new DisabledUpdateProvider();
+  }
+
+  const presentUpdatePrompt = async (info: { version: string }): Promise<"restart" | "later"> => {
+    const message = `game-cat ${info.version} is ready to install.`;
+    const detail =
+      "Restart game-cat now to finish installing the update. Choosing Later keeps the current version running and will not install the update when you quit.";
+    const buttons = ["Restart now", "Later"];
+    if (fakeConfig !== undefined) {
+      const choice = fakeConfig.dialogChoice;
+      recordUpdateEvent({
+        type: "dialog",
+        title: "Update ready to install",
+        message,
+        detail,
+        buttons,
+        defaultId: 1,
+        cancelId: 1,
+        choice,
+      });
+      return choice;
+    }
+    const options = {
+      type: "info" as const,
+      title: "Update ready to install",
+      message,
+      detail,
+      buttons,
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    };
+    const response =
+      mainWindow !== null && !mainWindow.isDestroyed()
+        ? await dialog.showMessageBox(mainWindow, options)
+        : await dialog.showMessageBox(options);
+    return response.response === 0 ? "restart" : "later";
+  };
+
+  const prepareRestartForUpdate = async (): Promise<void> => {
+    recordUpdateEvent({ type: "server-shutdown-start" });
+    shutdownStarted = true;
+    await stopServer();
+    shutdownComplete = true;
+    allowingUpdateQuit = true;
+    recordUpdateEvent({ type: "server-shutdown-complete" });
+  };
+
+  const controller = new UpdateController({
+    mode,
+    provider,
+    preferences: loadedPreferences.preferences,
+    savePreferences: (next: UpdatePreferences) => {
+      saveUpdatePreferences(preferencesPath, next);
+    },
+    presentPrompt: presentUpdatePrompt,
+    prepareRestart: prepareRestartForUpdate,
+    log: updateLog,
+  });
+
+  const buildApplicationMenu = (): void => {
+    const checkEnabled = mode !== "disabled" && controller.automaticUpdateChecks;
+    const preferencesMenu: MenuItemConstructorOptions = {
+      label: "Preferences",
+      submenu: [
+        {
+          id: "toggle-auto-update",
+          label: "Automatically Check for Updates",
+          type: "checkbox",
+          checked: controller.automaticUpdateChecks,
+          click: () => {
+            controller.setAutomaticUpdateChecks(!controller.automaticUpdateChecks);
+            buildApplicationMenu();
+          },
+        },
+        {
+          id: "check-for-updates",
+          label: "Check for Updates…",
+          enabled: checkEnabled,
+          click: () => {
+            void controller.checkNow({ automatic: false });
+          },
+        },
+      ],
+    };
+    const template: MenuItemConstructorOptions[] = [
+      ...(process.platform === "darwin"
+        ? [
+            {
+              label: app.name,
+              submenu: [
+                { role: "about" },
+                { type: "separator" },
+                { role: "hide" },
+                { role: "hideOthers" },
+                { role: "unhide" },
+                { type: "separator" },
+                { role: "quit" },
+              ],
+            } satisfies MenuItemConstructorOptions,
+          ]
+        : [
+            {
+              label: "File",
+              submenu: [{ role: "quit" }],
+            } satisfies MenuItemConstructorOptions,
+          ]),
+      {
+        label: "Edit",
+        submenu: [
+          { role: "undo" },
+          { role: "redo" },
+          { type: "separator" },
+          { role: "cut" },
+          { role: "copy" },
+          { role: "paste" },
+          { role: "selectAll" },
+        ],
+      },
+      { label: "View", submenu: [{ role: "togglefullscreen" }] },
+      preferencesMenu,
+      { label: "Window", submenu: [{ role: "minimize" }, { role: "close" }] },
+    ];
+    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  };
+  buildApplicationMenu();
+
   try {
     await writeReadyLog(ready);
   } catch (error) {
@@ -363,6 +585,27 @@ async function run(): Promise<void> {
   mainWindow.once("closed", () => {
     mainWindow = null;
   });
+
+  if (loadedPreferences.warning !== undefined) {
+    process.stderr.write(`[desktop] update preferences: ${loadedPreferences.warning}\n`);
+  }
+  if (fakeConfigError !== undefined) {
+    updateLog({ event: "update-error", message: fakeConfigError });
+  }
+
+  // Never block or delay the window/server: run the automatic check on a later
+  // turn after the window has started loading.
+  const automaticCheckTimer = setTimeout(() => {
+    void controller.checkNow({ automatic: true }).catch((error: unknown) => {
+      const safe = sanitizeUpdateErrorMessage(error);
+      updateLog({
+        event: "update-error",
+        ...(safe.code === undefined ? {} : { code: safe.code }),
+        message: safe.message,
+      });
+    });
+  }, 0);
+  automaticCheckTimer.unref();
 }
 
 void run().catch((error: unknown) => {
