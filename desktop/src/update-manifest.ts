@@ -104,6 +104,24 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
 
+function manifestArtifactUrlError(value: string): string | null {
+  if (value.startsWith("//")) {
+    return "must not be a protocol-relative URL";
+  }
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(value)) {
+    let parsed: URL;
+    try {
+      parsed = new URL(value);
+    } catch {
+      return "must be a valid relative or https URL";
+    }
+    if (parsed.protocol !== "https:") {
+      return "must use https";
+    }
+  }
+  return null;
+}
+
 export function validateSignedManifestShape(info: UpdateManifestInfo | null): string | null {
   if (info == null || typeof info !== "object") {
     return "manifest must be an object";
@@ -139,10 +157,18 @@ export function validateSignedManifestShape(info: UpdateManifestInfo | null): st
     if (file.size != null && typeof file.size !== "number") {
       return `files[${index}].size must be a number`;
     }
+    const fileUrlError = manifestArtifactUrlError(file.url);
+    if (fileUrlError !== null) {
+      return `files[${index}].url ${fileUrlError}`;
+    }
     strings.push([`files[${index}].url`, file.url], [`files[${index}].sha512`, file.sha512]);
     if (file.blockMapUrl != null) {
       if (!isNonEmptyString(file.blockMapUrl)) {
         return `files[${index}].blockMapUrl must be a non-empty string`;
+      }
+      const blockMapUrlError = manifestArtifactUrlError(file.blockMapUrl);
+      if (blockMapUrlError !== null) {
+        return `files[${index}].blockMapUrl ${blockMapUrlError}`;
       }
       strings.push([`files[${index}].blockMapUrl`, file.blockMapUrl]);
     }
@@ -162,6 +188,10 @@ export function validateSignedManifestShape(info: UpdateManifestInfo | null): st
         (entry.blockMapSize != null && typeof entry.blockMapSize !== "number")
       ) {
         return `packages.${arch} size and blockMapSize must be numbers`;
+      }
+      const packagePathError = manifestArtifactUrlError(entry.path);
+      if (packagePathError !== null) {
+        return `packages.${arch}.path ${packagePathError}`;
       }
       if (entry.isAdminRightsRequired != null && typeof entry.isAdminRightsRequired !== "boolean") {
         return `packages.${arch}.isAdminRightsRequired must be a boolean`;

@@ -439,6 +439,7 @@ test("automatic update preference persists in Electron userData, is respected at
     );
 
     const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData"));
+    expect(resolve(userData)).toBe(join(resolve(fixture.profileDir), "game-cat-desktop"));
     expect(resolve(userData).startsWith(resolve(fixture.profileDir))).toBe(true);
     expect(resolve(userData).startsWith(resolve(fixture.dataDir))).toBe(false);
     preferencesPath = join(userData, "preferences.json");

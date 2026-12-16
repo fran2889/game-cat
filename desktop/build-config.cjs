@@ -204,10 +204,10 @@ function resolveUpdateFeedUrl(env = process.env) {
   try {
     parsed = new URL(raw);
   } catch {
-    throw new Error("GAME_CAT_UPDATE_FEED_URL must be a valid http(s) URL");
+    throw new Error("GAME_CAT_UPDATE_FEED_URL must be a valid https URL");
   }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("GAME_CAT_UPDATE_FEED_URL must use http or https");
+  if (parsed.protocol !== "https:") {
+    throw new Error("GAME_CAT_UPDATE_FEED_URL must use https");
   }
   if (parsed.username !== "" || parsed.password !== "") {
     throw new Error("GAME_CAT_UPDATE_FEED_URL must not contain credentials");

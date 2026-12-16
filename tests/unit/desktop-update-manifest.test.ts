@@ -106,6 +106,33 @@ describe("update manifest signing (EBUM1)", () => {
     );
   });
 
+  it("rejects plaintext HTTP artifact URLs in update manifests", () => {
+    expect(
+      validateSignedManifestShape({
+        version: "1.0.0",
+        files: [{ url: "http://updates.example.test/game-cat.AppImage", sha512: "x" }],
+      }),
+    ).toMatch(/https/i);
+    expect(
+      validateSignedManifestShape({
+        version: "1.0.0",
+        files: [
+          {
+            url: "game-cat.AppImage",
+            sha512: "x",
+            blockMapUrl: "http://updates.example.test/game-cat.AppImage.blockmap",
+          },
+        ],
+      }),
+    ).toMatch(/https/i);
+    expect(
+      validateSignedManifestShape({
+        version: "1.0.0",
+        files: [{ url: "https://updates.example.test/game-cat.AppImage", sha512: "x" }],
+      }),
+    ).toBeNull();
+  });
+
   it("verifies against any trusted key for key rotation", () => {
     const oldKeys = makeKeyPair();
     const newKeys = makeKeyPair();

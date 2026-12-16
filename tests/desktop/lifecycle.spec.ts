@@ -516,6 +516,7 @@ test("desktop resolves the v1 OS-default data directory and never uses Electron 
     expect(body.data.dataDir).toBe(expected);
 
     const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData"));
+    expect(resolve(userData)).toBe(join(resolve(fixture.profileDir), "game-cat-desktop"));
     expect(resolve(userData)).not.toBe(resolve(expected));
     expect(findNamedFiles(userData, ["game-cat.sqlite", "game-cat.lock", "game-cat.log"])).toEqual(
       [],

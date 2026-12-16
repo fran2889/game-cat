@@ -101,6 +101,11 @@ describe("desktop packaging layout", () => {
     ).toThrow(/GAME_CAT_UPDATE_FEED_URL/);
     expect(() =>
       configModule.helpers.resolveUpdateFeedUrl({
+        GAME_CAT_UPDATE_FEED_URL: "http://updates.example.test/game-cat",
+      }),
+    ).toThrow(/https/i);
+    expect(() =>
+      configModule.helpers.resolveUpdateFeedUrl({
         GAME_CAT_UPDATE_FEED_URL: "https://user:pass@updates.example.test/game-cat",
       }),
     ).toThrow(/credentials/i);
