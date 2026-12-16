@@ -10,6 +10,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadUpdateSigningKey } from "../desktop/src/update-manifest.ts";
+import { resolveNodeGypInvocation, resolveNpmInvocation } from "./desktop-commands.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
@@ -52,13 +53,6 @@ function parseBuildArch(argv, platform) {
 
 const hostPlatform = platformForHost(process.platform);
 const targetArch = parseBuildArch(process.argv.slice(2), hostPlatform);
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-const nodeGyp = join(
-  desktopDir,
-  "node_modules",
-  ".bin",
-  process.platform === "win32" ? "node-gyp.cmd" : "node-gyp",
-);
 
 const rootPackage = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const desktopPackage = JSON.parse(readFileSync(join(desktopDir, "package.json"), "utf8"));
@@ -91,6 +85,11 @@ function run(label, command, args, options = {}) {
     throw new Error(`${label} exited with ${result.status}`);
   }
   return result;
+}
+
+function runInvocation(label, invocation, options = {}) {
+  const { command, args, ...spawnOptions } = invocation;
+  return run(label, command, args, { ...spawnOptions, ...options });
 }
 
 function readJson(path) {
@@ -236,15 +235,18 @@ if (needsInstall) {
   rmSync(join(stage, "package-lock.json"), { force: true });
   cpSync(join(root, "package.json"), join(stage, "package.json"));
   cpSync(join(root, "package-lock.json"), join(stage, "package-lock.json"));
-  run("install production dependencies into stage", npm, [
-    "ci",
-    "--omit=dev",
-    "--ignore-scripts",
-    "--no-audit",
-    "--no-fund",
-    "--prefix",
-    stage,
-  ]);
+  runInvocation(
+    "install production dependencies into stage",
+    resolveNpmInvocation([
+      "ci",
+      "--omit=dev",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+      "--prefix",
+      stage,
+    ]),
+  );
   writeFileSync(depsMarkerPath, `${JSON.stringify({ lockHash }, null, 2)}\n`);
 }
 
@@ -274,16 +276,19 @@ if (needsInstall || !nativeMatches) {
     recursive: true,
     force: true,
   });
-  run("rebuild better-sqlite3 for Electron", nodeGyp, [
-    "rebuild",
-    "--directory",
-    join(stage, "node_modules", "better-sqlite3"),
-    `--target=${electronVersion}`,
-    "--dist-url=https://electronjs.org/headers",
-    "--runtime=electron",
-    `--arch=${targetArch}`,
-    "--force_build=1",
-  ]);
+  runInvocation(
+    "rebuild better-sqlite3 for Electron",
+    resolveNodeGypInvocation(desktopDir, [
+      "rebuild",
+      "--directory",
+      join(stage, "node_modules", "better-sqlite3"),
+      `--target=${electronVersion}`,
+      "--dist-url=https://electronjs.org/headers",
+      "--runtime=electron",
+      `--arch=${targetArch}`,
+      "--force_build=1",
+    ]),
+  );
   writeFileSync(
     nativeMarkerPath,
     `${JSON.stringify(
