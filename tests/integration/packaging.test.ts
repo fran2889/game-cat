@@ -304,6 +304,11 @@ describe("desktop packaging CLI selection", () => {
       { hostPlatform: "linux", hostArch: "x64" },
     ],
     ["unsupported Linux arch", ["--arch", "arm64"], { hostPlatform: "linux", hostArch: "x64" }],
+    [
+      "macOS arm64 packaging on an x64 host",
+      ["--platform", "mac", "--arch", "arm64"],
+      { hostPlatform: "darwin", hostArch: "x64" },
+    ],
     ["unknown platform", ["--platform", "solaris"], { hostPlatform: "linux", hostArch: "x64" }],
     ["unknown target", ["--target", "msi"], { hostPlatform: "linux", hostArch: "x64" }],
     ["unknown flag", ["--publish"], { hostPlatform: "linux", hostArch: "x64" }],

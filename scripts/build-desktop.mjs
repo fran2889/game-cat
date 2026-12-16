@@ -19,8 +19,8 @@ const requireRoot = createRequire(import.meta.url);
 const { SUPPORTED_ARCHITECTURES, platformForHost, PLATFORM_LABELS, resolveUpdateManifestSigning } =
   requireRoot(join(desktopDir, "build-config.cjs"));
 
-function parseBuildArch(argv, platform) {
-  let arch = process.arch;
+function parseBuildArch(argv, platform, hostArch = process.arch) {
+  let arch = hostArch;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--arch") {
@@ -41,6 +41,11 @@ function parseBuildArch(argv, platform) {
   if (!supported.includes(arch)) {
     throw new Error(
       `unsupported build architecture "${arch}" for ${PLATFORM_LABELS[platform]} (supported: ${supported.join(", ")})`,
+    );
+  }
+  if (arch !== hostArch) {
+    throw new Error(
+      `building ${PLATFORM_LABELS[platform]} ${arch} must run on a matching ${arch} host; host architecture is ${hostArch}`,
     );
   }
   return arch;

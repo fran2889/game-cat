@@ -102,6 +102,11 @@ function parsePackageArgs(argv, { hostPlatform = process.platform, hostArch = pr
       `unsupported architecture "${arch}" for ${PLATFORM_LABELS[platform]} packaging (supported: ${supportedArchitectures.join(", ")})`,
     );
   }
+  if (arch !== hostArch) {
+    throw new Error(
+      `packaging ${PLATFORM_LABELS[platform]} ${arch} must run on a matching ${arch} host; host architecture is ${hostArch}`,
+    );
+  }
 
   const allowedTargets = DEFAULT_TARGETS[platform];
   const selectedTargets = targets ?? [...allowedTargets];
