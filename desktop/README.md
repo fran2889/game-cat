@@ -147,7 +147,8 @@ install leaves the data directory untouched. On headless Linux, run the desktop 
 ## Test seams
 
 These environment variables exist for automated desktop tests only and have safe production
-defaults:
+defaults. They are compiled into the desktop bundles and act only when explicitly set; they are not
+a security boundary:
 
 - `GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH=1` passes `startupRefresh: false` to the server
   library so the smoke test makes no metadata network requests.

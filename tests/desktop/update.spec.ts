@@ -173,7 +173,7 @@ function assertNoForbiddenUpdateData(records: readonly UpdateRecorderRecord[]): 
   }
 }
 
-test("development builds and explicit test disable make no update checks", async () => {
+test("explicit update test disable overrides the fake provider and makes no checks", async () => {
   const fixture = makeDesktopFixture();
   const recorder = join(fixture.profileDir, "disabled-update.jsonl");
   const fakeConfig = writeFakeUpdateConfig(fixture.profileDir, {
