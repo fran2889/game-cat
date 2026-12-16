@@ -6,8 +6,9 @@
 // applies migrations, the packaged server serves the UI and /api/status, the
 // bundled HLTB snapshot seeds and matches, the documented lock/log files are
 // written, and SIGTERM shuts the server down cleanly and releases the lock.
-// It also checks the AppImage/deb outputs, packaged notices, and that removing
-// an extracted install does not delete the data directory.
+// It also checks the AppImage/deb outputs, packaged notices, the signed update
+// manifest signature when configured, and that removing an extracted install
+// does not delete the data directory.
 import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -24,6 +25,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SteamFixture } from "../tests/helpers/steam-fixture.ts";
+import { verifyUpdateManifestFiles } from "./desktop-update-manifests.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
@@ -340,13 +342,16 @@ function assertPackagedLayout(identity) {
     );
   } else {
     assert(
-      latestLinux.includes("signatures:"),
-      "signed build did not produce signed update metadata",
-    );
-    assert(
       appUpdate.includes("updateManifestPublicKey:"),
       "signed build did not embed the update manifest public key in app-update.yml",
     );
+    try {
+      verifyUpdateManifestFiles([latestLinuxPath], [updatePolicy.updateManifestPublicKey]);
+    } catch (error) {
+      fail(
+        `signed update manifest failed verification: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   const entries = readdirSync(artifactsDir);
