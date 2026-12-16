@@ -44,7 +44,7 @@
     "package:desktop": "node scripts/package-desktop.mjs",
     "test:desktop": "npm run test:desktop:unit && npm run build:desktop && playwright test --config playwright.desktop.config.ts",
     "test:desktop:unit": "vitest run --config desktop/vitest.config.ts",
-    "test:desktop:package": "node scripts/package-desktop.mjs && node scripts/verify-desktop-package.mjs",
+    "test:desktop:package": "node scripts/test-desktop-package.mjs",
     "typecheck:desktop": "node node_modules/typescript/bin/tsc -p desktop/tsconfig.json",
     "test:package": "node scripts/verify-package.mjs",
     "test:perf": "npm run build && tsx scripts/perf/run.ts",

@@ -1,6 +1,10 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { resolveNodeGypInvocation, resolveNpmInvocation } from "../../scripts/desktop-commands.mjs";
+import {
+  assertLinuxDesktopSmokeHost,
+  resolveNodeGypInvocation,
+  resolveNpmInvocation,
+} from "../../scripts/desktop-commands.mjs";
 
 describe("desktop build command resolution", () => {
   it("prefers npm's JavaScript entrypoint via Node on every platform", () => {
@@ -45,6 +49,12 @@ describe("desktop build command resolution", () => {
       args: ["/d", "/s", "/c", '"npm "ci" "--prefix" "C:\\path with spaces""'],
       windowsVerbatimArguments: true,
     });
+  });
+
+  it("guards the Linux-only packaged-app smoke runner", () => {
+    expect(() => assertLinuxDesktopSmokeHost("linux")).not.toThrow();
+    expect(() => assertLinuxDesktopSmokeHost("darwin")).toThrow(/Linux/);
+    expect(() => assertLinuxDesktopSmokeHost("win32")).toThrow(/Linux/);
   });
 
   it("invokes node-gyp through its JavaScript entrypoint with the running Node", () => {

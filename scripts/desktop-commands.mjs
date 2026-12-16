@@ -49,3 +49,11 @@ export function resolveNodeGypInvocation(desktopDir, args, options = {}) {
     args: [join(desktopDir, "node_modules", "node-gyp", "bin", "node-gyp.js"), ...args],
   };
 }
+
+export function assertLinuxDesktopSmokeHost(platform = process.platform) {
+  if (platform !== "linux") {
+    throw new Error(
+      `test:desktop:package verifies Linux AppImage/deb artifacts and must run on Linux; current host is ${platform}`,
+    );
+  }
+}
