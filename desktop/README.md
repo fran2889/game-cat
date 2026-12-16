@@ -70,10 +70,15 @@ From the repository root:
 npm --prefix desktop ci
 npm run build:desktop
 npm run typecheck:desktop
+npm run test:desktop:unit
 npm run test:desktop
 npm run package:desktop
 npm run test:desktop:package
 ```
+
+`test:desktop:unit` runs Node tests that exercise the real `electron-updater` classes against a
+local loopback feed with mocked Electron boundaries; `test:desktop` runs it before the Electron
+Playwright suite.
 
 `build:desktop` runs the root build once, compiles the Electron main and utility entry points into
 `desktop/dist`, stages production dependencies in `desktop/build/app`, rebuilds `better-sqlite3` with
