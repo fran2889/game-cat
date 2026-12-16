@@ -13,8 +13,8 @@ notarization are not configured.
 
 - `src/main.ts` — Electron main process: `--data-dir`, wrapper profile placement, app lifecycle,
   window creation, native startup-error dialog, and external-open handoff.
-- `src/profile.ts` — wrapper-only Electron `userData` path (`<appData>/game-cat-desktop`) and
-  path-separation helpers keeping it distinct from the v1 default data directory.
+- `src/profile.ts` — wrapper-only Electron `userData` path (`<appData>/game-cat-desktop`) keeping it
+  distinct from the v1 default data directory.
 - `src/server-entry.ts` — Electron `utilityProcess` entry that calls the built server library
   `createServer()` with `port: 0` and `openBrowser: false`, then speaks the private IPC handshake.
 - `src/test-refresh-seams.ts` — isolated test-only offline Metadata/ownership and hanging-Metadata
