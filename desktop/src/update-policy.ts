@@ -98,6 +98,42 @@ export function parseEmbeddedUpdatePolicy(raw: unknown): EmbeddedUpdatePolicy | 
   };
 }
 
+export type UpdateFeedUrlValidation =
+  { readonly ok: true; readonly url: string } | { readonly ok: false; readonly message: string };
+
+/** Production update feed validation: HTTPS only, no embedded credentials. */
+export function validateUpdateFeedUrl(raw: string): UpdateFeedUrlValidation {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return { ok: false, message: "Update feed URL must be a valid https URL." };
+  }
+  if (parsed.protocol !== "https:") {
+    return { ok: false, message: "Update feed URL must use https." };
+  }
+  if (parsed.username !== "" || parsed.password !== "") {
+    return { ok: false, message: "Update feed URL must not contain credentials." };
+  }
+  return { ok: true, url: raw.replace(/\/+$/, "") };
+}
+
+/** Extracts and validates the generic feed URL from app-update.yml text. */
+export function validateAppUpdateFeedUrl(configText: string): UpdateFeedUrlValidation {
+  const match = /^url:[ \t]*(.+?)[ \t]*$/m.exec(configText);
+  if (match?.[1] === undefined) {
+    return { ok: false, message: "Update feed URL is missing from app-update.yml." };
+  }
+  let value = match[1];
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    value = value.slice(1, -1);
+  }
+  return validateUpdateFeedUrl(value);
+}
+
 /** Confirms electron-updater has a Windows publisher to verify NSIS signatures against. */
 export function hasWindowsPublisherName(configText: string): boolean {
   if (/^publisherName:\s*[^\s[\]]/m.test(configText)) {
@@ -120,13 +156,16 @@ export type UpdatePolicyResult =
   | { readonly allowed: true }
   | { readonly allowed: false; readonly code: UpdateRefusalCode; readonly message: string };
 
-export interface UpdateDownloadEvidence {
+/** Shared verification evidence carried from the provider to the policy. */
+export interface UpdateVerificationEvidence {
   readonly manifestSigned: boolean;
   readonly manifestSignatureVerified: boolean;
   readonly platformVerificationAvailable: boolean;
 }
 
-export interface UpdateDownloadedEvidence extends UpdateDownloadEvidence {
+export type UpdateDownloadEvidence = UpdateVerificationEvidence;
+
+export interface UpdateDownloadedEvidence extends UpdateVerificationEvidence {
   readonly artifactSignatureVerified: boolean;
 }
 

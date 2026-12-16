@@ -35,7 +35,7 @@ describe("fake update provider test seam", () => {
       kind: "downloaded",
       version: "9.9.9",
       manifestSigned: true,
-      signatureVerified: true,
+      manifestSignatureVerified: true,
       artifactSignatureVerified: true,
       platformVerificationAvailable: true,
       dialogChoice: "restart",
@@ -43,14 +43,20 @@ describe("fake update provider test seam", () => {
     });
     expect(parseFakeUpdateConfig({ kind: "unsigned-manifest" })).toMatchObject({
       manifestSigned: false,
-      signatureVerified: false,
+      manifestSignatureVerified: false,
     });
     expect(parseFakeUpdateConfig({ kind: "unverified-artifact" })).toMatchObject({
       manifestSigned: true,
-      signatureVerified: true,
+      manifestSignatureVerified: true,
       artifactSignatureVerified: false,
     });
     expect(parseFakeUpdateConfig({ kind: "nonsense" })).toBeNull();
+    expect(
+      parseFakeUpdateConfig({ kind: "offline", feedUrl: "http://updates.example.test" }),
+    ).toBeNull();
+    expect(parseFakeUpdateConfig({ kind: "offline", signatureVerified: false })).toMatchObject({
+      manifestSignatureVerified: false,
+    });
   });
 
   it("records only a generic GET request and emits downloaded evidence", async () => {

@@ -128,94 +128,18 @@ await server.close(); // resolves after SQLite closes
 
 ### Desktop shell
 
-The Electron desktop shell lives under `desktop/` with its own `package.json` and lockfile. Electron
-and desktop build tooling are not part of the root CLI package's dependency or install path.
+The Electron desktop wrapper lives under [`desktop/`](desktop/README.md) with its own
+`package.json` and lockfile, so Electron and desktop build tooling are never part of the root CLI
+package's dependency or install path. It starts the existing v1 server in a utility process, loads
+the loopback UI in a sandboxed, context-isolated window with no preload, and preserves the v1 data
+directory, lifecycle, and API/UI contract. Wrapper preferences and profile state live in a separate
+`game-cat-desktop` Electron profile path, never in the game-cat data directory.
 
-```sh
-npm --prefix desktop ci       # Electron shell tooling only; never installed by root npm ci
-npm run build:desktop         # one root build, compile desktop/, stage desktop/build/app
-npm run package:desktop       # build once + unsigned Linux AppImage, deb, and linux-unpacked
-npm run typecheck:desktop     # desktop TypeScript against the Electron types
-npm --prefix desktop start -- --data-dir /tmp/game-cat-data
-npm run test:desktop          # build + Playwright Electron smoke test (offline fixture)
-npm run test:desktop:package  # package + launch the unpacked Linux artifact (offline smoke)
-```
-
-`build:desktop` runs the normal root build once, compiles `desktop/src/main.ts` and
-`desktop/src/server-entry.ts`, stages production dependencies in `desktop/build/app`, rebuilds
-`better-sqlite3` against the pinned Electron 45.7.0 headers for the requested architecture with the
-generic prebuilds removed, and generates the GPL and third-party notices for the stage. Electron
-45.7.0 embeds Node 24, keeping the v1 `Node >= 24` runtime floor inside the desktop app.
-
-`package:desktop` reuses that single stage and runs electron-builder for the selected platform.
-It supports `--platform linux|mac|win`, `--target` (Linux `AppImage,deb`; macOS `dmg,zip`; Windows
-`nsis`), and `--arch x64|arm64`; the default on Linux is the unsigned Linux `AppImage` and `deb`
-targets with the unpacked packaged app at `desktop/build/artifacts/linux-unpacked`. Supported
-architectures are Linux x64, macOS x64 and arm64, and Windows x64; packaging for a platform must run
-on a host of that platform (per architecture for the native SQLite addon). Local and CI builds lack
-signing credentials and are explicitly unsigned non-release artifacts: their names include
-`unsigned`, macOS signing/notarization and Windows Authenticode signing are disabled, and they must
-not be presented as release deliverables. Release env hooks (`CSC_LINK`, `APPLE_ID` or API-key
-notarization variables, `WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD` or `CSC_*` fallback, and optional
-`WIN_PUBLISHER_NAME`) enable signed/notarized names without `unsigned`. Update metadata is configured
-with a generic feed (`GAME_CAT_UPDATE_FEED_URL`, defaulting to
-`https://github.com/fran2889/game-cat/releases/latest/download`) and signed with an Ed25519
-update-manifest key via `ELECTRON_BUILDER_UPDATE_SIGN_KEY` (base64-encoded PKCS#8 PEM) or
-`ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE`; the generated `latest*.yml` manifests use the EBUM1 scheme
-and the public key is embedded in `resources/update-policy.json` and signed builds'
-`app-update.yml`. Local unsigned builds without a key still package and smoke-test, but embed a
-fail-closed update policy and unsigned metadata that must not be published. The full release
-procedure, update signing/publishing steps, and pending macOS/Windows host checks are in
-[docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md).
-
-Artifacts are written under the ignored `desktop/build/artifacts/` directory. Every target keeps the
-native Electron-ABI `better-sqlite3` addon in `resources/app.asar.unpacked`, and ships `LICENSE`,
-`desktop/resources/GPL-NOTICE.txt` (with version and corresponding-source information),
-`desktop/resources/THIRD-PARTY-NOTICES.txt`, `LICENSE.electron.txt`, and `LICENSES.chromium.html` in
-its resources directory as well as in `app.asar`. The Linux package smoke test launches the
-electron-builder `linux-unpacked` binary (not the development stage) against a fresh data directory
-and synthetic Steam fixture, verifies migrations, `/api/status`, the UI, bundled HLTB snapshot, lock
-and log files, clean SIGTERM shutdown, and that removing an extracted install leaves the data
-directory untouched. On headless Linux, run desktop tests under `xvfb-run -a`.
-
-The main process starts the v1 server library entry in an Electron `utilityProcess` with
-`port: 0`, `openBrowser: false`, and an explicit `--data-dir` only when supplied (otherwise
-`GAME_CAT_DATA_DIR` and the v1 OS default apply). It shows the sandboxed, context-isolated window only
-after the structured ready handshake, and quits only after the server's graceful `close()` resolves.
-
-Installed packaged builds check the configured generic update feed once after startup without
-delaying or blocking the window or server. Development, unpacked packaging output, and explicitly
-disabled test runs perform no real update checks. A native Preferences menu contains an
-`Automatically Check for Updates` toggle persisted in Electron's wrapper-only userData
-(`preferences.json`), never in the game-cat data directory or `config.json`, and a manual
-`Check for Updates…` item that respects the disabled preference. Update traffic is only a
-generic-feed GET/download with no Library, Smart Collection, Steam Account, or Steam Web API key
-data, custom headers, or request body; failures and offline conditions are logged as bounded safe
-lines without blocking startup or prompting. Found updates are downloaded automatically only after
-the signed EBUM1 manifest and platform verification policy pass; unsigned, tampered, or unverified
-manifests/artifacts are refused fail-closed. After download, a native dialog offers `Restart now` or
-`Later`: `Later` leaves the running app/server/Refresh untouched and never auto-installs on quit;
-`Restart now` performs the existing graceful server shutdown (interrupting active Refresh work,
-closing SQLite, releasing the lock) before invoking the updater's quit-and-install path.
-
-Test-only environment seams used by the desktop E2E suite are
-`GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH=1` (disables the automatic startup Refresh so no
-metadata network work starts), `GAME_CAT_DESKTOP_TEST_NO_DIALOG=1` (prints structured startup
-failures to stderr and exits non-zero without a native dialog), and
-`GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG=<path>` (records allowlisted OS external-open URLs to a file
-instead of launching a browser or Steam; production leaves it unset and uses `shell.openExternal`),
-`GAME_CAT_DESKTOP_TEST_READY_LOG=<path>` (writes `{ "url", "port" }` after the server is ready so the
-packaged-app smoke test can reach the packaged loopback boundary; production leaves it unset), and
-`GAME_CAT_DESKTOP_TEST_HANG_METADATA=<marker-path>` (replaces the Metadata adapters with a
-deterministic offline source that completes one Game, then writes the marker and waits for the
-graceful-shutdown abort). Update test seams are `GAME_CAT_DESKTOP_TEST_DISABLE_UPDATE=1` (disables
-update checks even in fake/packaged smoke runs), and `GAME_CAT_DESKTOP_TEST_UPDATE_FAKE=<json-path>`
-(a deterministic local fake provider/dialog/recorder; its JSON config supports `kind`
-(`downloaded`, `not-available`, `offline`, `unsigned-manifest`, `unverified-manifest`,
-`unverified-artifact`), `version`, `manifestSigned`, `signatureVerified`,
-`artifactSignatureVerified`, `platformVerificationAvailable`, `dialogChoice` (`later`/`restart`),
-`feedUrl`, `recorder`, `checkDelayMs`, `errorCode`, and `errorMessage`). Production never sets the
-fake seam; malformed fake configs disable updates fail-closed.
+Desktop layout, build/test commands, runtime update and profile behavior, and test-only environment
+seams are canonical in [`desktop/README.md`](desktop/README.md). Release signing/notarization
+environment, update feed/manifest signing and publishing, and platform release checks/gaps are
+canonical in
+[`docs/release/v4-desktop-checklist.md`](docs/release/v4-desktop-checklist.md).
 
 `npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs
 `npm run check`, `npm run build`, and `npm test` on Node 24 and 26 (Linux),

@@ -9,11 +9,17 @@ import {
   type UpdateManifestInfo,
 } from "./update-manifest.ts";
 import {
-  hasWindowsPublisherName,
   parseEmbeddedUpdatePolicy,
   sanitizeUpdateErrorMessage,
+  validateAppUpdateFeedUrl,
   type EmbeddedUpdatePolicy,
+  type UpdateFeedUrlValidation,
+  type UpdateVerificationEvidence,
 } from "./update-policy.ts";
+import {
+  defaultUpdateArtifactVerification,
+  type UpdateArtifactVerification,
+} from "./update-verify.ts";
 
 interface UpdaterCheckResult {
   readonly isUpdateAvailable: boolean;
@@ -28,6 +34,11 @@ interface ElectronUpdaterLike {
   disableWebInstaller: boolean;
   requestHeaders: Record<string, string> | null;
   logger: unknown;
+  /** NSIS exposes the Authenticode verifier as a getter/setter pair. */
+  verifyUpdateCodeSignature?: (
+    publisherNames: string[],
+    filePath: string,
+  ) => Promise<string | null>;
   checkForUpdates(): Promise<UpdaterCheckResult | null>;
   downloadUpdate(cancellationToken?: unknown): Promise<string[]>;
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
@@ -39,6 +50,8 @@ export interface ElectronUpdateProviderOptions {
   readonly appUpdateConfigPath?: string;
   readonly platform?: NodeJS.Platform;
   readonly updater?: ElectronUpdaterLike;
+  /** Test seam replacing the fail-closed platform artifact verifier. */
+  readonly artifactVerification?: UpdateArtifactVerification;
 }
 
 export function loadEmbeddedUpdatePolicy(path: string): {
@@ -69,8 +82,9 @@ export function loadEmbeddedUpdatePolicy(path: string): {
  *
  * The upstream updater only performs generic-feed GETs; we disable automatic
  * install-on-quit, remove the staging-id header, verify the signed EBUM1
- * manifest before any download, and expose the usual event stream to the pure
- * update controller so consent and graceful shutdown stay testable.
+ * manifest before any download, verify the downloaded artifact fail-closed,
+ * and expose the usual event stream to the pure update controller so consent
+ * and graceful shutdown stay testable.
  */
 export class ElectronUpdateProvider implements UpdateProvider {
   private readonly updater: ElectronUpdaterLike;
@@ -78,19 +92,24 @@ export class ElectronUpdateProvider implements UpdateProvider {
   private readonly policyError: string | undefined;
   private readonly platform: NodeJS.Platform;
   private readonly appUpdateConfigText: string;
+  private readonly feedUrlValidation: UpdateFeedUrlValidation;
+  private readonly artifactVerification: UpdateArtifactVerification;
   private readonly listeners = new Set<(event: UpdateProviderEvent) => void>();
+  private readonly downloadedEventFiles: string[] = [];
+  private updaterSupportsWindowsCodeSignature = false;
+  private windowsCodeSignatureVerified = false;
   private pending: {
     readonly version: string;
     readonly cancellationToken: unknown;
-    readonly manifestSigned: boolean;
-    readonly manifestSignatureVerified: boolean;
-    readonly platformVerificationAvailable: boolean;
+    readonly manifest: UpdateManifestInfo;
+    readonly evidence: UpdateVerificationEvidence;
   } | null = null;
   private lastHandledError: unknown = null;
 
   constructor(options: ElectronUpdateProviderOptions = {}) {
     this.platform = options.platform ?? process.platform;
     this.updater = options.updater ?? (autoUpdater as unknown as ElectronUpdaterLike);
+    this.artifactVerification = options.artifactVerification ?? defaultUpdateArtifactVerification;
     const resourcesPath = process.resourcesPath;
     const policyPath = options.policyPath ?? join(resourcesPath, "update-policy.json");
     const appUpdateConfigPath =
@@ -103,6 +122,7 @@ export class ElectronUpdateProvider implements UpdateProvider {
     } catch {
       this.appUpdateConfigText = "";
     }
+    this.feedUrlValidation = validateAppUpdateFeedUrl(this.appUpdateConfigText);
     this.configureUpdater();
   }
 
@@ -139,6 +159,26 @@ export class ElectronUpdateProvider implements UpdateProvider {
       privateUpdater.getOrCreateStagingUserId = () =>
         Promise.resolve("00000000-0000-4000-8000-000000000000");
     }
+    if (typeof updater.verifyUpdateCodeSignature === "function") {
+      const originalVerifier = updater.verifyUpdateCodeSignature;
+      this.updaterSupportsWindowsCodeSignature = true;
+      updater.verifyUpdateCodeSignature = async (publisherNames, filePath) => {
+        const result = await originalVerifier.call(updater, publisherNames, filePath);
+        if (result === null) {
+          this.windowsCodeSignatureVerified = true;
+        }
+        return result;
+      };
+    }
+    updater.on("update-downloaded", (event: unknown) => {
+      if (typeof event !== "object" || event === null) {
+        return;
+      }
+      const downloadedFile = (event as { downloadedFile?: unknown }).downloadedFile;
+      if (typeof downloadedFile === "string" && downloadedFile !== "") {
+        this.downloadedEventFiles.push(downloadedFile);
+      }
+    });
     updater.on("error", (error: unknown) => {
       this.handleUpdaterError(error);
     });
@@ -168,36 +208,32 @@ export class ElectronUpdateProvider implements UpdateProvider {
     });
   }
 
+  /** One fail-closed guard for the embedded policy and its manifest public key. */
+  private trustedPublicKeys(): string[] | null {
+    const policy = this.policy;
+    if (policy === null || !policy.updateManifestSigned) {
+      return null;
+    }
+    const publicKeys = normalizePublicKeyList(policy.updateManifestPublicKey);
+    return publicKeys.length === 0 ? null : publicKeys;
+  }
+
   private isPlatformVerificationAvailable(): boolean {
     const policy = this.policy;
-    if (
-      policy === null ||
-      !policy.updateManifestSigned ||
-      policy.updateManifestPublicKey === null ||
-      normalizePublicKeyList(policy.updateManifestPublicKey).length === 0
-    ) {
+    if (policy === null || this.trustedPublicKeys() === null) {
       return false;
     }
-    switch (policy.platformVerification) {
-      case "linux-signed-manifest-sha512":
-        return this.platform === "linux";
-      case "macos-code-signature":
-        return this.platform === "darwin";
-      case "windows-authenticode":
-        return this.platform === "win32" && hasWindowsPublisherName(this.appUpdateConfigText);
-      case "none":
-      default:
-        return false;
-    }
+    return this.artifactVerification.isAvailable({
+      platform: this.platform,
+      platformVerification: policy.platformVerification,
+      appUpdateConfigText: this.appUpdateConfigText,
+      updaterSupportsWindowsCodeSignature: this.updaterSupportsWindowsCodeSignature,
+    });
   }
 
   async checkForUpdates(_options: { automatic: boolean }): Promise<void> {
-    const policy = this.policy;
-    if (
-      policy === null ||
-      !policy.updateManifestSigned ||
-      policy.updateManifestPublicKey === null
-    ) {
+    const publicKeys = this.trustedPublicKeys();
+    if (this.policy === null || publicKeys === null) {
       this.emit({
         type: "error",
         code: "ERR_UPDATER_MANIFEST_NOT_SIGNED",
@@ -205,7 +241,14 @@ export class ElectronUpdateProvider implements UpdateProvider {
       });
       return;
     }
-    const publicKeys = normalizePublicKeyList(policy.updateManifestPublicKey);
+    if (!this.feedUrlValidation.ok) {
+      this.emit({
+        type: "error",
+        code: "ERR_UPDATER_FEED_URL_INVALID",
+        message: this.feedUrlValidation.message,
+      });
+      return;
+    }
     try {
       const result = await this.updater.checkForUpdates();
       if (result === null) {
@@ -229,20 +272,21 @@ export class ElectronUpdateProvider implements UpdateProvider {
           manifestSignatureVerified = false;
         }
       }
-      const platformVerificationAvailable = this.isPlatformVerificationAvailable();
+      const evidence: UpdateVerificationEvidence = {
+        manifestSigned,
+        manifestSignatureVerified,
+        platformVerificationAvailable: this.isPlatformVerificationAvailable(),
+      };
       this.pending = {
         version,
         cancellationToken: result.cancellationToken,
-        manifestSigned,
-        manifestSignatureVerified,
-        platformVerificationAvailable,
+        manifest: info,
+        evidence,
       };
       this.emit({
         type: "update-available",
         version,
-        manifestSigned,
-        manifestSignatureVerified,
-        platformVerificationAvailable,
+        ...evidence,
       });
     } catch (error) {
       this.handleUpdaterError(error);
@@ -259,19 +303,38 @@ export class ElectronUpdateProvider implements UpdateProvider {
       });
       return;
     }
+    this.windowsCodeSignatureVerified = false;
+    this.downloadedEventFiles.length = 0;
     try {
-      await this.updater.downloadUpdate(pending.cancellationToken);
+      const downloaded = await this.updater.downloadUpdate(pending.cancellationToken);
+      const downloadedFiles = [
+        ...new Set([
+          ...(Array.isArray(downloaded)
+            ? downloaded.filter((file): file is string => typeof file === "string" && file !== "")
+            : []),
+          ...this.downloadedEventFiles,
+        ]),
+      ];
+      let verified = false;
+      try {
+        const verification = await this.artifactVerification.verify({
+          platform: this.platform,
+          platformVerification: this.policy?.platformVerification ?? "none",
+          manifest: pending.manifest,
+          downloadedFiles,
+          appUpdateConfigText: this.appUpdateConfigText,
+          windowsCodeSignatureVerified: this.windowsCodeSignatureVerified,
+        });
+        verified = verification.verified;
+      } catch {
+        verified = false;
+      }
       this.pending = null;
       this.emit({
         type: "update-downloaded",
         version: pending.version,
-        manifestSigned: pending.manifestSigned,
-        manifestSignatureVerified: pending.manifestSignatureVerified,
-        platformVerificationAvailable: pending.platformVerificationAvailable,
-        artifactSignatureVerified:
-          pending.manifestSigned &&
-          pending.manifestSignatureVerified &&
-          pending.platformVerificationAvailable,
+        ...pending.evidence,
+        artifactSignatureVerified: verified,
       });
     } catch (error) {
       this.pending = null;

@@ -1,4 +1,3 @@
-import { appendFileSync } from "node:fs";
 import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -12,6 +11,7 @@ import {
   type UtilityProcess,
 } from "electron";
 import { DesktopArgsError, parseDesktopArgs } from "./args.ts";
+import { createJsonlRecorder } from "./jsonl-recorder.ts";
 import {
   parseServerToMainMessage,
   type ServerStartupErrorMessage,
@@ -27,6 +27,7 @@ import {
   loadFakeUpdateConfig,
   type FakeUpdateConfig,
 } from "./update-fake.ts";
+import { desktopUserDataPath } from "./profile.ts";
 import { resolveUpdateMode, sanitizeUpdateErrorMessage, type UpdateMode } from "./update-policy.ts";
 import {
   loadUpdatePreferences,
@@ -328,6 +329,9 @@ function reportStartupFailure(failure: StartupFailure): void {
 }
 
 async function run(): Promise<void> {
+  // Keep the wrapper profile separate from the v1 data directory on every
+  // platform; on macOS Electron's default userData is the v1 default path.
+  app.setPath("userData", desktopUserDataPath(app.getPath("appData")));
   await app.whenReady();
 
   let parsedArgs;
@@ -418,19 +422,7 @@ async function run(): Promise<void> {
     }
   }
   const recorderPath = fakeConfig?.recorder;
-  const recordUpdateEvent = (event: Record<string, unknown>): void => {
-    if (recorderPath === undefined) {
-      return;
-    }
-    try {
-      appendFileSync(recorderPath, `${JSON.stringify(event)}\n`, {
-        encoding: "utf8",
-        mode: 0o600,
-      });
-    } catch {
-      // Test recording must never affect the app lifecycle.
-    }
-  };
+  const recordUpdateEvent = createJsonlRecorder(recorderPath);
   const updateLog = (event: UpdateLogEvent): void => {
     process.stderr.write(`[desktop] update ${JSON.stringify(event)}\n`);
     recordUpdateEvent({ type: "log", event });

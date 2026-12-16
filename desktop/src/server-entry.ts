@@ -1,58 +1,19 @@
-import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { RunningServer, ServerOptions } from "../../src/server/index.ts";
-import type { MetadataSource, MetadataSourceOutcome } from "../../src/server/refresh/sources.ts";
 import {
   parseMainToServerMessage,
   type ServerStartupErrorMessage,
   type ServerToMainMessage,
 } from "./ipc.ts";
 
+import { resolveTestRefreshSeams } from "./test-refresh-seams.ts";
+
 const DISABLE_STARTUP_REFRESH_ENV = "GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH";
-const HANG_METADATA_ENV = "GAME_CAT_DESKTOP_TEST_HANG_METADATA";
 const ORPHAN_SHUTDOWN_FORCE_MS = 10_000;
 
 function postToMain(message: ServerToMainMessage): void {
   process.parentPort?.postMessage(message);
-}
-
-/**
- * Test-only deterministic Metadata source: one Game completes with a settled
- * miss, then the next writes the marker file and waits for the shutdown abort.
- * Keeps interruption/recovery E2E offline with the real Refresh engine.
- */
-function createHangingMetadataSource(markerPath: string): MetadataSource {
-  let completedAppId: number | null = null;
-  return {
-    name: "steamspy",
-    async fetch(context): Promise<MetadataSourceOutcome> {
-      if (completedAppId === null) {
-        completedAppId = context.game.appId;
-        context.db
-          .prepare(
-            `INSERT OR REPLACE INTO steamspy_appdetails
-               (app_id, tags_status, tags_fetched_at, updated_at)
-             VALUES (?, 'missing', ?, ?)`,
-          )
-          .run(context.game.appId, context.now, context.now);
-        return { kind: "missing" };
-      }
-      writeFileSync(
-        markerPath,
-        `${JSON.stringify({ completedAppId, hangingAppId: context.game.appId })}\n`,
-        { mode: 0o600 },
-      );
-      if (context.signal?.aborted === true) {
-        return { kind: "error", message: "interrupted by desktop test seam" };
-      }
-      return await new Promise<MetadataSourceOutcome>((resolveOutcome) => {
-        const finish = (): void =>
-          resolveOutcome({ kind: "error", message: "interrupted by desktop test seam" });
-        context.signal?.addEventListener("abort", finish, { once: true });
-      });
-    },
-  };
 }
 
 function toStartupFailure(error: unknown): ServerStartupErrorMessage {
@@ -151,17 +112,13 @@ async function main(): Promise<void> {
     void (async () => {
       try {
         const createServer = await loadServerLibrary();
-        const hangMarker = process.env[HANG_METADATA_ENV];
-        const metadataSources =
-          hangMarker === undefined || hangMarker.trim() === ""
-            ? undefined
-            : [createHangingMetadataSource(hangMarker)];
+        const testSeams = resolveTestRefreshSeams(process.env);
         const options: ServerOptions = {
           port: 0,
           openBrowser: false,
           ...(message.dataDir === undefined ? {} : { dataDir: message.dataDir }),
           ...(process.env[DISABLE_STARTUP_REFRESH_ENV] === "1" ? { startupRefresh: false } : {}),
-          ...(metadataSources === undefined ? {} : { metadataSources }),
+          ...testSeams,
         };
         running = await createServer(options);
         postToMain({ type: "ready", url: running.url, port: running.port });

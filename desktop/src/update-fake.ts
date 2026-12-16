@@ -1,9 +1,11 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { createJsonlRecorder } from "./jsonl-recorder.ts";
 import {
   createGenericUpdateRequest,
   type UpdateProvider,
   type UpdateProviderEvent,
 } from "./update-controller.ts";
+import { validateUpdateFeedUrl, type UpdateVerificationEvidence } from "./update-policy.ts";
 
 export type FakeUpdateKind =
   | "downloaded"
@@ -13,13 +15,10 @@ export type FakeUpdateKind =
   | "unverified-manifest"
   | "unverified-artifact";
 
-export interface FakeUpdateConfig {
+export interface FakeUpdateConfig extends UpdateVerificationEvidence {
   readonly kind: FakeUpdateKind;
   readonly version: string;
-  readonly manifestSigned: boolean;
-  readonly signatureVerified: boolean;
   readonly artifactSignatureVerified: boolean;
-  readonly platformVerificationAvailable: boolean;
   readonly dialogChoice: "restart" | "later";
   readonly feedUrl: string;
   readonly recorder?: string;
@@ -63,7 +62,7 @@ export function parseFakeUpdateConfig(raw: unknown): FakeUpdateConfig | null {
   const preset = kind as FakeUpdateKind;
   const defaults = {
     manifestSigned: preset !== "unsigned-manifest",
-    signatureVerified: preset !== "unsigned-manifest" && preset !== "unverified-manifest",
+    manifestSignatureVerified: preset !== "unsigned-manifest" && preset !== "unverified-manifest",
     artifactSignatureVerified:
       preset !== "unsigned-manifest" &&
       preset !== "unverified-manifest" &&
@@ -76,6 +75,10 @@ export function parseFakeUpdateConfig(raw: unknown): FakeUpdateConfig | null {
     typeof raw.feedUrl === "string" && raw.feedUrl.trim() !== ""
       ? raw.feedUrl.trim()
       : DEFAULT_FAKE_FEED_URL;
+  const feedValidation = validateUpdateFeedUrl(feedUrl);
+  if (!feedValidation.ok) {
+    return null;
+  }
   const recorder =
     typeof raw.recorder === "string" && raw.recorder.trim() !== ""
       ? raw.recorder.trim()
@@ -95,11 +98,15 @@ export function parseFakeUpdateConfig(raw: unknown): FakeUpdateConfig | null {
     typeof raw.errorMessage === "string" && raw.errorMessage.trim() !== ""
       ? raw.errorMessage.trim()
       : "getaddrinfo ENOTFOUND updates.example.invalid";
+  const manifestSignatureVerified =
+    typeof raw.manifestSignatureVerified === "boolean"
+      ? raw.manifestSignatureVerified
+      : booleanField(raw, "signatureVerified", defaults.manifestSignatureVerified);
   return {
     kind: preset,
     version,
     manifestSigned: booleanField(raw, "manifestSigned", defaults.manifestSigned),
-    signatureVerified: booleanField(raw, "signatureVerified", defaults.signatureVerified),
+    manifestSignatureVerified,
     artifactSignatureVerified: booleanField(
       raw,
       "artifactSignatureVerified",
@@ -111,7 +118,7 @@ export function parseFakeUpdateConfig(raw: unknown): FakeUpdateConfig | null {
       defaults.platformVerificationAvailable,
     ),
     dialogChoice,
-    feedUrl,
+    feedUrl: feedValidation.url,
     ...(recorder === undefined ? {} : { recorder }),
     checkDelayMs,
     errorCode,
@@ -128,20 +135,6 @@ export function loadFakeUpdateConfig(path: string): FakeUpdateConfig {
   return config;
 }
 
-function record(recorderPath: string | undefined, event: Record<string, unknown>): void {
-  if (recorderPath === undefined) {
-    return;
-  }
-  try {
-    appendFileSync(recorderPath, `${JSON.stringify(event)}\n`, {
-      encoding: "utf8",
-      mode: 0o600,
-    });
-  } catch {
-    // Test recording must never affect the app lifecycle.
-  }
-}
-
 export interface FakeUpdateProviderOptions {
   readonly config: FakeUpdateConfig;
   readonly recorderPath?: string;
@@ -150,15 +143,23 @@ export interface FakeUpdateProviderOptions {
 
 export class FakeUpdateProvider implements UpdateProvider {
   private readonly config: FakeUpdateConfig;
-  private readonly recorderPath: string | undefined;
+  private readonly record: (event: Record<string, unknown>) => void;
   private readonly onQuitAndInstall: (() => void) | undefined;
   private readonly listeners = new Set<(event: UpdateProviderEvent) => void>();
   private updateAvailable = false;
 
   constructor(options: FakeUpdateProviderOptions) {
     this.config = options.config;
-    this.recorderPath = options.recorderPath ?? options.config.recorder;
+    this.record = createJsonlRecorder(options.recorderPath ?? options.config.recorder);
     this.onQuitAndInstall = options.onQuitAndInstall;
+  }
+
+  private evidence(): UpdateVerificationEvidence {
+    return {
+      manifestSigned: this.config.manifestSigned,
+      manifestSignatureVerified: this.config.manifestSignatureVerified,
+      platformVerificationAvailable: this.config.platformVerificationAvailable,
+    };
   }
 
   onEvent(listener: (event: UpdateProviderEvent) => void): () => void {
@@ -173,7 +174,7 @@ export class FakeUpdateProvider implements UpdateProvider {
   }
 
   async checkForUpdates(options: { automatic: boolean }): Promise<void> {
-    record(this.recorderPath, {
+    this.record({
       type: "check",
       automatic: options.automatic,
       request: createGenericUpdateRequest(this.config.feedUrl),
@@ -201,9 +202,7 @@ export class FakeUpdateProvider implements UpdateProvider {
         this.emit({
           type: "update-available",
           version: this.config.version,
-          manifestSigned: this.config.manifestSigned,
-          manifestSignatureVerified: this.config.signatureVerified,
-          platformVerificationAvailable: this.config.platformVerificationAvailable,
+          ...this.evidence(),
         });
     }
   }
@@ -217,19 +216,17 @@ export class FakeUpdateProvider implements UpdateProvider {
       });
       return;
     }
-    record(this.recorderPath, { type: "download", version: this.config.version });
+    this.record({ type: "download", version: this.config.version });
     this.emit({
       type: "update-downloaded",
       version: this.config.version,
-      manifestSigned: this.config.manifestSigned,
-      manifestSignatureVerified: this.config.signatureVerified,
-      platformVerificationAvailable: this.config.platformVerificationAvailable,
+      ...this.evidence(),
       artifactSignatureVerified: this.config.artifactSignatureVerified,
     });
   }
 
   quitAndInstall(): void {
-    record(this.recorderPath, { type: "quit-and-install", version: this.config.version });
+    this.record({ type: "quit-and-install", version: this.config.version });
     this.onQuitAndInstall?.();
   }
 }

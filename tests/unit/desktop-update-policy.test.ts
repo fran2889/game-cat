@@ -9,6 +9,7 @@ import {
   parseEmbeddedUpdatePolicy,
   resolveUpdateMode,
   sanitizeUpdateErrorMessage,
+  validateUpdateFeedUrl,
 } from "../../desktop/src/update-policy.ts";
 import {
   DEFAULT_UPDATE_PREFERENCES,
@@ -92,6 +93,33 @@ describe("desktop update mode detection", () => {
         fakeProviderRequested: true,
       }),
     ).toMatchObject({ mode: "fake" });
+  });
+});
+
+describe("desktop update feed URL validation", () => {
+  it("accepts HTTPS generic feed base URLs and normalizes trailing slashes", () => {
+    expect(validateUpdateFeedUrl("https://updates.example.test/game-cat/")).toEqual({
+      ok: true,
+      url: "https://updates.example.test/game-cat",
+    });
+    expect(validateUpdateFeedUrl("https://updates.example.test/game-cat")).toEqual({
+      ok: true,
+      url: "https://updates.example.test/game-cat",
+    });
+  });
+
+  it.each([
+    ["plain HTTP", "http://updates.example.test/game-cat", /https/i],
+    ["loopback HTTP", "http://127.0.0.1:8080/game-cat", /https/i],
+    ["file scheme", "file:///tmp/feed", /https/i],
+    ["invalid URL", "not a url", /valid/i],
+    ["credentials", "https://user:pass@updates.example.test/game-cat", /credentials/i],
+  ])("rejects %s", (_label, raw, message) => {
+    const result = validateUpdateFeedUrl(raw);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.message).toMatch(message);
+    }
   });
 });
 

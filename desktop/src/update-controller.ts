@@ -2,7 +2,10 @@ import {
   evaluateUpdateDownload,
   evaluateUpdateDownloaded,
   sanitizeUpdateErrorMessage,
+  type SafeUpdateError,
   type UpdateMode,
+  type UpdatePolicyResult,
+  type UpdateVerificationEvidence,
 } from "./update-policy.ts";
 import type { UpdatePreferences } from "./update-preferences.ts";
 
@@ -29,21 +32,12 @@ export function createGenericUpdateRequest(feedUrl: string): GenericUpdateReques
 export type UpdateProviderEvent =
   | { readonly type: "not-available"; readonly version?: string }
   | { readonly type: "disabled"; readonly reason?: string }
-  | {
-      readonly type: "update-available";
-      readonly version: string;
-      readonly manifestSigned: boolean;
-      readonly manifestSignatureVerified: boolean;
-      readonly platformVerificationAvailable: boolean;
-    }
-  | {
+  | ({ readonly type: "update-available"; readonly version: string } & UpdateVerificationEvidence)
+  | ({
       readonly type: "update-downloaded";
       readonly version: string;
-      readonly manifestSigned: boolean;
-      readonly manifestSignatureVerified: boolean;
-      readonly platformVerificationAvailable: boolean;
       readonly artifactSignatureVerified: boolean;
-    }
+    } & UpdateVerificationEvidence)
   | { readonly type: "error"; readonly code?: string; readonly message: string };
 
 export interface UpdateProvider {
@@ -201,24 +195,30 @@ export class UpdateController {
     }
   }
 
-  private handleUpdateAvailable(
-    event: Extract<UpdateProviderEvent, { type: "update-available" }>,
-  ): void {
-    const policy = evaluateUpdateDownload(event);
+  private allowUpdateEvent(version: string, policy: UpdatePolicyResult): boolean {
     if (!policy.allowed) {
       this.logEvent({
         event: "update-refused",
         code: policy.code,
         message: policy.message,
-        version: event.version,
+        version,
       });
-      return;
+      return false;
     }
     if (!this.preferences.automaticUpdateChecks) {
       this.logEvent({
         event: "update-check-skipped",
         reason: "disabled-by-preference",
       });
+      return false;
+    }
+    return true;
+  }
+
+  private handleUpdateAvailable(
+    event: Extract<UpdateProviderEvent, { type: "update-available" }>,
+  ): void {
+    if (!this.allowUpdateEvent(event.version, evaluateUpdateDownload(event))) {
       return;
     }
     if (this.downloading || this.prompting) {
@@ -239,21 +239,7 @@ export class UpdateController {
   private async handleUpdateDownloaded(
     event: Extract<UpdateProviderEvent, { type: "update-downloaded" }>,
   ): Promise<void> {
-    const policy = evaluateUpdateDownloaded(event);
-    if (!policy.allowed) {
-      this.logEvent({
-        event: "update-refused",
-        code: policy.code,
-        message: policy.message,
-        version: event.version,
-      });
-      return;
-    }
-    if (!this.preferences.automaticUpdateChecks) {
-      this.logEvent({
-        event: "update-check-skipped",
-        reason: "disabled-by-preference",
-      });
+    if (!this.allowUpdateEvent(event.version, evaluateUpdateDownloaded(event))) {
       return;
     }
     if (this.prompting) {
@@ -293,8 +279,7 @@ export class UpdateController {
     }
   }
 
-  private logError(error: unknown): void {
-    const safe = sanitizeUpdateErrorMessage(error);
+  private logSafeErrorEvent(safe: SafeUpdateError): void {
     this.logEvent({
       event: "update-error",
       ...(safe.code === undefined ? {} : { code: safe.code }),
@@ -302,12 +287,13 @@ export class UpdateController {
     });
   }
 
+  private logError(error: unknown): void {
+    this.logSafeErrorEvent(sanitizeUpdateErrorMessage(error));
+  }
+
   private logSafeError(code: string | undefined, message: string): void {
-    const safe = sanitizeUpdateErrorMessage({ ...(code === undefined ? {} : { code }), message });
-    this.logEvent({
-      event: "update-error",
-      ...(safe.code === undefined ? {} : { code: safe.code }),
-      message: safe.message,
-    });
+    this.logSafeErrorEvent(
+      sanitizeUpdateErrorMessage({ ...(code === undefined ? {} : { code }), message }),
+    );
   }
 }
