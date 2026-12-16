@@ -13,17 +13,25 @@ package; run `npm --prefix desktop ci` from the repository root before changing 
   `shutdown`, `closed`).
 - `src/args.ts` — desktop-only argument parsing.
 - `src/security.ts` — loopback-origin navigation guard and documented external-link allowlist.
-- `electron-builder.config.cjs` — Linux AppImage/deb packaging configuration, asar unpacking for the
-  Electron-ABI `better-sqlite3` addon, and notice resources. It is structured to extend for the
-  macOS/Windows and update tickets without adding any desktop tooling to the root package.
+- `electron-builder.config.cjs` — shared electron-builder configuration evaluated from
+  `build-config.cjs` for the current environment: Linux AppImage/deb, macOS dmg/zip, and Windows NSIS
+  targets, asar unpacking for the Electron-ABI `better-sqlite3` addon, notice resources, and
+  env-driven macOS/Windows signing and notarization hooks. It is structured so the update ticket can
+  add feed/publish behavior without changing the signing branches or adding desktop tooling to the
+  root package.
+- `build-config.cjs` — pure platform/target/architecture selection (`--platform`, `--target`,
+  `--arch`) plus signed/unsigned naming and release-env resolution helpers used by the packaging
+  script and tests.
 - `resources/GPL-NOTICE.txt` and `resources/THIRD-PARTY-NOTICES.txt` — GPL-3.0-only license and
   corresponding-source notice template plus Electron/bundled-dependency third-party notices; the
   build script fills in the version, source revision, and runtime dependency list.
+- `resources/entitlements.mac.plist` and `resources/entitlements.mac.inherit.plist` — hardened
+  runtime entitlements used only by signed/notarized macOS builds.
 - `build/app` (ignored) — staged application payload consumed by the Electron smoke test and the
   electron-builder package step: root `dist/`, compiled `desktop/dist/`, `resources/`, `migrations/`,
-  notices, and Electron-ABI production dependencies.
-- `build/artifacts` (ignored) — unsigned Linux `AppImage` and `deb` outputs plus `linux-unpacked` used
-  by the packaged-app smoke test.
+  notices, and Electron-ABI production dependencies for the target architecture.
+- `build/artifacts` (ignored) — packaged outputs (`linux-unpacked`, unsigned Linux `AppImage`/`deb`
+  by default; `mac` DMG/zip or Windows NSIS when packaged on those hosts).
 
 ## Build and test
 
@@ -46,16 +54,31 @@ build override when building from an exported source tree). The generic prebuild
 the stage so the Electron-ABI `build/Release/better_sqlite3.node` is the only addon the utility
 process can load. The root `node_modules` is never modified.
 
-`package:desktop` reuses the stage and runs electron-builder once for unsigned Linux `AppImage` and
-`deb` targets; electron-builder also leaves `desktop/build/artifacts/linux-unpacked`. Artifact names
-include `unsigned` and are local/CI non-release builds. The packaged app unpacks
-`node_modules/better-sqlite3` from `app.asar` into `app.asar.unpacked` and ships GPL, corresponding
-source, Electron, Chromium, and runtime-dependency notices in `resources/`. `test:desktop:package`
-packages and then launches the `linux-unpacked` binary (not the development stage) against a fresh
-temporary data directory and synthetic Steam fixture: it checks migrations, `/api/status`, the UI,
-bundled HLTB snapshot, lock/log files, clean SIGTERM shutdown, version/schema consistency with the
-repository build, and that removing an extracted deb install leaves the data directory untouched. On
-headless Linux, run the desktop tests under `xvfb-run -a`.
+`package:desktop` reuses the stage and runs electron-builder for the selected platform targets:
+Linux `AppImage` + `deb` (leaving `desktop/build/artifacts/linux-unpacked`), macOS `dmg` + updater
+`zip`, or Windows `nsis`. Select with `--platform linux|mac|win`, optional `--target`, and `--arch
+x64|arm64`; the defaults are the host platform's full target set (Linux x64 for the existing
+scripts). Supported architectures are Linux x64, macOS x64/arm64, and Windows x64, with packaging
+run on the matching host OS/architecture for the rebuilt native SQLite addon.
+
+Signing is enabled only by release environment credentials: macOS needs `CSC_LINK` plus an Apple ID,
+App Store Connect API-key, or keychain notarization credential set (Developer ID signing, hardened
+runtime, entitlements, notarization); Windows needs `WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD` or the
+`CSC_*` fallback (Authenticode, update signature verification, optional `WIN_PUBLISHER_NAME`).
+Without credentials, macOS signing/notarization and Windows signing/update signature verification
+are explicitly disabled and artifact names carry `unsigned`; they are local/CI non-release builds.
+Signed artifact names omit `unsigned`. Never present an unsigned artifact as release-ready. The full
+release procedure, including pending macOS/Windows host checks, is in
+[docs/release/v4-desktop-checklist.md](../docs/release/v4-desktop-checklist.md).
+
+The packaged app unpacks `node_modules/better-sqlite3` from `app.asar` into `app.asar.unpacked` and
+ships GPL, corresponding source, Electron, Chromium, and runtime-dependency notices in `resources/`
+on every platform. `test:desktop:package` packages and then launches the `linux-unpacked` binary (not
+the development stage) against a fresh temporary data directory and synthetic Steam fixture: it
+checks migrations, `/api/status`, the UI, bundled HLTB snapshot, lock/log files, clean SIGTERM
+shutdown, version/schema consistency with the repository build, and that removing an extracted deb
+install leaves the data directory untouched. On headless Linux, run the desktop tests under
+`xvfb-run -a`.
 
 The desktop app is launched from the stage with `npm --prefix desktop start -- --data-dir <path>`.
 Without `--data-dir`, the server resolves `GAME_CAT_DATA_DIR` or the v1 OS default; Electron's

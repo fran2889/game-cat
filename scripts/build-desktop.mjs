@@ -13,6 +13,40 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
 const stage = join(desktopDir, "build", "app");
+const requireRoot = createRequire(import.meta.url);
+const { SUPPORTED_ARCHITECTURES, platformForHost, PLATFORM_LABELS } = requireRoot(
+  join(desktopDir, "build-config.cjs"),
+);
+
+function parseBuildArch(argv, platform) {
+  let arch = process.arch;
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--arch") {
+      const value = argv[index + 1];
+      if (value === undefined || value.startsWith("--") || value === "") {
+        throw new Error("--arch requires a value");
+      }
+      arch = value;
+      index += 1;
+    } else if (arg === "--help" || arg === "-h") {
+      console.log("Usage: node scripts/build-desktop.mjs [--arch x64|arm64]");
+      process.exit(0);
+    } else {
+      throw new Error(`unknown argument: ${arg}`);
+    }
+  }
+  const supported = SUPPORTED_ARCHITECTURES[platform];
+  if (!supported.includes(arch)) {
+    throw new Error(
+      `unsupported build architecture "${arch}" for ${PLATFORM_LABELS[platform]} (supported: ${supported.join(", ")})`,
+    );
+  }
+  return arch;
+}
+
+const hostPlatform = platformForHost(process.platform);
+const targetArch = parseBuildArch(process.argv.slice(2), hostPlatform);
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const nodeGyp = join(
   desktopDir,
@@ -222,7 +256,7 @@ const nativeMarker = readJson(nativeMarkerPath);
 const nativeMatches =
   nativeMarker?.electronVersion === electronVersion &&
   nativeMarker?.platform === process.platform &&
-  nativeMarker?.arch === process.arch &&
+  nativeMarker?.arch === targetArch &&
   nativeMarker?.lockHash === lockHash &&
   nativeMarker?.betterSqlite3Version === betterSqlite3Version &&
   existsSync(nativeBinary);
@@ -239,7 +273,7 @@ if (needsInstall || !nativeMatches) {
     `--target=${electronVersion}`,
     "--dist-url=https://electronjs.org/headers",
     "--runtime=electron",
-    `--arch=${process.arch}`,
+    `--arch=${targetArch}`,
     "--force_build=1",
   ]);
   writeFileSync(
@@ -248,7 +282,7 @@ if (needsInstall || !nativeMatches) {
       {
         electronVersion,
         platform: process.platform,
-        arch: process.arch,
+        arch: targetArch,
         lockHash,
         betterSqlite3Version,
       },
