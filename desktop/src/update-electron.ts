@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { autoUpdater } from "electron-updater";
 import type { UpdateProvider, UpdateProviderEvent } from "./update-controller.ts";
 import {
   collectManifestSignatures,
@@ -27,7 +26,7 @@ interface UpdaterCheckResult {
   readonly cancellationToken?: unknown;
 }
 
-interface ElectronUpdaterLike {
+export interface ElectronUpdaterLike {
   autoDownload: boolean;
   autoInstallOnAppQuit?: boolean;
   autoInstallEvent?: string;
@@ -49,9 +48,15 @@ export interface ElectronUpdateProviderOptions {
   readonly policyPath?: string;
   readonly appUpdateConfigPath?: string;
   readonly platform?: NodeJS.Platform;
-  readonly updater?: ElectronUpdaterLike;
+  /** The real `electron-updater` instance in Electron; tests inject a double. */
+  readonly updater: ElectronUpdaterLike;
   /** Test seam replacing the fail-closed platform artifact verifier. */
   readonly artifactVerification?: UpdateArtifactVerification;
+}
+
+function electronResourcesPath(): string {
+  const value = (process as unknown as { resourcesPath?: unknown }).resourcesPath;
+  return typeof value === "string" ? value : "";
 }
 
 export function loadEmbeddedUpdatePolicy(path: string): {
@@ -106,11 +111,11 @@ export class ElectronUpdateProvider implements UpdateProvider {
   } | null = null;
   private lastHandledError: unknown = null;
 
-  constructor(options: ElectronUpdateProviderOptions = {}) {
+  constructor(options: ElectronUpdateProviderOptions) {
     this.platform = options.platform ?? process.platform;
-    this.updater = options.updater ?? (autoUpdater as unknown as ElectronUpdaterLike);
+    this.updater = options.updater;
     this.artifactVerification = options.artifactVerification ?? defaultUpdateArtifactVerification;
-    const resourcesPath = process.resourcesPath;
+    const resourcesPath = electronResourcesPath();
     const policyPath = options.policyPath ?? join(resourcesPath, "update-policy.json");
     const appUpdateConfigPath =
       options.appUpdateConfigPath ?? join(resourcesPath, "app-update.yml");

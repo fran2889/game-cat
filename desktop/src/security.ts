@@ -1,5 +1,3 @@
-import type { WebContents } from "electron";
-
 const STEAM_STORE_APP_PATH = /^\/app\/[1-9]\d*\/?$/;
 const HLTB_GAME_PATH = /^\/game\/[1-9]\d*$/;
 const STEAM_RUN_GAME_PATH = /^\/[1-9]\d*$/;
@@ -80,12 +78,29 @@ export interface WindowSecurityOptions {
   onDenied?(description: string): void;
 }
 
+interface NavigationEvent {
+  preventDefault(): void;
+  readonly url: string;
+  readonly isMainFrame?: boolean;
+}
+
+interface SecurityContents {
+  on(
+    event: "will-navigate" | "will-redirect",
+    listener: (details: NavigationEvent) => void,
+  ): unknown;
+  on(event: "will-frame-navigate", listener: (details: NavigationEvent) => void): unknown;
+  on(event: "will-attach-webview", listener: (event: { preventDefault(): void }) => void): unknown;
+  setWindowOpenHandler(handler: (details: { url: string }) => { action: "deny" }): void;
+}
+
 /**
  * Keep the window on the game-cat loopback origin. Allowlisted Steam/HLTB
  * destinations are handed to the OS external-open boundary; everything else,
  * including new windows and webviews, is denied.
  */
-export function attachWindowSecurity(contents: WebContents, options: WindowSecurityOptions): void {
+export function attachWindowSecurity(contents: unknown, options: WindowSecurityOptions): void {
+  const target = contents as SecurityContents;
   const handleExternal = (target: string): void => {
     if (!isAllowedExternalUrl(target)) {
       options.onDenied?.(describeDeniedTarget(target));
@@ -104,26 +119,26 @@ export function attachWindowSecurity(contents: WebContents, options: WindowSecur
     handleExternal(target);
   };
 
-  contents.on("will-navigate", (details) => {
+  target.on("will-navigate", (details) => {
     guardNavigation(details, details.url);
   });
-  contents.on("will-redirect", (details) => {
+  target.on("will-redirect", (details) => {
     guardNavigation(details, details.url);
   });
-  contents.on("will-frame-navigate", (details) => {
+  target.on("will-frame-navigate", (details) => {
     // Main-frame navigation is handled by will-navigate. Subframes may only
     // stay on the game-cat origin; they never open external destinations.
-    if (details.isMainFrame || isGameCatUrl(details.url, options.origin)) {
+    if (details.isMainFrame === true || isGameCatUrl(details.url, options.origin)) {
       return;
     }
     details.preventDefault();
     options.onDenied?.(describeDeniedTarget(details.url));
   });
-  contents.setWindowOpenHandler(({ url }) => {
+  target.setWindowOpenHandler(({ url }) => {
     handleExternal(url);
     return { action: "deny" };
   });
-  contents.on("will-attach-webview", (event) => {
+  target.on("will-attach-webview", (event) => {
     event.preventDefault();
   });
 }

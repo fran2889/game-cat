@@ -20,7 +20,8 @@ import {
 } from "./ipc.ts";
 import { attachWindowSecurity, isAllowedExternalUrl } from "./security.ts";
 import { UpdateController, type UpdateLogEvent, type UpdateProvider } from "./update-controller.ts";
-import { ElectronUpdateProvider } from "./update-electron.ts";
+import { autoUpdater } from "electron-updater";
+import { ElectronUpdateProvider, type ElectronUpdaterLike } from "./update-electron.ts";
 import {
   DisabledUpdateProvider,
   FakeUpdateProvider,
@@ -438,7 +439,9 @@ async function run(): Promise<void> {
       },
     });
   } else if (mode === "real") {
-    provider = new ElectronUpdateProvider();
+    provider = new ElectronUpdateProvider({
+      updater: autoUpdater as unknown as ElectronUpdaterLike,
+    });
   } else {
     provider = new DisabledUpdateProvider();
   }
