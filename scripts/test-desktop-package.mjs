@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertLinuxDesktopSmokeHost } from "./desktop-commands.mjs";
+import { assertLinuxDesktopSmokeHost } from "./desktop-commands.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 

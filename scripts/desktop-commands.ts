@@ -7,14 +7,30 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-function quoteWindowsCommandArg(value) {
+export interface CommandInvocation {
+  command: string;
+  args: string[];
+  windowsVerbatimArguments?: boolean;
+}
+
+export interface NpmInvocationOptions {
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
+  execPath?: string;
+  existsSync?: (path: string) => boolean;
+}
+
+function quoteWindowsCommandArg(value: string): string {
   if (/[\r\n"]/.test(value)) {
     throw new Error(`unsupported character in Windows command argument: ${JSON.stringify(value)}`);
   }
   return `"${value}"`;
 }
 
-export function resolveNpmInvocation(args, options = {}) {
+export function resolveNpmInvocation(
+  args: readonly string[],
+  options: NpmInvocationOptions = {},
+): CommandInvocation {
   const platform = options.platform ?? process.platform;
   const env = options.env ?? process.env;
   const execPath = options.execPath ?? process.execPath;
@@ -42,7 +58,11 @@ export function resolveNpmInvocation(args, options = {}) {
   };
 }
 
-export function resolveNodeGypInvocation(desktopDir, args, options = {}) {
+export function resolveNodeGypInvocation(
+  desktopDir: string,
+  args: readonly string[],
+  options: { execPath?: string } = {},
+): CommandInvocation {
   const execPath = options.execPath ?? process.execPath;
   return {
     command: execPath,
@@ -50,7 +70,7 @@ export function resolveNodeGypInvocation(desktopDir, args, options = {}) {
   };
 }
 
-export function assertLinuxDesktopSmokeHost(platform = process.platform) {
+export function assertLinuxDesktopSmokeHost(platform: NodeJS.Platform = process.platform): void {
   if (platform !== "linux") {
     throw new Error(
       `test:desktop:package verifies Linux AppImage/deb artifacts and must run on Linux; current host is ${platform}`,

@@ -4,7 +4,7 @@ import {
   assertLinuxDesktopSmokeHost,
   resolveNodeGypInvocation,
   resolveNpmInvocation,
-} from "../../scripts/desktop-commands.mjs";
+} from "../../scripts/desktop-commands.ts";
 
 describe("desktop build command resolution", () => {
   it("prefers npm's JavaScript entrypoint via Node on every platform", () => {

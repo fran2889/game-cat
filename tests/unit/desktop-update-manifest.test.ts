@@ -103,7 +103,7 @@ describe("update manifest signing (EBUM1)", () => {
       validateSignedManifestShape({
         version: "1.2.3",
         files: [{ url: "App-1.2.3.AppImage", sha512: "abc123", blockMapSize: "12" }],
-      }),
+      } as unknown as UpdateManifestInfo),
     ).toMatch(/blockMapSize/);
   });
 

@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadUpdateSigningKey } from "../desktop/src/update-manifest.ts";
-import { resolveNodeGypInvocation, resolveNpmInvocation } from "./desktop-commands.mjs";
+import { resolveNodeGypInvocation, resolveNpmInvocation } from "./desktop-commands.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
