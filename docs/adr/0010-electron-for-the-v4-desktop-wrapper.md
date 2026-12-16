@@ -36,15 +36,19 @@ Use **Electron** for the v4 desktop wrapper.
   for the server to start before loading the URL in a sandboxed `BrowserWindow`; on quit it asks the
   server process to `close()` and waits for that to finish before exiting.
 - **Keep the renderer restricted.** The window keeps `contextIsolation: true`, `sandbox: true`, and
-  `nodeIntegration: false`, with a minimal preload surface. The renderer has no filesystem or Node
-  access; it talks to the server over the same loopback API as the browser build. Steam file reads
-  and SQLite stay in the server process. Navigation and new-window requests are intercepted in the
-  main process: only the documented HTTPS links and `steam://rungameid/<appId>` are passed to
-  `shell.openExternal`; everything else is denied. Launch remains the existing best-effort Steam
-  protocol handoff and never writes Steam files.
+  `nodeIntegration: false`, and ships no preload script: the minimal renderer surface has no
+  Electron API at all. The renderer has no filesystem or Node access; it talks to the server over
+  the same loopback API as the browser build. Steam file reads and SQLite stay in the server
+  process. Navigation and new-window requests are intercepted in the main process: only the
+  documented HTTPS links and `steam://rungameid/<appId>` are passed to `shell.openExternal`;
+  everything else is denied. Launch remains the existing best-effort Steam protocol handoff and
+  never writes Steam files.
 - **Preserve the v1 contract.** The wrapper passes a v1 data directory, not Electron's
   `app.getPath("userData")` path, so the CLI, browser build, and desktop build share the same
-  `game-cat.sqlite`, `config.json`, backups, and logs. It uses the per-data-directory lock as the
+  `game-cat.sqlite`, `config.json`, backups, and logs. Wrapper-only profile state uses
+  `<appData>/game-cat-desktop`, keeping Electron's userData distinct from the v1 data directory
+  default on every platform (including macOS, where both would otherwise be
+  `~/Library/Application Support/game-cat`). It uses the per-data-directory lock as the
   single-instance authority and surfaces `ALREADY_RUNNING` with the owning PID; separate data
   directories may still run concurrently on different ports. It keeps loopback binding,
   `openBrowser: false`, structured startup errors, log redaction, and the "never write inside the
@@ -99,9 +103,9 @@ Use **Electron** for the v4 desktop wrapper.
   beside the runtime. This is the main cost of the choice; game-cat is a local desktop tool, not a
   bandwidth-sensitive download.
 - **Application migration is small.** The server, client, schema, API, and contract tests are
-  reused. The new code is an Electron main/preload/utility entry, window and external-link handling,
-  packaging configuration, an optional OS-keychain `SecretStore`, and desktop smoke coverage. The
-  existing Chromium Playwright/axe suite still exercises the renderer.
+  reused. The new code is an Electron main and utility entry (no preload), window and external-link
+  handling, packaging configuration, an optional OS-keychain `SecretStore`, and desktop smoke
+  coverage. The existing Chromium Playwright/axe suite still exercises the renderer.
 - **Release engineering is the real v4 work.** Per-platform signed installers, macOS notarization,
   Windows Authenticode, Linux packaging, update feeds, and a rebuilt `better-sqlite3` binary for each
   Electron ABI are release gates. The native-addon work extends the existing

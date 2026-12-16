@@ -1,5 +1,10 @@
 # v4 desktop release checklist
 
+This note is the canonical owner for desktop release environment variables, signing/notarization,
+update feed/manifest signing and publishing, and platform verification status. Desktop layout,
+build/test commands, runtime update/profile behavior, and test-only seams are canonical in
+[desktop/README.md](../../desktop/README.md).
+
 This note records the build, signing, notarization, update feed, and install checks for the v4
 Electron desktop installers described in issues
 [#117](https://github.com/fran2889/game-cat/issues/117),
@@ -118,10 +123,19 @@ provided; local/CI builds without that key embed `updateManifestSigned: false` a
 | `ELECTRON_BUILDER_UPDATE_SIGN_KEY`      | signed update metadata | Base64-encoded Ed25519 PKCS#8 private key PEM; takes precedence over the file variable                                                 |
 | `ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE` | signed update metadata | Path to the Ed25519 PKCS#8 private key PEM (relative paths resolve from the repository root)                                           |
 
-The pinned electron-builder `26.18.0` predates its built-in `updateManifest` signing option. The
-packaging script therefore signs each generated `latest*.yml` manifest after electron-builder exits
-using the same EBUM1 canonicalization/signature format and the same environment variables as
-electron-builder's signed update manifests, embeds the derived public key in the app resources and
+`GAME_CAT_UPDATE_FEED_URL` is HTTPS-only with no embedded credentials; packaging rejects plaintext
+HTTP or malformed URLs, and the runtime rejects a non-HTTPS or missing `app-update.yml` feed with
+`ERR_UPDATER_FEED_URL_INVALID` before making any request. Manifest artifact URLs must be relative or
+HTTPS; plaintext HTTP manifest URLs fail signed-manifest shape validation.
+
+**EBUM1 compatibility seam:** the pinned `electron-builder` `26.18.0` / `electron-updater` `6.8.11`
+toolchain was checked against the installed packages and predates native `updateManifest` signing.
+The packaging script therefore signs each generated `latest*.yml` manifest after electron-builder
+exits using the EBUM1 canonicalization/signature format with the same
+`ELECTRON_BUILDER_UPDATE_SIGN_KEY(_FILE)` environment variables electron-builder uses for signed
+update manifests. The implementation uses Node `node:crypto` Ed25519 signing/verification (no
+hand-rolled cryptography) as an explicit compatibility seam; remove it when the pinned toolchain
+gains native manifest signing. The packager embeds the derived public key in the app resources and
 `app-update.yml`, and verifies its own signature before declaring success. The runtime verifies the
 manifest signature before any download and refuses missing/invalid signatures fail-closed
 (`ERR_UPDATER_MANIFEST_NOT_SIGNED` / `ERR_UPDATER_MANIFEST_SIGNATURE_INVALID`). For signed
@@ -195,26 +209,31 @@ payload and resources:
 - macOS and Windows installers install the app payload only; they do not delete or move the v1 data
   directory (`~/Library/Application Support/game-cat` on macOS, `%LOCALAPPDATA%\game-cat` on
   Windows, `~/.local/share/game-cat` on Linux unless `GAME_CAT_DATA_DIR` or `--data-dir` overrides
-  it). The NSIS config explicitly sets `deleteAppDataOnUninstall: false`.
+  it). The wrapper profile/preferences use `<appData>/game-cat-desktop`
+  (`~/Library/Application Support/game-cat-desktop` on macOS, `%APPDATA%\game-cat-desktop` on
+  Windows, `$XDG_CONFIG_HOME/game-cat-desktop` or `~/.config/game-cat-desktop` on Linux), never the
+  v1 data directory. The NSIS config explicitly sets `deleteAppDataOnUninstall: false`.
 
 ## Verification status
 
-| Platform | Check                                                                                                                                                                                                                                                                    | Status        | Evidence / gap                                                                                                                               |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Linux    | Config and unit tests for signed/unsigned naming branches, CLI selection, update feed/signing config, notice and payload config                                                                                                                                          | VERIFIED HERE | `npx vitest run tests/integration/packaging.test.ts` in the ticket worktree                                                                  |
-| Linux    | Update policy/preferences/manifest/controller/provider unit tests and fake-provider Electron E2E (disabled mode, no-library-data request descriptors, Later/Restart, graceful shutdown order, offline safe failure, unsigned/unverified refusal, preference persistence) | VERIFIED HERE | `npx vitest run tests/unit/desktop-update-*.test.ts` and desktop Playwright update suite in the ticket worktree on 2026-12-16                |
-| Linux    | Update manifest release CLI signs and verifies `latest*.yml` with Ed25519 and rejects unsigned/tampered manifests                                                                                                                                                        | VERIFIED HERE | `npx vitest run tests/integration/desktop-update-manifests.test.ts` in the ticket worktree                                                   |
-| Linux    | Signed-manifest packaging with a temporary Ed25519 key, custom `GAME_CAT_UPDATE_FEED_URL`, embedded `updateManifestPublicKey`, signed `latest-linux.yml`, and packaged smoke (local artifacts still labeled `unsigned` per #122)                                         | VERIFIED HERE | 2026-12-16 local Linux x64 package + verify run with temporary key; signed manifest verified via `scripts/sign-update-manifest.mjs --verify` |
-| Linux    | `npm run test:desktop:package` (unsigned AppImage/deb/linux-unpacked build, packaged smoke, migrations, `/api/status`, notices, version/schema, update disabled/no feed, uninstall data isolation)                                                                       | VERIFIED HERE | 2026-12-16 local Linux x64 run under Node 24: passed; version 0.1.0, schema 2, HLTB 41,467 rows, unsigned AppImage/deb names                 |
-| Linux    | Existing CLI package smoke (`npm run test:package`) and CI checks (`npm run check`, `npm test`)                                                                                                                                                                          | VERIFIED HERE | 2026-12-16 local Linux x64 run under Node 24: check passed, 69 test files / 1,000 tests passed, package smoke passed                         |
-| macOS    | Unsigned DMG + zip build and filename labeling                                                                                                                                                                                                                           | PENDING       | Requires a macOS host; not run here                                                                                                          |
-| macOS    | Developer ID signing, hardened runtime, entitlements, notarization, Gatekeeper launch                                                                                                                                                                                    | PENDING       | Requires macOS host, Developer ID certificate, and notarization credentials; not run here                                                    |
-| macOS    | DMG mount/install, zip extraction, fresh + existing v1 data directory launch, version/schema, notices, uninstall data isolation                                                                                                                                          | PENDING       | Requires a macOS host; not run here                                                                                                          |
-| macOS    | Signed update feed packaging, `latest-mac.yml` manifest signature, Squirrel code-signature verification, Later/Restart install flow and manual feed payload check                                                                                                        | PENDING       | Requires macOS host, Developer ID/notarization credentials, and a hosted HTTPS feed; not run here                                            |
-| Windows  | Unsigned NSIS build and filename labeling                                                                                                                                                                                                                                | PENDING       | Requires a Windows host; not run here                                                                                                        |
-| Windows  | Authenticode signature and publisher verification (`Get-AuthenticodeSignature`, `signtool verify`)                                                                                                                                                                       | PENDING       | Requires Windows host and signing certificate; not run here                                                                                  |
-| Windows  | NSIS install, launch with fresh + existing v1 data directory, version/schema, notices, uninstall data isolation                                                                                                                                                          | PENDING       | Requires a Windows host; not run here                                                                                                        |
-| Windows  | Signed update feed packaging, `latest.yml` manifest signature, NSIS publisher/`verifyUpdateCodeSignature` update verification, Later/Restart install flow and manual feed payload check                                                                                  | PENDING       | Requires Windows host, Authenticode certificate/publisher, and a hosted HTTPS feed; not run here                                             |
+| Platform | Check                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Status        | Evidence / gap                                                                                                                                                                  |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux    | Config and unit tests for signed/unsigned naming branches, CLI selection, update feed/signing config, notice and payload config                                                                                                                                                                                                                                                                                                                                       | VERIFIED HERE | `npx vitest run tests/integration/packaging.test.ts` in the ticket worktree                                                                                                     |
+| Linux    | Update policy/preferences/manifest/controller/provider/verifier unit tests, loopback test-feed integration of the production `ElectronUpdateProvider` (signed manifest fetch/verify, artifact download SHA-512 refusal, tampered-manifest refusal, no-library-data requests), HTTPS feed rejection, and fake-provider Electron E2E (disabled mode, Later/Restart, graceful shutdown order, offline safe failure, unsigned/unverified refusal, preference persistence) | VERIFIED HERE | `npx vitest run tests/unit/desktop-update-*.test.ts tests/integration/desktop-update-provider.test.ts` and desktop Playwright update suite in the ticket worktree on 2026-12-16 |
+| Linux    | Desktop E2E onboarding completion offline in the Electron window (Library/status verified) and axe/keyboard/focus accessibility checks in the Electron window                                                                                                                                                                                                                                                                                                         | VERIFIED HERE | `npm run test:desktop` (25 tests passed, including `tests/desktop/onboarding-accessibility.spec.ts`) in the ticket worktree on 2026-12-16                                       |
+| Linux    | Wrapper profile path separation from the v1 data directory on Linux/macOS/Windows and distinct Electron userData in desktop E2E                                                                                                                                                                                                                                                                                                                                       | VERIFIED HERE | `tests/unit/desktop-profile.test.ts` and desktop lifecycle/preference Playwright assertions in the ticket worktree on 2026-12-16                                                |
+| Linux    | Update manifest release CLI signs and verifies `latest*.yml` with Ed25519 and rejects unsigned/tampered manifests                                                                                                                                                                                                                                                                                                                                                     | VERIFIED HERE | `npx vitest run tests/integration/desktop-update-manifests.test.ts` in the ticket worktree                                                                                      |
+| Linux    | Signed-manifest packaging with a temporary Ed25519 key, custom `GAME_CAT_UPDATE_FEED_URL`, embedded `updateManifestPublicKey`, signed `latest-linux.yml`, and packaged smoke (local artifacts still labeled `unsigned` per #122)                                                                                                                                                                                                                                      | VERIFIED HERE | 2026-12-16 local Linux x64 package + verify run with temporary key; signed manifest verified via `scripts/sign-update-manifest.mjs --verify`                                    |
+| Linux    | `npm run test:desktop:package` (unsigned AppImage/deb/linux-unpacked build, packaged smoke, migrations, `/api/status`, notices, version/schema, update disabled/no feed, uninstall data isolation)                                                                                                                                                                                                                                                                    | VERIFIED HERE | 2026-12-16 local Linux x64 run under Node 24: passed; version 0.1.0, schema 2, HLTB 41,467 rows, unsigned AppImage/deb names                                                    |
+| Linux    | Existing CLI package smoke (`npm run test:package`), browser E2E/axe/keyboard (`npm run test:e2e`), and repository checks (`npm run check`, `npm test`)                                                                                                                                                                                                                                                                                                               | VERIFIED HERE | 2026-12-16 local Linux x64 run under Node 24: check passed, 73 test files / 1,021 tests passed, browser E2E 142 tests passed, package smoke passed                              |
+| macOS    | Unsigned DMG + zip build and filename labeling                                                                                                                                                                                                                                                                                                                                                                                                                        | PENDING       | Requires a macOS host; not run here                                                                                                                                             |
+| macOS    | Developer ID signing, hardened runtime, entitlements, notarization, Gatekeeper launch                                                                                                                                                                                                                                                                                                                                                                                 | PENDING       | Requires macOS host, Developer ID certificate, and notarization credentials; not run here                                                                                       |
+| macOS    | DMG mount/install, zip extraction, fresh + existing v1 data directory launch, version/schema, notices, uninstall data isolation                                                                                                                                                                                                                                                                                                                                       | PENDING       | Requires a macOS host; not run here                                                                                                                                             |
+| macOS    | Signed update feed packaging, `latest-mac.yml` manifest signature, Squirrel code-signature verification, Later/Restart install flow and manual feed payload check                                                                                                                                                                                                                                                                                                     | PENDING       | Requires macOS host, Developer ID/notarization credentials, and a hosted HTTPS feed; not run here                                                                               |
+| Windows  | Unsigned NSIS build and filename labeling                                                                                                                                                                                                                                                                                                                                                                                                                             | PENDING       | Requires a Windows host; not run here                                                                                                                                           |
+| Windows  | Authenticode signature and publisher verification (`Get-AuthenticodeSignature`, `signtool verify`)                                                                                                                                                                                                                                                                                                                                                                    | PENDING       | Requires Windows host and signing certificate; not run here                                                                                                                     |
+| Windows  | NSIS install, launch with fresh + existing v1 data directory, version/schema, notices, uninstall data isolation                                                                                                                                                                                                                                                                                                                                                       | PENDING       | Requires a Windows host; not run here                                                                                                                                           |
+| Windows  | Signed update feed packaging, `latest.yml` manifest signature, NSIS publisher/`verifyUpdateCodeSignature` update verification, Later/Restart install flow and manual feed payload check                                                                                                                                                                                                                                                                               | PENDING       | Requires Windows host, Authenticode certificate/publisher, and a hosted HTTPS feed; not run here                                                                                |
 
 ## macOS release checks (PENDING — not run here)
 
@@ -244,10 +263,12 @@ Run on a macOS host with the signing/notarization environment above for each sup
    verify the prompt after download. Confirm `Later` keeps the current app/server running and quit
    does not install; confirm `Restart now` shuts down the server and relaunches into N. Confirm an
    unsigned/tampered manifest is refused (`ERR_UPDATER_MANIFEST_NOT_SIGNED` /
-   `ERR_UPDATER_MANIFEST_SIGNATURE_INVALID`) and an unsigned update archive fails Squirrel
-   code-signature verification. Confirm the feed access log shows only generic GETs/downloads with no
-   Library/Steam Account/API key data, offline failures log safely, and the Preferences toggle
-   persists in Electron userData without changing the game-cat data directory `config.json`.
+   `ERR_UPDATER_MANIFEST_SIGNATURE_INVALID`) and an unsigned/tampered downloaded archive fails the
+   pre-prompt macOS `codesign` verification with `ERR_UPDATER_ARTIFACT_SIGNATURE_UNVERIFIED` (and
+   also fails Squirrel code-signature verification if invoked directly). Confirm the feed access log
+   shows only generic GETs/downloads with no Library/Steam Account/API key data, offline failures log
+   safely, and the Preferences toggle persists in `~/Library/Application Support/game-cat-desktop`
+   without changing the game-cat data directory `config.json`.
 
 ## Windows release checks (PENDING — not run here)
 
@@ -275,11 +296,13 @@ Run on a Windows x64 host with the signing environment above:
    verify the prompt after download. Confirm `Later` keeps the current app/server running and quit
    does not install; confirm `Restart now` shuts down the server and relaunches into N. Confirm
    `app-update.yml` contains the expected `publisherName` and `updateManifestPublicKey`, that an
-   update signed by a different publisher fails verification (`ERR_UPDATER_INVALID_SIGNATURE`), and
-   that an unsigned/tampered manifest is refused (`ERR_UPDATER_MANIFEST_NOT_SIGNED` /
-   `ERR_UPDATER_MANIFEST_SIGNATURE_INVALID`). Confirm the feed log shows only generic GETs/downloads
-   with no Library/Steam Account/API key data, offline failures log safely, and the Preferences
-   toggle persists in Electron userData without changing the game-cat data directory `config.json`.
+   update signed by a different publisher fails verification (`ERR_UPDATER_INVALID_SIGNATURE`), that
+   a download without observed Authenticode verification is refused with
+   `ERR_UPDATER_ARTIFACT_SIGNATURE_UNVERIFIED`, and that an unsigned/tampered manifest is refused
+   (`ERR_UPDATER_MANIFEST_NOT_SIGNED` / `ERR_UPDATER_MANIFEST_SIGNATURE_INVALID`). Confirm the feed
+   log shows only generic GETs/downloads with no Library/Steam Account/API key data, offline
+   failures log safely, and the Preferences toggle persists in
+   `%APPDATA%\game-cat-desktop` without changing the game-cat data directory `config.json`.
 
 ## Linux release checks
 
@@ -292,12 +315,16 @@ The Linux automated path is covered by:
   isolation.
 - `npm run test:package` — the unchanged root CLI tarball install smoke test.
 - `npm run check` and `npm test` — repository checks and unit/integration/contract tests, including
-  desktop update policy/preferences/controller/manifest/provider tests and update-manifest CLI
-  signing/verification tests.
-- `npm run test:desktop` — Playwright Electron E2E including the fake-provider update suite
+  desktop update policy/preferences/controller/manifest/provider/verifier tests, the loopback
+  test-feed integration suite for the production `ElectronUpdateProvider` (signed manifest
+  fetch/signature verification, artifact download/SHA-512 refusal, tampered-manifest refusal, HTTPS
+  feed rejection), wrapper profile path-separation tests, and update-manifest CLI signing/verification
+  tests.
+- `npm run test:desktop` — Playwright Electron E2E including onboarding completion offline in the
+  desktop window, axe/keyboard/focus accessibility checks, and the fake-provider update suite
   (disabled mode, no-library-data GET descriptors, Later and Restart flows, graceful server shutdown
-  before quit-and-install, offline safe failure, unsigned/tampered refusal, and userData preference
-  persistence without touching `config.json`).
+  before quit-and-install, offline safe failure, unsigned/tampered refusal, and wrapper profile
+  preference persistence without touching `config.json`).
 - `npm run test:desktop:package` — the packaged Linux smoke also launches with
   `GAME_CAT_DESKTOP_TEST_DISABLE_UPDATE=1`, asserts the embedded `update-policy.json` and
   `app-update.yml` feed URL, unsigned local metadata, and that no update check/network happens.
@@ -316,9 +343,12 @@ and feed access logs containing only generic GET/download traffic with no Librar
 Auto-update runtime behavior, consent, fail-closed manifest/artifact verification, wrapper-only
 preferences, and release-feed signing/publishing tooling are implemented in
 [#123](https://github.com/fran2889/game-cat/issues/123). Local Linux verification covers the update
-policy/preferences/manifest/controller/provider tests, fake-provider Electron E2E, update-manifest
-release CLI, and packaged-app smoke with updates disabled/no network. Actual hosted-feed update
+policy/preferences/manifest/controller/provider/verifier tests, the loopback test-feed integration
+suite for the production `ElectronUpdateProvider`, fake-provider Electron E2E, update-manifest
+release CLI, and packaged-app smoke with updates disabled/no network. The loopback suite injects the
+provider's test feed/transport seam (local HTTP loopback server serving a signed manifest and
+artifact) rather than contacting a hosted feed; actual hosted HTTPS-feed update
 downloads/installations on Linux, macOS, and Windows still require real release artifacts and hosted
-HTTPS feed access on matching platforms; the macOS and Windows manual platform rows above are
+HTTPS feed access on matching platforms. The macOS and Windows manual platform rows above are
 explicitly **PENDING** and must be recorded with evidence before presenting a release as
 update-verified.

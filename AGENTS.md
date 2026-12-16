@@ -19,8 +19,9 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   `npm run typecheck:desktop`, `npm run test:desktop`, `npm run test:desktop:package`, and
   `node scripts/package-desktop.mjs --platform linux|mac|win --target ... --arch x64|arm64`. Use
   `GAME_CAT_DATA_DIR` to keep development data out of the OS data directory. Root `package.json`
-  dependencies/devDependencies stay free of Electron and desktop tooling; test-only desktop seams are
-  documented in README's Desktop shell section.
+  dependencies/devDependencies stay free of Electron and desktop tooling; desktop release/update
+  details and test seams live in [desktop/README.md](desktop/README.md) and
+  [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md).
 - Contract fixtures: response shapes live once in `src/shared/http-schemas.ts`. The contract suite
   validates `tests/contract/golden.json`, captured from the live HTTP boundary with
   `npm run contract:golden`; recapture deliberately when a response changes, never to make a
@@ -42,13 +43,11 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   performance in the nightly/manual workflow.
 - Release evidence: [docs/release/v1-checklist.md](docs/release/v1-checklist.md) records the Linux
   results and the macOS/Windows and real-Steam gaps. [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md)
-  records desktop build/signing/notarization/install checks, update feed/manifest signing and
-  publishing/manual verification steps, and pending macOS/Windows gaps; unsigned local/CI artifacts
-  are labeled `unsigned` and are not release deliverables. Desktop updates use a generic feed
-  (`GAME_CAT_UPDATE_FEED_URL`), Ed25519 EBUM1 manifest signing
-  (`ELECTRON_BUILDER_UPDATE_SIGN_KEY(_FILE)`), fail-closed runtime verification, consent before
-  restart, and wrapper-only preferences in Electron userData; test-only update seams are documented
-  in README/desktop README.
+  is canonical for desktop build/signing/notarization/install checks, update feed/manifest
+  signing/publishing/manual verification steps, and pending macOS/Windows gaps; unsigned local/CI
+  artifacts are labeled `unsigned` and are not release deliverables. Desktop layout, runtime update
+  and profile behavior, and test-only seams are canonical in
+  [desktop/README.md](desktop/README.md).
 - ADRs: [docs/adr/](docs/adr/).
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md) is canonical.
 - Research notes: `git show research/<slug>:docs/research/<slug>.md`; stable summaries in issues #2, #5, and #14.
