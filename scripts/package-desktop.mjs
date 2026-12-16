@@ -16,10 +16,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
 const artifactsDir = join(desktopDir, "build", "artifacts");
 const requireDesktop = createRequire(join(desktopDir, "package.json"));
-// Electron's package downloads its binary lazily on first require. Packaging
-// needs the Electron license files next to that binary even when no test has
-// launched Electron yet, so resolve it explicitly before electron-builder runs.
-requireDesktop("electron");
 const { createDesktopConfig, parsePackageArgs, resolveUpdateManifestSigning, PLATFORM_LABELS } =
   requireDesktop(join(desktopDir, "build-config.cjs"));
 
@@ -65,6 +61,10 @@ run("desktop build", process.execPath, [
 ]);
 rmSync(artifactsDir, { recursive: true, force: true });
 
+// Electron's package downloads its binary lazily on first require. Packaging
+// needs the Electron license files next to that binary even when no test has
+// launched Electron yet, so resolve it explicitly before electron-builder runs.
+requireDesktop("electron");
 const { build, Platform, Arch } = requireDesktop("electron-builder");
 const platformApi = {
   linux: Platform.LINUX,
