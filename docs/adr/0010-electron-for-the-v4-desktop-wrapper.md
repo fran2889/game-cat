@@ -89,9 +89,9 @@ Use **Electron** for the v4 desktop wrapper.
   Electron has the stronger process-isolation model (`utilityProcess`), security guidance, and
   packaging/signing/update ecosystem for the same architecture.
 - **Keep the browser-only app or install it as a PWA (rejected for v4).** Neither supervises the
-  server, provides an OS-keychain secret store, ships a native installer with code signing and
-  updates, or replaces the terminal-dependent lifecycle. The v1 CLI/browser install remains supported
-  alongside the desktop build; it is not the desktop wrapper.
+  server, provides an OS-keychain secret store, ships a native installer with updates, or replaces the
+  terminal-dependent lifecycle. The v1 CLI/browser install remains supported alongside the desktop
+  build; it is not the desktop wrapper.
 - **Electron with the server in the main process instead of a utility process (considered, not
   chosen).** It is simpler, but synchronous SQLite and scan work would block the window's main
   process. `utilityProcess` is built into Electron and keeps the server's existing process boundary.
