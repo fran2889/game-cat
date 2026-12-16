@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   evaluateUpdateDownload,
   evaluateUpdateDownloaded,
-  hasWindowsPublisherName,
   parseEmbeddedUpdatePolicy,
   resolveUpdateMode,
   sanitizeUpdateErrorMessage,
@@ -186,11 +185,11 @@ describe("embedded update policy parsing", () => {
         schemaVersion: 1,
         updateManifestSigned: true,
         updateManifestPublicKey: "-----BEGIN PUBLIC KEY-----\nkey\n-----END PUBLIC KEY-----",
-        platformVerification: "linux-signed-manifest-sha512",
+        platformVerification: "signed-manifest-sha512",
       }),
     ).toMatchObject({
       updateManifestSigned: true,
-      platformVerification: "linux-signed-manifest-sha512",
+      platformVerification: "signed-manifest-sha512",
     });
     expect(parseEmbeddedUpdatePolicy({})).toBeNull();
     expect(parseEmbeddedUpdatePolicy({ schemaVersion: 2 })).toBeNull();
@@ -202,15 +201,22 @@ describe("embedded update policy parsing", () => {
         platformVerification: "made-up",
       }),
     ).toBeNull();
-  });
-
-  it("detects a Windows publisher name in app-update.yml", () => {
-    expect(hasWindowsPublisherName("provider: generic\npublisherName: CN=Example\n")).toBe(true);
-    expect(hasWindowsPublisherName("provider: generic\npublisherName: [CN=Example]\n")).toBe(true);
-    expect(hasWindowsPublisherName("provider: generic\npublisherName:\n  - CN=Example\n")).toBe(
-      true,
-    );
-    expect(hasWindowsPublisherName("provider: generic\nurl: https://example.test\n")).toBe(false);
+    expect(
+      parseEmbeddedUpdatePolicy({
+        schemaVersion: 1,
+        updateManifestSigned: true,
+        updateManifestPublicKey: null,
+        platformVerification: "windows-authenticode",
+      }),
+    ).toBeNull();
+    expect(
+      parseEmbeddedUpdatePolicy({
+        schemaVersion: 1,
+        updateManifestSigned: true,
+        updateManifestPublicKey: null,
+        platformVerification: "macos-code-signature",
+      }),
+    ).toBeNull();
   });
 });
 

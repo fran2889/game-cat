@@ -183,7 +183,7 @@ function setupScenario(feed: LoopbackFeed, manifest: UpdateManifestInfo, publicK
       schemaVersion: 1,
       updateManifestSigned: true,
       updateManifestPublicKey: publicKey,
-      platformVerification: "linux-signed-manifest-sha512",
+      platformVerification: "signed-manifest-sha512",
     }),
     { mode: 0o600 },
   );
@@ -195,7 +195,6 @@ function setupScenario(feed: LoopbackFeed, manifest: UpdateManifestInfo, publicK
   const provider = new ElectronUpdateProvider({
     policyPath,
     appUpdateConfigPath: configPath,
-    platform: "linux",
     updater: updater as never,
   });
   const logs: UpdateLogEvent[] = [];

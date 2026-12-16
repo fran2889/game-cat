@@ -53,8 +53,6 @@ class FakeElectronUpdater {
   checkError: unknown = null;
   downloadError: unknown = null;
   downloadResult: string[] = [];
-  verifyOnDownload = false;
-  verifyCalls: Array<{ publishers: string[]; file: string }> = [];
   private listeners = new Map<string, Array<(...args: unknown[]) => void>>();
 
   computeFinalHeaders(headers: Record<string, unknown>): Record<string, unknown> {
@@ -63,11 +61,6 @@ class FakeElectronUpdater {
 
   async getOrCreateStagingUserId(): Promise<string> {
     return "original-staging-id";
-  }
-
-  async verifyUpdateCodeSignature(publishers: string[], file: string): Promise<string | null> {
-    this.verifyCalls.push({ publishers, file });
-    return null;
   }
 
   on(event: string, listener: (...args: unknown[]) => void): this {
@@ -97,12 +90,6 @@ class FakeElectronUpdater {
     if (this.downloadError !== null) {
       this.emit("error", this.downloadError);
       throw this.downloadError;
-    }
-    if (this.verifyOnDownload) {
-      await this.verifyUpdateCodeSignature(
-        ["CN=Example Publisher"],
-        this.downloadResult[0] ?? "/tmp/update.exe",
-      );
     }
     return this.downloadResult;
   }
@@ -184,7 +171,6 @@ describe("electron-updater production adapter", () => {
     new ElectronUpdateProvider({
       policyPath,
       appUpdateConfigPath: join(dir, "app-update.yml"),
-      platform: "linux",
       updater: updater as never,
     });
     expect(updater.autoDownload).toBe(false);
@@ -216,7 +202,6 @@ describe("electron-updater production adapter", () => {
     new ElectronUpdateProvider({
       policyPath,
       appUpdateConfigPath: join(dir, "app-update.yml"),
-      platform: "linux",
       updater: updater as never,
     });
     expect(updater.autoInstallEvent).toBe("manual");
@@ -233,7 +218,6 @@ describe("electron-updater production adapter", () => {
     const provider = new ElectronUpdateProvider({
       policyPath,
       appUpdateConfigPath: join(dir, "app-update.yml"),
-      platform: "linux",
       updater: updater as never,
     });
     const events: UpdateProviderEvent[] = [];
@@ -251,7 +235,7 @@ describe("electron-updater production adapter", () => {
     const policyPath = writePolicy(dir, {
       updateManifestSigned: true,
       updateManifestPublicKey: keys.publicKey,
-      platformVerification: "linux-signed-manifest-sha512",
+      platformVerification: "signed-manifest-sha512",
     });
     const updater = new FakeElectronUpdater();
     updater.checkResult = {
@@ -261,7 +245,6 @@ describe("electron-updater production adapter", () => {
     const provider = new ElectronUpdateProvider({
       policyPath,
       appUpdateConfigPath: writeAppConfig(dir, { url: "http://127.0.0.1:8080/game-cat" }),
-      platform: "linux",
       updater: updater as never,
     });
     const events: UpdateProviderEvent[] = [];
@@ -279,7 +262,7 @@ describe("electron-updater production adapter", () => {
     const policyPath = writePolicy(dir, {
       updateManifestSigned: true,
       updateManifestPublicKey: keys.publicKey,
-      platformVerification: "linux-signed-manifest-sha512",
+      platformVerification: "signed-manifest-sha512",
     });
     const artifactName = "game-cat-2.0.0.AppImage";
     const artifactPath = join(dir, artifactName);
@@ -295,7 +278,6 @@ describe("electron-updater production adapter", () => {
     const provider = new ElectronUpdateProvider({
       policyPath,
       appUpdateConfigPath: writeAppConfig(dir),
-      platform: "linux",
       updater: updater as never,
     });
     const events: UpdateProviderEvent[] = [];
@@ -329,7 +311,7 @@ describe("electron-updater production adapter", () => {
     const policyPath = writePolicy(dir, {
       updateManifestSigned: true,
       updateManifestPublicKey: keys.publicKey,
-      platformVerification: "linux-signed-manifest-sha512",
+      platformVerification: "signed-manifest-sha512",
     });
     const artifactName = "game-cat-2.0.0.AppImage";
     const artifactPath = join(dir, artifactName);
@@ -343,7 +325,6 @@ describe("electron-updater production adapter", () => {
     const provider = new ElectronUpdateProvider({
       policyPath,
       appUpdateConfigPath: writeAppConfig(dir),
-      platform: "linux",
       updater: updater as never,
     });
     const events: UpdateProviderEvent[] = [];
@@ -362,7 +343,7 @@ describe("electron-updater production adapter", () => {
     const policyPath = writePolicy(dir, {
       updateManifestSigned: true,
       updateManifestPublicKey: keys.publicKey,
-      platformVerification: "linux-signed-manifest-sha512",
+      platformVerification: "signed-manifest-sha512",
     });
     const artifactVerification: UpdateArtifactVerification = {
       isAvailable: () => false,
@@ -376,7 +357,6 @@ describe("electron-updater production adapter", () => {
     const provider = new ElectronUpdateProvider({
       policyPath,
       appUpdateConfigPath: writeAppConfig(dir),
-      platform: "linux",
       updater: updater as never,
       artifactVerification,
     });
@@ -397,7 +377,7 @@ describe("electron-updater production adapter", () => {
     const policyPath = writePolicy(dir, {
       updateManifestSigned: true,
       updateManifestPublicKey: keys.publicKey,
-      platformVerification: "linux-signed-manifest-sha512",
+      platformVerification: "signed-manifest-sha512",
     });
     const appConfigPath = writeAppConfig(dir);
     const updater = new FakeElectronUpdater();
@@ -409,7 +389,6 @@ describe("electron-updater production adapter", () => {
     const provider = new ElectronUpdateProvider({
       policyPath,
       appUpdateConfigPath: appConfigPath,
-      platform: "linux",
       updater: updater as never,
     });
     const events: UpdateProviderEvent[] = [];
@@ -430,102 +409,11 @@ describe("electron-updater production adapter", () => {
     const offlineProvider = new ElectronUpdateProvider({
       policyPath,
       appUpdateConfigPath: appConfigPath,
-      platform: "linux",
       updater: offlineUpdater as never,
     });
     const offlineEvents: UpdateProviderEvent[] = [];
     offlineProvider.onEvent((event) => offlineEvents.push(event));
     await offlineProvider.checkForUpdates({ automatic: true });
     expect(offlineEvents).toEqual([{ type: "error", code: "ENOTFOUND", message: "offline" }]);
-  });
-
-  it("requires a Windows publisher and observed Authenticode verification", async () => {
-    const dir = tempDir();
-    const keys = makeKeyPair();
-    const policyPath = writePolicy(dir, {
-      updateManifestSigned: true,
-      updateManifestPublicKey: keys.publicKey,
-      platformVerification: "windows-authenticode",
-    });
-    const configPath = join(dir, "app-update.yml");
-    writeAppConfig(dir, { fileName: "app-update.yml" });
-    const updater = new FakeElectronUpdater();
-    updater.checkResult = {
-      isUpdateAvailable: true,
-      updateInfo: signedManifest(keys, { artifactName: "game-cat-2.0.0-win-x64.exe" }),
-    };
-    const provider = new ElectronUpdateProvider({
-      policyPath,
-      appUpdateConfigPath: configPath,
-      platform: "win32",
-      updater: updater as never,
-    });
-    const events: UpdateProviderEvent[] = [];
-    provider.onEvent((event) => events.push(event));
-    await provider.checkForUpdates({ automatic: true });
-    expect(events).toEqual([
-      expect.objectContaining({
-        type: "update-available",
-        platformVerificationAvailable: false,
-      }),
-    ]);
-
-    writeAppConfig(dir, {
-      fileName: "app-update.yml",
-      publisherName: "CN=Example Publisher",
-    });
-    const unverifiedUpdater = new FakeElectronUpdater();
-    unverifiedUpdater.checkResult = {
-      isUpdateAvailable: true,
-      updateInfo: signedManifest(keys, { artifactName: "game-cat-2.0.0-win-x64.exe" }),
-    };
-    unverifiedUpdater.downloadResult = [join(dir, "game-cat-2.0.0-win-x64.exe")];
-    const unverifiedProvider = new ElectronUpdateProvider({
-      policyPath,
-      appUpdateConfigPath: configPath,
-      platform: "win32",
-      updater: unverifiedUpdater as never,
-    });
-    const unverifiedEvents: UpdateProviderEvent[] = [];
-    unverifiedProvider.onEvent((event) => unverifiedEvents.push(event));
-    await unverifiedProvider.checkForUpdates({ automatic: true });
-    expect(unverifiedEvents[0]).toEqual(
-      expect.objectContaining({
-        type: "update-available",
-        platformVerificationAvailable: true,
-      }),
-    );
-    await unverifiedProvider.downloadUpdate();
-    expect(unverifiedEvents[1]).toEqual(
-      expect.objectContaining({
-        type: "update-downloaded",
-        artifactSignatureVerified: false,
-      }),
-    );
-
-    const verifiedUpdater = new FakeElectronUpdater();
-    verifiedUpdater.checkResult = {
-      isUpdateAvailable: true,
-      updateInfo: signedManifest(keys, { artifactName: "game-cat-2.0.0-win-x64.exe" }),
-    };
-    verifiedUpdater.downloadResult = [join(dir, "game-cat-2.0.0-win-x64.exe")];
-    verifiedUpdater.verifyOnDownload = true;
-    const verifiedProvider = new ElectronUpdateProvider({
-      policyPath,
-      appUpdateConfigPath: configPath,
-      platform: "win32",
-      updater: verifiedUpdater as never,
-    });
-    const verifiedEvents: UpdateProviderEvent[] = [];
-    verifiedProvider.onEvent((event) => verifiedEvents.push(event));
-    await verifiedProvider.checkForUpdates({ automatic: true });
-    await verifiedProvider.downloadUpdate();
-    expect(verifiedEvents[1]).toEqual(
-      expect.objectContaining({
-        type: "update-downloaded",
-        artifactSignatureVerified: true,
-      }),
-    );
-    expect(verifiedUpdater.verifyCalls).toHaveLength(1);
   });
 });

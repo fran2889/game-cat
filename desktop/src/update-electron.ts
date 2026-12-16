@@ -33,11 +33,6 @@ export interface ElectronUpdaterLike {
   disableWebInstaller: boolean;
   requestHeaders: Record<string, string> | null;
   logger: unknown;
-  /** NSIS exposes the Authenticode verifier as a getter/setter pair. */
-  verifyUpdateCodeSignature?: (
-    publisherNames: string[],
-    filePath: string,
-  ) => Promise<string | null>;
   checkForUpdates(): Promise<UpdaterCheckResult | null>;
   downloadUpdate(cancellationToken?: unknown): Promise<string[]>;
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
@@ -47,10 +42,9 @@ export interface ElectronUpdaterLike {
 export interface ElectronUpdateProviderOptions {
   readonly policyPath?: string;
   readonly appUpdateConfigPath?: string;
-  readonly platform?: NodeJS.Platform;
   /** The real `electron-updater` instance in Electron; tests inject a double. */
   readonly updater: ElectronUpdaterLike;
-  /** Test seam replacing the fail-closed platform artifact verifier. */
+  /** Test seam replacing the fail-closed artifact verifier. */
   readonly artifactVerification?: UpdateArtifactVerification;
 }
 
@@ -95,14 +89,11 @@ export class ElectronUpdateProvider implements UpdateProvider {
   private readonly updater: ElectronUpdaterLike;
   private readonly policy: EmbeddedUpdatePolicy | null;
   private readonly policyError: string | undefined;
-  private readonly platform: NodeJS.Platform;
   private readonly appUpdateConfigText: string;
   private readonly feedUrlValidation: UpdateFeedUrlValidation;
   private readonly artifactVerification: UpdateArtifactVerification;
   private readonly listeners = new Set<(event: UpdateProviderEvent) => void>();
   private readonly downloadedEventFiles: string[] = [];
-  private updaterSupportsWindowsCodeSignature = false;
-  private windowsCodeSignatureVerified = false;
   private pending: {
     readonly version: string;
     readonly cancellationToken: unknown;
@@ -112,7 +103,6 @@ export class ElectronUpdateProvider implements UpdateProvider {
   private lastHandledError: unknown = null;
 
   constructor(options: ElectronUpdateProviderOptions) {
-    this.platform = options.platform ?? process.platform;
     this.updater = options.updater;
     this.artifactVerification = options.artifactVerification ?? defaultUpdateArtifactVerification;
     const resourcesPath = electronResourcesPath();
@@ -163,17 +153,6 @@ export class ElectronUpdateProvider implements UpdateProvider {
     if (typeof privateUpdater.getOrCreateStagingUserId === "function") {
       privateUpdater.getOrCreateStagingUserId = () =>
         Promise.resolve("00000000-0000-4000-8000-000000000000");
-    }
-    if (typeof updater.verifyUpdateCodeSignature === "function") {
-      const originalVerifier = updater.verifyUpdateCodeSignature;
-      this.updaterSupportsWindowsCodeSignature = true;
-      updater.verifyUpdateCodeSignature = async (publisherNames, filePath) => {
-        const result = await originalVerifier.call(updater, publisherNames, filePath);
-        if (result === null) {
-          this.windowsCodeSignatureVerified = true;
-        }
-        return result;
-      };
     }
     updater.on("update-downloaded", (event: unknown) => {
       if (typeof event !== "object" || event === null) {
@@ -229,10 +208,7 @@ export class ElectronUpdateProvider implements UpdateProvider {
       return false;
     }
     return this.artifactVerification.isAvailable({
-      platform: this.platform,
       platformVerification: policy.platformVerification,
-      appUpdateConfigText: this.appUpdateConfigText,
-      updaterSupportsWindowsCodeSignature: this.updaterSupportsWindowsCodeSignature,
     });
   }
 
@@ -308,7 +284,6 @@ export class ElectronUpdateProvider implements UpdateProvider {
       });
       return;
     }
-    this.windowsCodeSignatureVerified = false;
     this.downloadedEventFiles.length = 0;
     try {
       const downloaded = await this.updater.downloadUpdate(pending.cancellationToken);
@@ -323,12 +298,9 @@ export class ElectronUpdateProvider implements UpdateProvider {
       let verified = false;
       try {
         const verification = await this.artifactVerification.verify({
-          platform: this.platform,
           platformVerification: this.policy?.platformVerification ?? "none",
           manifest: pending.manifest,
           downloadedFiles,
-          appUpdateConfigText: this.appUpdateConfigText,
-          windowsCodeSignatureVerified: this.windowsCodeSignatureVerified,
         });
         verified = verification.verified;
       } catch {

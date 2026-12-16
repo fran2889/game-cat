@@ -331,16 +331,7 @@ const notices = renderNotices(stage);
 validateUpdateSigningForPlatform(hostPlatform, process.env);
 const updateSigning = resolveUpdateManifestSigning(process.env);
 const updateSigningKey = updateSigning.configured ? loadUpdateSigningKey(process.env, root) : null;
-let platformVerification = "none";
-if (updateSigningKey !== null) {
-  if (hostPlatform === "linux") {
-    platformVerification = "linux-signed-manifest-sha512";
-  } else if (hostPlatform === "mac") {
-    platformVerification = "macos-code-signature";
-  } else if (hostPlatform === "win") {
-    platformVerification = "windows-authenticode";
-  }
-}
+const platformVerification = updateSigningKey === null ? "none" : "signed-manifest-sha512";
 const updatePolicy = {
   schemaVersion: 1,
   updateManifestSigned: updateSigningKey !== null,

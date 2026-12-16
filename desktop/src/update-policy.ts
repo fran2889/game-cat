@@ -55,8 +55,7 @@ export function resolveUpdateMode(input: UpdateEligibilityInput): UpdateEligibil
   return { mode: "real", reason: "packaged-release" };
 }
 
-export type UpdatePlatformVerification =
-  "none" | "linux-signed-manifest-sha512" | "macos-code-signature" | "windows-authenticode";
+export type UpdatePlatformVerification = "none" | "signed-manifest-sha512";
 
 export interface EmbeddedUpdatePolicy {
   readonly schemaVersion: 1;
@@ -67,9 +66,7 @@ export interface EmbeddedUpdatePolicy {
 
 const PLATFORM_VERIFICATIONS: readonly UpdatePlatformVerification[] = [
   "none",
-  "linux-signed-manifest-sha512",
-  "macos-code-signature",
-  "windows-authenticode",
+  "signed-manifest-sha512",
 ];
 
 /** Parses the embedded update-policy.json resource; any malformed field fails closed. */
@@ -132,18 +129,6 @@ export function validateAppUpdateFeedUrl(configText: string): UpdateFeedUrlValid
     value = value.slice(1, -1);
   }
   return validateUpdateFeedUrl(value);
-}
-
-/** Confirms electron-updater has a Windows publisher to verify NSIS signatures against. */
-export function hasWindowsPublisherName(configText: string): boolean {
-  if (/^publisherName:\s*[^\s[\]]/m.test(configText)) {
-    return true;
-  }
-  if (/^publisherName:\s*\[[^\]]+\]/m.test(configText)) {
-    return true;
-  }
-  const block = /^publisherName:\s*$\r?\n((?:[ \t]+-[ \t]+[^\r\n]+(?:\r?\n|$))+)/m.exec(configText);
-  return block !== null && block[1] !== undefined && block[1].trim() !== "";
 }
 
 export type UpdateRefusalCode =
