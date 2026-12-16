@@ -19,6 +19,8 @@ const DESKTOP_PACKAGE = JSON.parse(readFileSync(join(ROOT, "desktop/package.json
   devDependencies: Record<string, string>;
 };
 
+const DEFAULT_UPDATE_FEED_URL = "https://github.com/fran2889/game-cat/releases/latest/download";
+
 describe("desktop packaging layout", () => {
   it("keeps Electron and packaging tooling out of the CLI package graph", () => {
     const rootDeps = { ...PACKAGE.dependencies, ...PACKAGE.devDependencies };
@@ -26,6 +28,7 @@ describe("desktop packaging layout", () => {
     expect(PACKAGE.files).not.toContain("desktop");
     expect(DESKTOP_PACKAGE.devDependencies.electron).toBe("45.7.0");
     expect(DESKTOP_PACKAGE.devDependencies["electron-builder"]).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(DESKTOP_PACKAGE.devDependencies["electron-updater"]).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it("configures one Linux pipeline for unsigned AppImage and deb artifacts", () => {
@@ -54,8 +57,63 @@ describe("desktop packaging layout", () => {
         expect.objectContaining({ to: "GPL-NOTICE.txt" }),
         expect.objectContaining({ to: "THIRD-PARTY-NOTICES.txt" }),
         expect.objectContaining({ to: "LICENSE" }),
+        expect.objectContaining({ to: "update-policy.json" }),
       ]),
     );
+  });
+
+  it("configures the generic update feed with env override and fail-closed validation", () => {
+    const require = createRequire(import.meta.url);
+    const configModule = require(join(ROOT, "desktop/electron-builder.config.cjs")) as {
+      createDesktopConfig: (env: Record<string, string>) => {
+        publish?: Array<{ provider?: string; url?: string }>;
+        updateManifest?: unknown;
+      };
+      helpers: {
+        DEFAULT_UPDATE_FEED_URL: string;
+        resolveUpdateFeedUrl: (env: Record<string, string>) => string;
+        resolveUpdateManifestSigning: (env: Record<string, string>) => {
+          configured: boolean;
+          keySource: string | null;
+        };
+        validateSigningForPlatform: (platform: string, env: Record<string, string>) => void;
+      };
+    };
+    const config = configModule.createDesktopConfig({});
+    expect(configModule.helpers.DEFAULT_UPDATE_FEED_URL).toBe(DEFAULT_UPDATE_FEED_URL);
+    expect(config.publish).toEqual([{ provider: "generic", url: DEFAULT_UPDATE_FEED_URL }]);
+    expect(config.updateManifest).toBe(false);
+
+    const overridden = configModule.createDesktopConfig({
+      GAME_CAT_UPDATE_FEED_URL: "https://updates.example.test/game-cat/",
+      ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE: "update-key.pem",
+    });
+    expect(overridden.publish).toEqual([
+      { provider: "generic", url: "https://updates.example.test/game-cat" },
+    ]);
+    expect(overridden.updateManifest).toMatchObject({ signingKeyFile: "update-key.pem" });
+    expect(configModule.helpers.resolveUpdateManifestSigning({})).toMatchObject({
+      configured: false,
+      keySource: null,
+    });
+    expect(() =>
+      configModule.helpers.resolveUpdateFeedUrl({ GAME_CAT_UPDATE_FEED_URL: "not a url" }),
+    ).toThrow(/GAME_CAT_UPDATE_FEED_URL/);
+    expect(() =>
+      configModule.helpers.resolveUpdateFeedUrl({
+        GAME_CAT_UPDATE_FEED_URL: "https://user:pass@updates.example.test/game-cat",
+      }),
+    ).toThrow(/credentials/i);
+    expect(() =>
+      configModule.helpers.validateSigningForPlatform("win", {
+        ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE: "update-key.pem",
+      }),
+    ).toThrow(/Windows update manifest signing/);
+    expect(() =>
+      configModule.helpers.validateSigningForPlatform("mac", {
+        ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE: "update-key.pem",
+      }),
+    ).toThrow(/macOS update manifest signing/);
   });
 
   it("configures macOS DMG+zip and Windows NSIS targets from the same stage", () => {
@@ -90,6 +148,7 @@ describe("desktop packaging layout", () => {
       "utf8",
     );
     expect(thirdParty).toContain("Electron");
+    expect(thirdParty).toContain("electron-updater @ELECTRON_UPDATER_VERSION@");
     expect(thirdParty).toContain("@RUNTIME_DEPENDENCIES@");
     expect(thirdParty).toContain("HLTB");
   });

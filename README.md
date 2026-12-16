@@ -157,8 +157,15 @@ signing credentials and are explicitly unsigned non-release artifacts: their nam
 `unsigned`, macOS signing/notarization and Windows Authenticode signing are disabled, and they must
 not be presented as release deliverables. Release env hooks (`CSC_LINK`, `APPLE_ID` or API-key
 notarization variables, `WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD` or `CSC_*` fallback, and optional
-`WIN_PUBLISHER_NAME`) enable signed/notarized names without `unsigned`; the full release procedure
-and pending macOS/Windows host checks are in
+`WIN_PUBLISHER_NAME`) enable signed/notarized names without `unsigned`. Update metadata is configured
+with a generic feed (`GAME_CAT_UPDATE_FEED_URL`, defaulting to
+`https://github.com/fran2889/game-cat/releases/latest/download`) and signed with an Ed25519
+update-manifest key via `ELECTRON_BUILDER_UPDATE_SIGN_KEY` (base64-encoded PKCS#8 PEM) or
+`ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE`; the generated `latest*.yml` manifests use the EBUM1 scheme
+and the public key is embedded in `resources/update-policy.json` and signed builds'
+`app-update.yml`. Local unsigned builds without a key still package and smoke-test, but embed a
+fail-closed update policy and unsigned metadata that must not be published. The full release
+procedure, update signing/publishing steps, and pending macOS/Windows host checks are in
 [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md).
 
 Artifacts are written under the ignored `desktop/build/artifacts/` directory. Every target keeps the
@@ -175,6 +182,22 @@ The main process starts the v1 server library entry in an Electron `utilityProce
 `port: 0`, `openBrowser: false`, and an explicit `--data-dir` only when supplied (otherwise
 `GAME_CAT_DATA_DIR` and the v1 OS default apply). It shows the sandboxed, context-isolated window only
 after the structured ready handshake, and quits only after the server's graceful `close()` resolves.
+
+Installed packaged builds check the configured generic update feed once after startup without
+delaying or blocking the window or server. Development, unpacked packaging output, and explicitly
+disabled test runs perform no real update checks. A native Preferences menu contains an
+`Automatically Check for Updates` toggle persisted in Electron's wrapper-only userData
+(`preferences.json`), never in the game-cat data directory or `config.json`, and a manual
+`Check for Updates…` item that respects the disabled preference. Update traffic is only a
+generic-feed GET/download with no Library, Smart Collection, Steam Account, or Steam Web API key
+data, custom headers, or request body; failures and offline conditions are logged as bounded safe
+lines without blocking startup or prompting. Found updates are downloaded automatically only after
+the signed EBUM1 manifest and platform verification policy pass; unsigned, tampered, or unverified
+manifests/artifacts are refused fail-closed. After download, a native dialog offers `Restart now` or
+`Later`: `Later` leaves the running app/server/Refresh untouched and never auto-installs on quit;
+`Restart now` performs the existing graceful server shutdown (interrupting active Refresh work,
+closing SQLite, releasing the lock) before invoking the updater's quit-and-install path.
+
 Test-only environment seams used by the desktop E2E suite are
 `GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH=1` (disables the automatic startup Refresh so no
 metadata network work starts), `GAME_CAT_DESKTOP_TEST_NO_DIALOG=1` (prints structured startup
@@ -185,7 +208,14 @@ instead of launching a browser or Steam; production leaves it unset and uses `sh
 packaged-app smoke test can reach the packaged loopback boundary; production leaves it unset), and
 `GAME_CAT_DESKTOP_TEST_HANG_METADATA=<marker-path>` (replaces the Metadata adapters with a
 deterministic offline source that completes one Game, then writes the marker and waits for the
-graceful-shutdown abort).
+graceful-shutdown abort). Update test seams are `GAME_CAT_DESKTOP_TEST_DISABLE_UPDATE=1` (disables
+update checks even in fake/packaged smoke runs), and `GAME_CAT_DESKTOP_TEST_UPDATE_FAKE=<json-path>`
+(a deterministic local fake provider/dialog/recorder; its JSON config supports `kind`
+(`downloaded`, `not-available`, `offline`, `unsigned-manifest`, `unverified-manifest`,
+`unverified-artifact`), `version`, `manifestSigned`, `signatureVerified`,
+`artifactSignatureVerified`, `platformVerificationAvailable`, `dialogChoice` (`later`/`restart`),
+`feedUrl`, `recorder`, `checkDelayMs`, `errorCode`, and `errorMessage`). Production never sets the
+fake seam; malformed fake configs disable updates fail-closed.
 
 `npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs
 `npm run check`, `npm run build`, and `npm test` on Node 24 and 26 (Linux),
@@ -199,7 +229,7 @@ nightly/manual `perf` workflow (Node 24 with Chromium), not on every pull reques
 - [GLOSSARY.md](GLOSSARY.md) - the project's vocabulary.
 - [docs/specs/game-cat-v1.md](docs/specs/game-cat-v1.md) - the merged, authoritative v1 contract.
 - [docs/release/v1-checklist.md](docs/release/v1-checklist.md) - recorded v1 release results and gaps.
-- [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md) - v4 desktop Linux/macOS/Windows build, signing, and install checks with pending platform gaps.
+- [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md) - v4 desktop Linux/macOS/Windows build, signing, update feed, and install checks with pending platform gaps.
 - [docs/adr/](docs/adr/) - architecture decisions.
 - [docs/research/](docs/research/) - research notes, one file per question, each on its own `research/<slug>` branch.
 

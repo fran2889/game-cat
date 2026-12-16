@@ -32,6 +32,7 @@ const unpackedDir = join(artifactsDir, "linux-unpacked");
 const packagedBinary = join(unpackedDir, "game-cat");
 const requireRoot = createRequire(join(root, "package.json"));
 const requireDesktop = createRequire(join(desktopDir, "package.json"));
+const { resolveUpdateFeedUrl } = requireDesktop(join(desktopDir, "build-config.cjs"));
 
 // Re-run this smoke test under xvfb when no display is available and xvfb-run
 // exists (headless CI); CI also wraps the npm script with xvfb-run directly.
@@ -250,15 +251,92 @@ function assertPackagedLayout(identity) {
   assert(!gplNotice.includes("@APP_VERSION@"), "GPL notice has unresolved placeholders");
   const thirdParty = readFileSync(join(resourcesDir, "THIRD-PARTY-NOTICES.txt"), "utf8");
   assert(thirdParty.includes("Electron 45.7.0"), "third-party notices do not cover Electron");
+  assert(
+    thirdParty.includes("electron-updater"),
+    "third-party notices do not cover electron-updater",
+  );
   assert(thirdParty.includes("better-sqlite3@"), "third-party notices do not cover runtime deps");
   assert(thirdParty.includes("HLTB"), "third-party notices do not cover the HLTB snapshot");
   assert(!thirdParty.includes("@RUNTIME_DEPENDENCIES@"), "third-party notices have placeholders");
+  assert(
+    !thirdParty.includes("@ELECTRON_UPDATER_VERSION@"),
+    "third-party notices have updater placeholder",
+  );
   assertFile(join(resourcesDir, "LICENSE.electron.txt"), "Electron license", 500);
   assertFile(
     join(resourcesDir, "LICENSES.chromium.html"),
     "Chromium third-party licenses",
     1_000_000,
   );
+
+  const updatePolicyPath = join(resourcesDir, "update-policy.json");
+  assertFile(updatePolicyPath, "embedded update policy");
+  const updatePolicy = JSON.parse(readFileSync(updatePolicyPath, "utf8"));
+  assert(updatePolicy.schemaVersion === 1, "embedded update policy has an unexpected schema");
+  assert(
+    typeof updatePolicy.updateManifestSigned === "boolean",
+    "embedded update policy is missing updateManifestSigned",
+  );
+  if (updatePolicy.updateManifestSigned) {
+    assert(
+      typeof updatePolicy.updateManifestPublicKey === "string" &&
+        updatePolicy.updateManifestPublicKey.includes("BEGIN PUBLIC KEY"),
+      "signed update policy is missing its public key",
+    );
+    assert(
+      updatePolicy.platformVerification !== "none",
+      "signed update policy is missing platform verification",
+    );
+  } else {
+    assert(
+      updatePolicy.updateManifestPublicKey === null,
+      "unsigned update policy unexpectedly embeds a public key",
+    );
+    assert(
+      updatePolicy.platformVerification === "none",
+      "unsigned update policy unexpectedly claims platform verification",
+    );
+  }
+
+  const appUpdatePath = join(resourcesDir, "app-update.yml");
+  assertFile(appUpdatePath, "generated app-update.yml");
+  const appUpdate = readFileSync(appUpdatePath, "utf8");
+  assert(
+    appUpdate.includes("provider: generic"),
+    "app-update.yml does not use the generic provider",
+  );
+  const expectedFeedUrl = resolveUpdateFeedUrl(process.env);
+  assert(
+    appUpdate.includes(`url: ${expectedFeedUrl}`),
+    `app-update.yml does not contain the configured feed URL ${expectedFeedUrl}`,
+  );
+
+  const latestLinuxPath = join(artifactsDir, "latest-linux.yml");
+  assertFile(latestLinuxPath, "Linux update manifest");
+  const latestLinux = readFileSync(latestLinuxPath, "utf8");
+  assert(
+    latestLinux.includes(".AppImage") && latestLinux.includes("unsigned"),
+    "latest-linux.yml does not describe the unsigned AppImage artifact",
+  );
+  if (!updatePolicy.updateManifestSigned) {
+    assert(
+      !latestLinux.includes("signatures:"),
+      "unsigned local build unexpectedly produced signed update metadata",
+    );
+    assert(
+      !appUpdate.includes("updateManifestPublicKey:"),
+      "unsigned local build unexpectedly embedded an update manifest public key",
+    );
+  } else {
+    assert(
+      latestLinux.includes("signatures:"),
+      "signed build did not produce signed update metadata",
+    );
+    assert(
+      appUpdate.includes("updateManifestPublicKey:"),
+      "signed build did not embed the update manifest public key in app-update.yml",
+    );
+  }
 
   const entries = readdirSync(artifactsDir);
   const appImages = entries.filter((name) => name.endsWith(".AppImage"));
@@ -308,6 +386,7 @@ try {
     XDG_CONFIG_HOME: profileDir,
     GAME_CAT_STEAM_ROOT: steam.root,
     GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH: "1",
+    GAME_CAT_DESKTOP_TEST_DISABLE_UPDATE: "1",
     GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
     GAME_CAT_DESKTOP_TEST_READY_LOG: readyLog,
     GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: externalOpenLog,
@@ -346,6 +425,18 @@ try {
   );
   assert(ready.port > 0 && ready.port !== 4780, "packaged app did not use an ephemeral port");
   const origin = new URL(ready.url).origin;
+
+  await waitFor(
+    () => childOutput.includes("update-check-skipped") && childOutput.includes("updates-disabled"),
+    10_000,
+    "packaged app disabled update check log",
+  );
+  assert(
+    !childOutput.includes("update-check-started") &&
+      !childOutput.includes("update-error") &&
+      !childOutput.includes("update-prompt"),
+    "packaged smoke launched an update check instead of disabling updates",
+  );
 
   const statusResult = await apiJson(origin, "/api/status");
   assert(
@@ -487,6 +578,8 @@ try {
   const installedDir = join(debExtract, "opt", "game-cat");
   assertFile(join(installedDir, "game-cat"), "installed deb executable");
   assertFile(join(installedDir, "resources", "GPL-NOTICE.txt"), "installed deb GPL notice");
+  assertFile(join(installedDir, "resources", "update-policy.json"), "installed deb update policy");
+  assertFile(join(installedDir, "resources", "app-update.yml"), "installed deb app-update.yml");
   const controlDir = join(work, "deb-control");
   run("dpkg-deb control", "dpkg-deb", ["-e", artifacts.deb, controlDir]);
   for (const script of readdirSync(controlDir)) {
@@ -506,6 +599,10 @@ try {
     assert(Buffer.compare(before, after) === 0, `uninstall changed data directory file ${name}`);
   }
   assert(readFileSync(configPath, "utf8") === configText, "uninstall changed config.json");
+  assert(
+    !existsSync(join(dataDir, "preferences.json")),
+    "update preferences leaked into the game-cat data directory",
+  );
 
   console.log(`[desktop-package] ok: ${packagedBinary}`);
   console.log(`[desktop-package] artifacts: ${artifacts.appImage}, ${artifacts.deb}`);
