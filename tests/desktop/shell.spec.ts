@@ -34,6 +34,7 @@ test("desktop shell opens the Library from a Steam fixture and quits cleanly", a
       executablePath: electronExecutable(),
       args: [DESKTOP_APP_DIR, "--data-dir", fixture.dataDir],
       env: desktopEnv(fixture.steam.root, {
+        XDG_CONFIG_HOME: fixture.profileDir,
         GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
       }),
     });
@@ -215,6 +216,7 @@ test("a structured startup failure exits non-zero without opening a window", asy
         [...sandboxFlag, DESKTOP_APP_DIR, "--data-dir", invalidDataDir],
         {
           env: desktopEnv(fixture.steam.root, {
+            XDG_CONFIG_HOME: fixture.profileDir,
             GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
             GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
           }),

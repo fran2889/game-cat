@@ -17,6 +17,7 @@ async function launchDesktop(fixture: DesktopFixture): Promise<{
     executablePath: electronExecutable(),
     args: [DESKTOP_APP_DIR, "--data-dir", fixture.dataDir],
     env: desktopEnv(fixture.steam.root, {
+      XDG_CONFIG_HOME: fixture.profileDir,
       GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
     }),
   });

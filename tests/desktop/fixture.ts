@@ -130,7 +130,7 @@ export function desktopEnv(
 ): Record<string, string> {
   const base: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && !key.startsWith("GAME_CAT_")) {
+    if (value !== undefined && !key.startsWith("GAME_CAT_") && key !== "ELECTRON_RUN_AS_NODE") {
       base[key] = value;
     }
   }
