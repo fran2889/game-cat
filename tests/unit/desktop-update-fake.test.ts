@@ -134,4 +134,23 @@ describe("fake update provider test seam", () => {
     await provider.checkForUpdates({ automatic: true });
     expect(events).toEqual([expect.objectContaining({ type: "error", code: "ENOTFOUND" })]);
   });
+
+  it("supports simulated install failure without invoking the host quit callback", () => {
+    const config = parseFakeUpdateConfig({ kind: "downloaded", installFails: true })!;
+    expect(config.installFails).toBe(true);
+    let quitCalls = 0;
+    const provider = new FakeUpdateProvider({
+      config,
+      onQuitAndInstall: () => {
+        quitCalls += 1;
+      },
+    });
+    const events: UpdateProviderEvent[] = [];
+    provider.onEvent((event) => events.push(event));
+    provider.quitAndInstall();
+    expect(events).toEqual([
+      expect.objectContaining({ type: "error", code: "ERR_UPDATER_INSTALL_FAILED" }),
+    ]);
+    expect(quitCalls).toBe(0);
+  });
 });

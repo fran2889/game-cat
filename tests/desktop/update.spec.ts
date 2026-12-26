@@ -529,6 +529,49 @@ test("automatic update preference persists in Electron userData, is respected at
   }
 });
 
+test("a failed update install closes the app cleanly instead of leaving a dead server", async () => {
+  const fixture = makeDesktopFixture();
+  const recorder = join(fixture.profileDir, "install-failed-update.jsonl");
+  const fakeConfig = writeFakeUpdateConfig(fixture.profileDir, {
+    kind: "downloaded",
+    version: "9.9.9",
+    dialogChoice: "restart",
+    installFails: true,
+    checkDelayMs: 300,
+    recorder,
+  });
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launchDesktop(fixture, {
+      GAME_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig,
+      GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
+    });
+    const exit = mainExit(app);
+    await blockExternal(app);
+    await (await app.firstWindow()).waitForLoadState("domcontentloaded");
+    expect(await withTimeout(exit, 20_000, "desktop exit after failed update install")).toBe(0);
+    app = undefined;
+
+    expect(existsSync(join(fixture.dataDir, "game-cat.lock"))).toBe(false);
+    const records = readRecorder(recorder);
+    expect(records.some((record) => record.type === "quit-and-install")).toBe(true);
+    expect(
+      records.some(
+        (record) =>
+          record.type === "log" &&
+          record.event?.event === "update-error" &&
+          record.event?.code === "ERR_UPDATER_INSTALL_FAILED",
+      ),
+    ).toBe(true);
+    assertNoForbiddenUpdateData(records);
+  } finally {
+    if (app !== undefined) {
+      await app.close().catch(() => {});
+    }
+    fixture.dispose();
+  }
+});
+
 test("Restart now gracefully interrupts an active Refresh and shuts down the server before quitAndInstall", async () => {
   const fixture = makeDesktopFixture();
   const markerPath = join(fixture.dataDir, "update-hang-marker.json");

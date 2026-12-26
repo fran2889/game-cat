@@ -85,6 +85,7 @@ export interface UpdateControllerOptions {
   readonly savePreferences: (preferences: UpdatePreferences) => void;
   readonly presentPrompt: (info: { version: string }) => Promise<"restart" | "later">;
   readonly prepareRestart: () => Promise<void>;
+  readonly onRestartFailure?: (error: SafeUpdateError) => void;
   readonly log: (event: UpdateLogEvent) => void;
 }
 
@@ -94,11 +95,14 @@ export class UpdateController {
   private readonly savePreferences: (preferences: UpdatePreferences) => void;
   private readonly presentPrompt: (info: { version: string }) => Promise<"restart" | "later">;
   private readonly prepareRestart: () => Promise<void>;
+  private readonly onRestartFailure: ((error: SafeUpdateError) => void) | undefined;
   private readonly logEvent: (event: UpdateLogEvent) => void;
   private preferences: UpdatePreferences;
   private checking = false;
   private downloading = false;
   private prompting = false;
+  private restartPrepared = false;
+  private restartFailureReported = false;
   private readonly unsubscribe: () => void;
 
   constructor(options: UpdateControllerOptions) {
@@ -108,6 +112,7 @@ export class UpdateController {
     this.savePreferences = options.savePreferences;
     this.presentPrompt = options.presentPrompt;
     this.prepareRestart = options.prepareRestart;
+    this.onRestartFailure = options.onRestartFailure;
     this.logEvent = options.log;
     this.unsubscribe = this.provider.onEvent((event) => {
       this.handleProviderEvent(event);
@@ -181,9 +186,15 @@ export class UpdateController {
           reason: event.reason ?? "provider-disabled",
         });
         return;
-      case "error":
-        this.logSafeError(event.code, event.message);
+      case "error": {
+        const safe = sanitizeUpdateErrorMessage({
+          ...(event.code === undefined ? {} : { code: event.code }),
+          message: event.message,
+        });
+        this.logSafeErrorEvent(safe);
+        this.reportRestartFailure(safe);
         return;
+      }
       case "update-available":
         this.handleUpdateAvailable(event);
         return;
@@ -268,11 +279,14 @@ export class UpdateController {
         this.logError(error);
         return;
       }
+      this.restartPrepared = true;
       this.logEvent({ event: "update-installing", version: event.version });
       try {
         this.provider.quitAndInstall();
       } catch (error) {
-        this.logError(error);
+        const safe = sanitizeUpdateErrorMessage(error);
+        this.logSafeErrorEvent(safe);
+        this.reportRestartFailure(safe);
       }
     } finally {
       this.prompting = false;
@@ -287,13 +301,15 @@ export class UpdateController {
     });
   }
 
-  private logError(error: unknown): void {
-    this.logSafeErrorEvent(sanitizeUpdateErrorMessage(error));
+  private reportRestartFailure(safe: SafeUpdateError): void {
+    if (!this.restartPrepared || this.restartFailureReported) {
+      return;
+    }
+    this.restartFailureReported = true;
+    this.onRestartFailure?.(safe);
   }
 
-  private logSafeError(code: string | undefined, message: string): void {
-    this.logSafeErrorEvent(
-      sanitizeUpdateErrorMessage({ ...(code === undefined ? {} : { code }), message }),
-    );
+  private logError(error: unknown): void {
+    this.logSafeErrorEvent(sanitizeUpdateErrorMessage(error));
   }
 }

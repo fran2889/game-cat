@@ -59,6 +59,7 @@ function setup(
   const logs: UpdateLogEvent[] = [];
   const saved: boolean[] = [];
   const promptCalls: string[] = [];
+  const restartFailures: Array<{ code?: string; message: string }> = [];
   const order: string[] = [];
   const controller = new UpdateController({
     mode: options.mode ?? "fake",
@@ -79,9 +80,12 @@ function setup(
       }
       order.push("prepareRestart:end");
     },
+    onRestartFailure: (error) => {
+      restartFailures.push(error);
+    },
     log: (event) => logs.push(event),
   });
-  return { provider, logs, saved, promptCalls, order, controller };
+  return { provider, logs, saved, promptCalls, restartFailures, order, controller };
 }
 
 describe("desktop update controller", () => {
@@ -168,6 +172,59 @@ describe("desktop update controller", () => {
       "prepareRestart:end",
       "quitAndInstall",
     ]);
+  });
+
+  it("reports an install failure after restart preparation exactly once", async () => {
+    const { controller, provider, restartFailures, order } = setup({ promptChoice: "restart" });
+    provider.quitAndInstall = () => {
+      order.push("quitAndInstall:failed");
+      provider.emit({
+        type: "error",
+        code: "ERR_UPDATER_INSTALL_FAILED",
+        message: "simulated install failure",
+      });
+    };
+    await controller.checkNow({ automatic: true });
+    provider.emit({
+      type: "update-available",
+      version: "2.0.0",
+      manifestSigned: true,
+      manifestSignatureVerified: true,
+      platformVerificationAvailable: true,
+    });
+    provider.emit({
+      type: "update-downloaded",
+      version: "2.0.0",
+      manifestSigned: true,
+      manifestSignatureVerified: true,
+      platformVerificationAvailable: true,
+      artifactSignatureVerified: true,
+    });
+    await flush();
+    expect(order).toEqual([
+      "prompt",
+      "prepareRestart:start",
+      "prepareRestart:end",
+      "quitAndInstall:failed",
+    ]);
+    expect(restartFailures).toEqual([
+      { code: "ERR_UPDATER_INSTALL_FAILED", message: "simulated install failure" },
+    ]);
+    provider.emit({
+      type: "error",
+      code: "ERR_UPDATER_INSTALL_FAILED",
+      message: "second error after failure",
+    });
+    expect(restartFailures).toEqual([
+      { code: "ERR_UPDATER_INSTALL_FAILED", message: "simulated install failure" },
+    ]);
+  });
+
+  it("does not report pre-restart check errors as restart failures", async () => {
+    const { controller, provider, restartFailures } = setup();
+    await controller.checkNow({ automatic: true });
+    provider.emit({ type: "error", code: "ENOTFOUND", message: "offline before restart" });
+    expect(restartFailures).toEqual([]);
   });
 
   it.each([

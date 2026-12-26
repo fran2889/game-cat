@@ -357,6 +357,7 @@ async function run(): Promise<void> {
   let shutdownStarted = false;
   let shutdownComplete = false;
   let allowingUpdateQuit = false;
+  let restartFailureHandled = false;
   let serverStopPromise: Promise<void> | null = null;
 
   const stopServer = (): Promise<void> => {
@@ -491,6 +492,28 @@ async function run(): Promise<void> {
     recordUpdateEvent({ type: "server-shutdown-complete" });
   };
 
+  const handleRestartFailure = (): void => {
+    if (restartFailureHandled) {
+      return;
+    }
+    restartFailureHandled = true;
+    // The server is already shut down, so leaving the window open would strand
+    // the user with a dead UI. Exit cleanly so the current version can be
+    // relaunched.
+    process.stderr.write(
+      "[desktop] update could not be installed; closing game-cat so the current version can be relaunched\n",
+    );
+    if (process.env[NO_DIALOG_ENV] !== "1") {
+      dialog.showErrorBox(
+        "game-cat",
+        "The update could not be installed. game-cat will close; reopen it to continue using the current version.",
+      );
+    }
+    setImmediate(() => {
+      app.quit();
+    });
+  };
+
   const controller = new UpdateController({
     mode,
     provider,
@@ -500,6 +523,7 @@ async function run(): Promise<void> {
     },
     presentPrompt: presentUpdatePrompt,
     prepareRestart: prepareRestartForUpdate,
+    onRestartFailure: handleRestartFailure,
     log: updateLog,
   });
 

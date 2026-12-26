@@ -175,10 +175,11 @@ a security boundary:
   object supports `kind` (`downloaded`, `not-available`, `offline`, `unsigned-manifest`,
   `unverified-manifest`, `unverified-artifact`), `version`, `manifestSigned`,
   `manifestSignatureVerified` (legacy alias `signatureVerified`), `artifactSignatureVerified`,
-  `platformVerificationAvailable`, `dialogChoice` (`later` or `restart`), `feedUrl` (HTTPS only),
-  `recorder` (JSONL file recording checks/GET request descriptors, downloads, dialogs, shutdown
-  order, and safe log events), `checkDelayMs`, `errorCode`, and `errorMessage`. Malformed fake
-  configs disable updates fail-closed; production leaves the variable unset.
+  `platformVerificationAvailable`, `dialogChoice` (`later` or `restart`), `installFails`,
+  `feedUrl` (HTTPS only), `recorder` (JSONL file recording checks/GET request descriptors,
+  downloads, dialogs, shutdown order, and safe log events), `checkDelayMs`, `errorCode`, and
+  `errorMessage`. Malformed fake configs disable updates fail-closed; production leaves the
+  variable unset.
 
 Unit and integration tests also inject `ElectronUpdateProvider` constructor seams (`updater` and
 `artifactVerification`) plus a loopback test feed server to exercise production manifest fetching,

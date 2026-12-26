@@ -20,6 +20,7 @@ export interface FakeUpdateConfig extends UpdateVerificationEvidence {
   readonly version: string;
   readonly artifactSignatureVerified: boolean;
   readonly dialogChoice: "restart" | "later";
+  readonly installFails: boolean;
   readonly feedUrl: string;
   readonly recorder?: string;
   readonly checkDelayMs: number;
@@ -118,6 +119,7 @@ export function parseFakeUpdateConfig(raw: unknown): FakeUpdateConfig | null {
       defaults.platformVerificationAvailable,
     ),
     dialogChoice,
+    installFails: booleanField(raw, "installFails", false),
     feedUrl: feedValidation.url,
     ...(recorder === undefined ? {} : { recorder }),
     checkDelayMs,
@@ -227,6 +229,14 @@ export class FakeUpdateProvider implements UpdateProvider {
 
   quitAndInstall(): void {
     this.record({ type: "quit-and-install", version: this.config.version });
+    if (this.config.installFails) {
+      this.emit({
+        type: "error",
+        code: "ERR_UPDATER_INSTALL_FAILED",
+        message: "simulated update install failure",
+      });
+      return;
+    }
     this.onQuitAndInstall?.();
   }
 }
