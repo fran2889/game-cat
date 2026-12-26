@@ -141,10 +141,12 @@ publishing, unsigned non-release artifact labeling, and platform release checks/
 in
 [`docs/release/v4-desktop-checklist.md`](docs/release/v4-desktop-checklist.md).
 
-`npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs
-`npm run check`, `npm run build`, and `npm test` on Node 24 and 26 (Linux),
-E2E on Node 24 with Chromium, and the package smoke test on Node 24. Performance budgets run in the
-nightly/manual `perf` workflow (Node 24 with Chromium), not on every pull request. See
+`npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs the
+repository checks, build, and unit, integration, and contract tests on Node 24 and 26 (Linux), E2E
+on Node 24 with Chromium, and the package and desktop smoke tests on Node 24. CI also lints and
+audits workflows, checks local documentation links, and runs the production dependency audit.
+Performance budgets and external documentation links run in the nightly/manual `perf` workflow
+(Node 24 with Chromium), not on every pull request. See
 [§10.7](docs/specs/game-cat-v1.md#107-ci-and-commands) and the recorded
 [release checklist](docs/release/v1-checklist.md).
 

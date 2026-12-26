@@ -28,7 +28,7 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   failing schema agree with itself.
 - Performance: `npm run test:perf` enforces the §10.5 budgets against fixed 20,000-Game and
   1,300-Game fixtures; see [docs/perf.md](docs/perf.md). It runs in the nightly/manual `perf`
-  workflow, not on every pull request.
+  workflow (with external documentation link checks), not on every pull request.
 - Packaging: `bin`, `files`, and `prepare` are the supported Git-install path. `npm run test:package`
   packs, installs the tarball into a temporary prefix, and starts the installed binary.
 - Lifecycle: `createServer()` is the library seam; `startServer()` adds SIGINT/SIGTERM/SIGHUP
@@ -38,9 +38,12 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
 - Secret storage goes through `SecretStore`; v1 uses `config.json`, and a wrapper can inject another
   store without changing Refresh or the API.
 - Checks: `npm ci && npm run check && npm test`; `npm run check` includes `npm run lint` (ESLint:
-  no focused or skipped tests, and no real key, `AccountName`, or raw Steam user path). CI also
-  builds on Node 24 and 26, runs E2E on Node 24 with Chromium, runs the package smoke test, and keeps
-  performance in the nightly/manual workflow.
+  no focused or skipped tests, and no real key, `AccountName`, or raw Steam user path). CI splits
+  type-check, lint-and-audit (including actionlint, zizmor, and `npm run audit`), offline doc links,
+  build, unit/integration/contract tests, E2E, package, and desktop jobs and aggregates them in
+  `merge-gate`. It builds and tests on Node 24 and 26, runs E2E on Node 24 with Chromium, runs the
+  package and desktop smoke tests, and keeps performance and external doc links in the
+  nightly/manual `perf` workflow.
 - Release evidence: [docs/release/v1-checklist.md](docs/release/v1-checklist.md) records the Linux
   results and the macOS/Windows and real-Steam gaps. [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md)
   is canonical for desktop build/install checks, update feed/manifest signing/publishing/manual
