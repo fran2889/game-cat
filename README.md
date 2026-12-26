@@ -49,7 +49,9 @@ SemVer independently:
 - `1.0.0` is declared manually when the contract is stable.
 - `DB_SCHEMA_VERSION` is independent of the package version; `game-cat --version` prints both.
 
-`APP_VERSION` is read from `package.json`, which is the single source of truth.
+`APP_VERSION` is read from `package.json`, which is the single source of truth. Release-please
+prepares SemVer tags, GitHub releases, and `CHANGELOG.md` from Conventional Commits on `main`; merge
+the release pull request to cut a release.
 
 ```sh
 game-cat --help       # documented flags

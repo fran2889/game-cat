@@ -1,0 +1,11 @@
+{
+  "force-tag-creation": true,
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "package-name": "game-cat",
+      "include-component-in-tag": false,
+      "draft": false
+    }
+  }
+}

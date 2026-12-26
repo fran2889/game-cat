@@ -40,6 +40,11 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
 - Pull request titles: use Conventional Commits titles; the `Semantic Pull Request` workflow
   requires a lowercase subject with no trailing period (except an ellipsis). Add
   `semantic-pull-request` to the branch ruleset's required checks.
+- Releases: release-please runs on pushes to `main` and opens a release pull request from
+  Conventional Commits; merging it creates the SemVer tag, GitHub release, and `CHANGELOG.md`. It
+  authenticates with the `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY` GitHub App secrets, which
+  need contents, issues, and pull-requests write access. Game-cat does not upload release assets;
+  desktop artifacts remain unsigned non-release builds.
 - Checks: `npm ci && npm run check && npm test`; `npm run check` includes `npm run lint` (ESLint:
   no focused or skipped tests, and no real key, `AccountName`, or raw Steam user path). CI splits
   type-check, lint-and-audit (including actionlint, zizmor, and `npm run audit`), offline doc links,
