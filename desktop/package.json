@@ -14,8 +14,8 @@
     "electron-builder": "26.18.0",
     "electron-updater": "6.8.11",
     "esbuild": "0.28.2",
-    "js-yaml": "4.3.3",
-    "node-gyp": "12.4.0"
+    "js-yaml": "5.5.1",
+    "node-gyp": "13.1.0"
   },
   "allowScripts": {
     "electron@45.7.0": true
