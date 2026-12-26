@@ -190,5 +190,22 @@ snapshot title match with an exact, unique release year), or `medium` (a near or
 or an unanchored single title). Missing means the Game has no HLTB Time.
 _Avoid_: match score, match quality
 
+**Desktop wrapper**:
+The Electron shell in `desktop/` that starts the existing server library entry in a utility process,
+waits for loopback readiness, and loads the existing loopback UI in a sandboxed window. It uses the
+v1 run contract rather than a separate desktop server.
+_Avoid_: desktop server, second app
+
+**Wrapper profile**:
+The wrapper-only Electron `userData` directory `<appData>/game-cat-desktop` holding wrapper
+preferences and browser profile state. It is never the v1 data directory or `config.json` location.
+_Avoid_: data directory, Electron data directory
+
+**Update manifest**:
+The `latest*.yml` metadata published for a release, carrying artifact filenames, sizes, and SHA-512
+digests plus an EBUM1 Ed25519 signature. The desktop updater verifies the manifest signature before
+download and the artifact name, size, and SHA-512 digest before prompting.
+_Avoid_: release feed metadata, update file
+
 **v1 / v2 / v3 / v4**:
 v1 reads the local library and evaluates Smart Collections over it. v2 adds HLTB Time. v3 adds writing Steam Collections back. v4 wraps the app as a desktop application.

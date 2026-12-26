@@ -36,15 +36,19 @@ Use **Electron** for the v4 desktop wrapper.
   for the server to start before loading the URL in a sandboxed `BrowserWindow`; on quit it asks the
   server process to `close()` and waits for that to finish before exiting.
 - **Keep the renderer restricted.** The window keeps `contextIsolation: true`, `sandbox: true`, and
-  `nodeIntegration: false`, with a minimal preload surface. The renderer has no filesystem or Node
-  access; it talks to the server over the same loopback API as the browser build. Steam file reads
-  and SQLite stay in the server process. Navigation and new-window requests are intercepted in the
-  main process: only the documented HTTPS links and `steam://rungameid/<appId>` are passed to
-  `shell.openExternal`; everything else is denied. Launch remains the existing best-effort Steam
-  protocol handoff and never writes Steam files.
+  `nodeIntegration: false`, and ships no preload script: the minimal renderer surface has no
+  Electron API at all. The renderer has no filesystem or Node access; it talks to the server over
+  the same loopback API as the browser build. Steam file reads and SQLite stay in the server
+  process. Navigation and new-window requests are intercepted in the main process: only the
+  documented HTTPS links and `steam://rungameid/<appId>` are passed to `shell.openExternal`;
+  everything else is denied. Launch remains the existing best-effort Steam protocol handoff and
+  never writes Steam files.
 - **Preserve the v1 contract.** The wrapper passes a v1 data directory, not Electron's
   `app.getPath("userData")` path, so the CLI, browser build, and desktop build share the same
-  `game-cat.sqlite`, `config.json`, backups, and logs. It uses the per-data-directory lock as the
+  `game-cat.sqlite`, `config.json`, backups, and logs. Wrapper-only profile state uses
+  `<appData>/game-cat-desktop`, keeping Electron's userData distinct from the v1 data directory
+  default on every platform (including macOS, where both would otherwise be
+  `~/Library/Application Support/game-cat`). It uses the per-data-directory lock as the
   single-instance authority and surfaces `ALREADY_RUNNING` with the owning PID; separate data
   directories may still run concurrently on different ports. It keeps loopback binding,
   `openBrowser: false`, structured startup errors, log redaction, and the "never write inside the
@@ -52,11 +56,12 @@ Use **Electron** for the v4 desktop wrapper.
   A later v4 keychain implementation plugs into `SecretStore`; it does not change Refresh or the
   API.
 - **Package and update with Electron tooling.** Use the standard Electron packaging/update path
-  (Electron Forge or electron-builder with `electron-updater`) for platform installers
-  (NSIS/Windows, DMG/macOS, AppImage/deb/rpm/Linux as supported), code signing, macOS hardening and
-  notarization, and signed update manifests. Auto-update must not add telemetry or weaken the
-  existing secret redaction. Release artifacts still carry the complete corresponding source and
-  notices required by [ADR 0002](0002-license.md).
+  (electron-builder with `electron-updater`) for platform installers (NSIS/Windows, DMG/macOS,
+  AppImage/deb/Linux as supported) and signed update manifests. OS code signing/notarization
+  (Developer ID, hardened runtime, Gatekeeper notarization, and Windows Authenticode) is not
+  configured in this pipeline; artifacts are explicitly unsigned non-release builds. Auto-update
+  must not add telemetry or weaken the existing secret redaction. Release artifacts still carry the
+  complete corresponding source and notices required by [ADR 0002](0002-license.md).
 - **Rebuild and unpack the native SQLite addon.** `better-sqlite3` stays as the SQLite driver
   ([ADR 0005](0005-defer-node-sqlite.md)) and must be built for Electron's Node ABI and kept outside
   the ASAR archive (for example, rebuilt by the packaging step and unpacked from
@@ -84,9 +89,9 @@ Use **Electron** for the v4 desktop wrapper.
   Electron has the stronger process-isolation model (`utilityProcess`), security guidance, and
   packaging/signing/update ecosystem for the same architecture.
 - **Keep the browser-only app or install it as a PWA (rejected for v4).** Neither supervises the
-  server, provides an OS-keychain secret store, ships a native installer with code signing and
-  updates, or replaces the terminal-dependent lifecycle. The v1 CLI/browser install remains supported
-  alongside the desktop build; it is not the desktop wrapper.
+  server, provides an OS-keychain secret store, ships a native installer with updates, or replaces the
+  terminal-dependent lifecycle. The v1 CLI/browser install remains supported alongside the desktop
+  build; it is not the desktop wrapper.
 - **Electron with the server in the main process instead of a utility process (considered, not
   chosen).** It is simpler, but synchronous SQLite and scan work would block the window's main
   process. `utilityProcess` is built into Electron and keeps the server's existing process boundary.
@@ -99,11 +104,11 @@ Use **Electron** for the v4 desktop wrapper.
   beside the runtime. This is the main cost of the choice; game-cat is a local desktop tool, not a
   bandwidth-sensitive download.
 - **Application migration is small.** The server, client, schema, API, and contract tests are
-  reused. The new code is an Electron main/preload/utility entry, window and external-link handling,
-  packaging configuration, an optional OS-keychain `SecretStore`, and desktop smoke coverage. The
-  existing Chromium Playwright/axe suite still exercises the renderer.
-- **Release engineering is the real v4 work.** Per-platform signed installers, macOS notarization,
-  Windows Authenticode, Linux packaging, update feeds, and a rebuilt `better-sqlite3` binary for each
+  reused. The new code is an Electron main and utility entry (no preload), window and external-link
+  handling, packaging configuration, an optional OS-keychain `SecretStore`, and desktop smoke
+  coverage. The existing Chromium Playwright/axe suite still exercises the renderer.
+- **Release engineering is the real v4 work.** Per-platform unsigned non-release installers, update
+  feeds authenticated by signed update manifests, and a rebuilt `better-sqlite3` binary for each
   Electron ABI are release gates. The native-addon work extends the existing
   [§11](../specs/game-cat-v1.md#11-open-risks) prebuild risk rather than creating a new driver
   dependency.

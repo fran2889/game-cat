@@ -18,15 +18,32 @@ export const AXE_TAGS = [
   "best-practice",
 ] as const;
 
-export async function collectA11yViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
+export interface A11yCheckOptions {
+  /**
+   * Electron Playwright contexts cannot open the blank aggregation page that
+   * axe's runPartial/finishRun path needs, so the desktop shell runs axe's
+   * same-origin legacy mode instead.
+   */
+  legacyMode?: boolean;
+}
+
+export async function collectA11yViolations(page: Page, options: A11yCheckOptions = {}) {
+  const builder = new AxeBuilder({ page }).withTags([...AXE_TAGS]);
+  if (options.legacyMode === true) {
+    builder.setLegacyMode(true);
+  }
+  const results = await builder.analyze();
   return results.violations.filter(
     (violation) => violation.impact === "serious" || violation.impact === "critical",
   );
 }
 
-export async function expectNoSeriousA11yViolations(page: Page, screen: string): Promise<void> {
-  const violations = await collectA11yViolations(page);
+export async function expectNoSeriousA11yViolations(
+  page: Page,
+  screen: string,
+  options: A11yCheckOptions = {},
+): Promise<void> {
+  const violations = await collectA11yViolations(page, options);
   const summary = violations
     .map((violation) => {
       const nodes = violation.nodes
