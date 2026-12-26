@@ -143,8 +143,9 @@ payload and resources:
 
 - `LICENSE` is the GPL-3.0-only license text; `GPL-NOTICE.txt` contains the app version, source
   revision, corresponding-source URL, and a statement that builds are unsigned non-release
-  artifacts; `THIRD-PARTY-NOTICES.txt` lists Electron and runtime dependencies and the HLTB
-  snapshot. `LICENSE.electron.txt` and `LICENSES.chromium.html` are copied into the app's resources
+  artifacts; `THIRD-PARTY-NOTICES.txt` lists Electron, the transitive `electron-updater`
+  dependencies bundled into the main process, runtime dependencies, and the HLTB snapshot.
+  `LICENSE.electron.txt` and `LICENSES.chromium.html` are copied into the app's resources
   directory.
 - The packaged server reads the same root package version (`APP_VERSION`) and database schema
   version (`DB_SCHEMA_VERSION`) as the repository build; `/api/status` and the startup `ready` log

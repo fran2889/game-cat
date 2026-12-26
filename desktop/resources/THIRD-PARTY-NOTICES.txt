@@ -14,6 +14,11 @@ electron-updater @ELECTRON_UPDATER_VERSION@ (bundled into the desktop main proce
   game-cat verifies signed update manifests before downloading and asks before
   installing.
 
+Bundled electron-updater runtime dependencies (transitive packages compiled into
+the desktop main process; name@version, license declared in
+desktop/package-lock.json):
+@BUNDLED_UPDATER_DEPENDENCIES@
+
 Bundled HLTB snapshot (resources/hltb-dataset.tsv and .meta.json)
   Version: @HLTB_VERSION@ (@HLTB_ROWS@ rows)
   License: MIT, covering the transformed factual dataset from the Kaggle

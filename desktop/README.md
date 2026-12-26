@@ -55,7 +55,8 @@ notarization are not configured.
   generated `latest*.yml` manifests with the EBUM1 scheme (`--verify`, `--public-key-file`).
 - `resources/GPL-NOTICE.txt` and `resources/THIRD-PARTY-NOTICES.txt` — GPL-3.0-only license and
   corresponding-source notice template plus Electron/bundled-dependency third-party notices; the
-  build script fills in the version, source revision, and runtime dependency list.
+  build script fills in the version, source revision, runtime dependency list, and transitive
+  `electron-updater` dependencies compiled into the desktop main process.
 - `build/app` (ignored) — staged application payload consumed by the Electron smoke test and the
   electron-builder package step: root `dist/`, compiled `desktop/dist/`, `resources/`, `migrations/`,
   notices, and Electron-ABI production dependencies for the target architecture.

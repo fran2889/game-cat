@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { collectBundledDependencyLines } from "../../scripts/desktop-notices.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const PACKAGE = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
@@ -143,8 +144,53 @@ describe("desktop packaging layout", () => {
     );
     expect(thirdParty).toContain("Electron");
     expect(thirdParty).toContain("electron-updater @ELECTRON_UPDATER_VERSION@");
+    expect(thirdParty).toContain("@BUNDLED_UPDATER_DEPENDENCIES@");
     expect(thirdParty).toContain("@RUNTIME_DEPENDENCIES@");
     expect(thirdParty).toContain("HLTB");
+  });
+
+  it("lists transitive electron-updater dependencies bundled into the desktop main process", () => {
+    const desktopLock = JSON.parse(
+      readFileSync(join(ROOT, "desktop/package-lock.json"), "utf8"),
+    ) as { packages?: unknown };
+    const lines = collectBundledDependencyLines(desktopLock, "electron-updater");
+    for (const expected of [
+      "builder-util-runtime@",
+      "fs-extra@",
+      "js-yaml@",
+      "lazy-val@",
+      "lodash.escaperegexp@",
+      "lodash.isequal@",
+      "semver@7.7.4 (ISC)",
+      "tiny-typed-emitter@",
+      "argparse@",
+      "graceful-fs@",
+    ]) {
+      expect(lines.some((line) => line.includes(expected))).toBe(true);
+    }
+    expect(lines.some((line) => line.includes("electron-updater@"))).toBe(false);
+
+    const nested = collectBundledDependencyLines(
+      {
+        packages: {
+          "node_modules/entry": {
+            version: "1.0.0",
+            license: "MIT",
+            dependencies: { a: "1", shared: "1" },
+          },
+          "node_modules/a": {
+            version: "1.0.0",
+            license: "MIT",
+            dependencies: { shared: "2" },
+          },
+          "node_modules/a/node_modules/shared": { version: "2.0.0", license: "ISC" },
+          "node_modules/shared": { version: "1.0.0", license: "MIT" },
+          "node_modules/unrelated": { version: "9.0.0", license: "MIT" },
+        },
+      },
+      "entry",
+    );
+    expect(nested).toEqual(["  a@1.0.0 (MIT)", "  shared@1.0.0 (MIT)", "  shared@2.0.0 (ISC)"]);
   });
 
   it("uses the same staged server, client, migrations, resources, and notices on every platform", () => {

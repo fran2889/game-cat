@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadUpdateSigningKey } from "../desktop/src/update-manifest.ts";
 import { resolveNodeGypInvocation, resolveNpmInvocation } from "./desktop-commands.ts";
+import { collectBundledDependencyLines } from "./desktop-notices.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
@@ -139,6 +140,7 @@ function renderNotices(target) {
   const sourceUrl = sha === undefined ? repository : `${repository}/tree/${sha}`;
   const hltbMeta = readJson(join(root, "resources", "hltb-dataset.meta.json")) ?? {};
   const lock = readJson(join(root, "package-lock.json")) ?? {};
+  const desktopLock = readJson(join(desktopDir, "package-lock.json")) ?? {};
   const runtimeDependencies = [
     ...new Set(
       Object.entries(lock.packages ?? {})
@@ -159,6 +161,7 @@ function renderNotices(target) {
         }),
     ),
   ].sort();
+  const bundledUpdaterDependencies = collectBundledDependencyLines(desktopLock, "electron-updater");
 
   const replacements = {
     "@APP_VERSION@": rootPackage.version,
@@ -167,6 +170,7 @@ function renderNotices(target) {
     "@HLTB_VERSION@": String(hltbMeta.version ?? "unknown"),
     "@HLTB_ROWS@": String(hltbMeta.rows ?? 0),
     "@RUNTIME_DEPENDENCIES@": runtimeDependencies.join("\n"),
+    "@BUNDLED_UPDATER_DEPENDENCIES@": bundledUpdaterDependencies.join("\n"),
     "@ELECTRON_UPDATER_VERSION@": String(
       desktopPackage.devDependencies?.["electron-updater"] ?? "unknown",
     ),

@@ -268,9 +268,28 @@ function assertPackagedLayout(identity) {
     thirdParty.includes("electron-updater"),
     "third-party notices do not cover electron-updater",
   );
+  for (const dependency of [
+    "builder-util-runtime@",
+    "fs-extra@",
+    "js-yaml@",
+    "lazy-val@",
+    "lodash.escaperegexp@",
+    "lodash.isequal@",
+    "semver@",
+    "tiny-typed-emitter@",
+  ]) {
+    assert(
+      thirdParty.includes(dependency),
+      `third-party notices do not cover bundled updater dependency ${dependency}`,
+    );
+  }
   assert(thirdParty.includes("better-sqlite3@"), "third-party notices do not cover runtime deps");
   assert(thirdParty.includes("HLTB"), "third-party notices do not cover the HLTB snapshot");
   assert(!thirdParty.includes("@RUNTIME_DEPENDENCIES@"), "third-party notices have placeholders");
+  assert(
+    !thirdParty.includes("@BUNDLED_UPDATER_DEPENDENCIES@"),
+    "third-party notices have unresolved bundled updater placeholders",
+  );
   assert(
     !thirdParty.includes("@ELECTRON_UPDATER_VERSION@"),
     "third-party notices have updater placeholder",
