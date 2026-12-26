@@ -61,7 +61,7 @@
     "data:hltb": "tsx scripts/hltb/build-dataset.ts"
   },
   "dependencies": {
-    "@fastify/static": "10.1.11",
+    "@fastify/static": "11.0.0",
     "@mantine/core": "9.9.1",
     "@mantine/hooks": "9.9.1",
     "@tabler/icons-react": "3.59.0",
@@ -86,7 +86,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "ajv": "^8.20.0",
     "eslint": "10.17.0",
-    "js-yaml": "4.3.3",
+    "js-yaml": "5.5.1",
     "markdownlint-cli2": "0.24.2",
     "prettier": "3.10.3",
     "tsx": "4.23.16",
