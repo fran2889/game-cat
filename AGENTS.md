@@ -37,6 +37,9 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   human-readable on a TTY; the key and `AccountName` are never logged.
 - Secret storage goes through `SecretStore`; v1 uses `config.json`, and a wrapper can inject another
   store without changing Refresh or the API.
+- Pull request titles: use Conventional Commits titles; the `Semantic Pull Request` workflow
+  requires a lowercase subject with no trailing period (except an ellipsis). Add
+  `semantic-pull-request` to the branch ruleset's required checks.
 - Checks: `npm ci && npm run check && npm test`; `npm run check` includes `npm run lint` (ESLint:
   no focused or skipped tests, and no real key, `AccountName`, or raw Steam user path). CI splits
   type-check, lint-and-audit (including actionlint, zizmor, and `npm run audit`), offline doc links,
