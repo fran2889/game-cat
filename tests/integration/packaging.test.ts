@@ -368,7 +368,7 @@ describe("publish-ready package", () => {
     expect(PACKAGE.bin["game-cat"]).toBe("dist/server/cli.js");
     expect(PACKAGE.files).toContain("dist");
     expect(PACKAGE.files).toContain("migrations");
-    expect(PACKAGE.engines.node).toBe(">=24");
+    expect(PACKAGE.engines.node).toBe("24.x");
     expect(PACKAGE.scripts.prepare).toBe("npm run build");
     expect(PACKAGE.main).toBe("./dist/server/index.js");
     expect(PACKAGE.exports?.["."]).toBe("./dist/server/index.js");

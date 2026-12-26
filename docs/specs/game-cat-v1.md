@@ -122,7 +122,7 @@ The following are explicitly out of scope for v1.
 
 ### 1.5 Architecture
 
-- TypeScript end to end. The server is Node 24 or newer with Fastify. SQLite is accessed through
+- TypeScript end to end. The server is Node 24.x with Fastify. SQLite is accessed through
   `better-sqlite3` with the connection settings in [§3.1](#31-connection-settings). The browser client
   is React with Vite, built to static assets and served by the same process in production.
 - Generic plumbing is provided by established libraries rather than hand-written code: Fastify route
@@ -3067,7 +3067,7 @@ The decisions below were settled on [#7](https://github.com/fran2889/game-cat/is
 | Topic             | Decision                                                                                                                                                                                                                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Install           | `npm install -g github:fran2889/game-cat#<tag-or-commit>`, then `game-cat`. A source checkout is the contributor path. No npm registry publish, installers, or Docker in v1.                                                                                                                                        |
-| Runtime           | Node `>=24` and npm with the committed lockfile. v1 declares `.nvmrc` 24; app CI tests 24 and 26. The CLI refuses to start on an older Node.                                                                                                                                                                        |
+| Runtime           | Node `24.x` and npm with the committed lockfile. v1 declares `.nvmrc` 24; app CI tests Node 24.x. The CLI refuses to start on an older Node.                                                                                                                                                                        |
 | Data directory    | OS-standard per-user directory, overridable with `--data-dir` or `GAME_CAT_DATA_DIR`. The database is fixed at `<data-dir>/game-cat.sqlite`; there is no separate `--db` path.                                                                                                                                      |
 | Configuration     | `<data-dir>/config.json`, JSON, mode 0600 on POSIX, validated at startup. Precedence is CLI, then environment, then config file, then defaults.                                                                                                                                                                     |
 | Steam Web API key | Stored in `config.json` or supplied by `GAME_CAT_STEAM_API_KEY`. It never enters SQLite, API responses, or logs. The browser onboarding writes it.                                                                                                                                                                  |
@@ -3089,7 +3089,7 @@ game-cat
 ```
 
 - The git install runs the package's `prepare` build (server and frontend) and installs the `game-cat`
-  binary. It requires Git, Node 24 or newer, and npm.
+  binary. It requires Git, Node 24.x, and npm.
 - Product phases (`v1`, `v2`, `v3`, `v4`) are milestone names, not SemVer majors. The v1 phase ships
   as package version `0.1.0`. Backwards-compatible feature milestones bump the minor version, fixes
   bump the patch version, and `1.0.0` is declared manually when the contract is stable. Do not pin a
@@ -3122,14 +3122,14 @@ Runtime prerequisites:
 
 | Requirement   | Value                                                                                                                               |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Node          | 24 or newer (v1 declares `engines.node: ">=24"`). The CLI checks `process.versions.node` and exits `NODE_VERSION` if older.         |
+| Node          | 24.x (v1 declares `engines.node: "24.x"`). The CLI checks `process.versions.node` and exits `NODE_VERSION` below major 24.          |
 | npm           | The npm shipped with Node 24, using the committed `package-lock.json`. No pnpm or yarn.                                             |
 | Git           | Required for the supported GitHub install. Not required after installation.                                                         |
 | Steam API key | A Steam Web API key, required before the first Fetch. Stored in `config.json` or `GAME_CAT_STEAM_API_KEY`; never in SQLite or logs. |
 | Disk          | A writable local data directory. Network shares are unsupported because SQLite WAL needs shared-memory semantics.                   |
 | Network       | Required for the first Fetch and for Full Refresh. Cached data remains browsable offline.                                           |
 
-The app CI matrix is Node 24 and Node 26. Native modules in the app must publish prebuilt binaries for
+The app CI runs Node 24.x. Native modules in the app must publish prebuilt binaries for
 supported platforms; otherwise the install needs a C/C++ toolchain.
 
 ### 8.3 Data directory and configuration
@@ -3896,8 +3896,8 @@ issues, PRs, and test names.
 
 ### 9.9 Quality gates
 
-- [ ] `AC-Q1` `npm ci && npm run check` passes with no Prettier, Markdownlint, or link-validation
-      errors.
+- [ ] `AC-Q1` `npm ci && npm run check` passes with no Prettier or Markdownlint errors, and the
+      `doc-links` check validates documentation links.
 - [ ] `AC-Q2` Unit, integration, contract, and end-to-end suites pass in CI with no `.only` and no
       skipped acceptance test.
 - [ ] `AC-Q3` The performance budgets in [§10.5](#105-performance-tests) pass on the reference
@@ -4057,9 +4057,9 @@ npm run test:e2e         # Playwright + axe
 npm run test:perf        # 20k evaluator and API budgets
 ```
 
-CI runs Node 24 and Node 26 on Linux for unit, integration, contract, build, and `npm run check`.
-End-to-end runs on Node 24 with Chromium. Performance runs on the reference runner or a dedicated
-nightly job. Windows and macOS are manual/nightly until the manual checklist is green.
+CI runs Node 24.x on Linux for unit, integration, contract, build, and `npm run check`.
+End-to-end runs with Chromium. Performance runs on the reference runner or a dedicated nightly job.
+Windows and macOS are manual/nightly until the manual checklist is green.
 
 A change is done when the relevant criteria are checked, `npm run check` passes, the full test suite
 passes, no acceptance test is skipped, and the PR links this section.

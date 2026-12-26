@@ -26,7 +26,7 @@ Steam client or a macOS/Windows host, is in
 
 ## Install
 
-Node 24 or newer and npm with the committed lockfile are required. The supported install is a pinned
+Node 24.x and npm with the committed lockfile are required. The supported install is a pinned
 Git tag or commit; a floating branch can change the data contract.
 
 ```sh
@@ -49,7 +49,9 @@ SemVer independently:
 - `1.0.0` is declared manually when the contract is stable.
 - `DB_SCHEMA_VERSION` is independent of the package version; `game-cat --version` prints both.
 
-`APP_VERSION` is read from `package.json`, which is the single source of truth.
+`APP_VERSION` is read from `package.json`, which is the single source of truth. Release-please
+prepares SemVer tags, GitHub releases, and `CHANGELOG.md` from Conventional Commits on `main`; merge
+the release pull request to cut a release.
 
 ```sh
 game-cat --help       # documented flags
@@ -86,13 +88,13 @@ upstream payloads, and launch options are never logged.
 
 ## Development
 
-Requires Node 24 or newer and npm with the committed lockfile.
+Requires Node 24.x and npm with the committed lockfile.
 
 ```sh
 npm ci
 npm run dev        # API on 4780, Vite UI on http://127.0.0.1:5173/
 npm test           # unit, integration, contract, and packaging metadata
-npm run check      # formatting, Markdown, links, and typecheck
+npm run check      # formatting, Markdown, typecheck, and lint
 npm run build      # server and static client in dist/
 npm start          # production-shaped single process
 npm run test:e2e   # Playwright with headless Chromium
@@ -141,10 +143,12 @@ publishing, unsigned non-release artifact labeling, and platform release checks/
 in
 [`docs/release/v4-desktop-checklist.md`](docs/release/v4-desktop-checklist.md).
 
-`npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs
-`npm run check`, `npm run build`, and `npm test` on Node 24 and 26 (Linux),
-E2E on Node 24 with Chromium, and the package smoke test on Node 24. Performance budgets run in the
-nightly/manual `perf` workflow (Node 24 with Chromium), not on every pull request. See
+`npm run check` runs Prettier, Markdownlint, typecheck, and ESLint. CI runs the
+repository checks, build, and unit, integration, and contract tests on Node 24.x (Linux), E2E
+with Chromium, and the package and desktop smoke tests. CI also lints and audits workflows, checks
+local documentation links, and runs the production dependency audit. Performance budgets and
+external documentation links run in the nightly/manual `nightly` workflow (Node 24.x with Chromium),
+not on every pull request. See
 [§10.7](docs/specs/game-cat-v1.md#107-ci-and-commands) and the recorded
 [release checklist](docs/release/v1-checklist.md).
 

@@ -103,7 +103,7 @@ release gate. The reference machine must run the same command before AC-Q3 is si
 
 `npm run test:perf` is not part of pull-request CI: a shared or noisy runner would make timing
 budgets flaky. The dedicated nightly job is
-[`.github/workflows/perf.yml`](../.github/workflows/perf.yml) (`schedule` plus manual
+[`.github/workflows/nightly.yml`](../.github/workflows/nightly.yml) (`schedule` plus manual
 `workflow_dispatch`). It runs on `ubuntu-latest` with Node 24 and Chromium. To run the same job by
 hand:
 

@@ -1,0 +1,18 @@
+name: Set up Node
+description: Install Node from .nvmrc and the locked npm dependencies
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          desktop/package-lock.json
+    - name: Install dependencies
+      shell: bash
+      # The lint-and-audit job runs `npm run audit`; skip the redundant
+      # install-time audit.
+      run: npm ci --ignore-scripts --no-audit
