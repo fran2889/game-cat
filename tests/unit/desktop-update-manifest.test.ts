@@ -107,6 +107,36 @@ describe("update manifest signing (EBUM1)", () => {
     ).toMatch(/blockMapSize/);
   });
 
+  it("signs and validates the file-level admin rights requirement", () => {
+    const keys = makeKeyPair();
+    const manifest: UpdateManifestInfo = {
+      version: "1.2.3",
+      files: [
+        {
+          url: "game-cat-1.2.3-win-x64-unsigned.exe",
+          sha512: "abc123",
+          size: 100,
+          blockMapSize: 12,
+          isAdminRightsRequired: true,
+        },
+      ],
+    };
+    expect(canonicalizeForSigning(manifest)).toContain("isAdminRightsRequired:true");
+    const signed = signUpdateManifestInfo(manifest, keys.privateKey);
+    expect(verifyManifestSignatures(signed, [keys.publicKey]).ok).toBe(true);
+    const tampered = {
+      ...signed,
+      files: [{ ...signed.files[0]!, isAdminRightsRequired: false }],
+    };
+    expect(verifyManifestSignatures(tampered, [keys.publicKey]).ok).toBe(false);
+    expect(
+      validateSignedManifestShape({
+        version: "1.2.3",
+        files: [{ url: "a.exe", sha512: "abc", isAdminRightsRequired: "true" }],
+      } as unknown as UpdateManifestInfo),
+    ).toMatch(/isAdminRightsRequired/);
+  });
+
   it("rejects unsigned manifests and invalid shapes", () => {
     const keys = makeKeyPair();
     expect(verifyManifestSignatures(sampleManifest(), [keys.publicKey]).ok).toBe(false);

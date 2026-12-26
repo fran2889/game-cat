@@ -22,6 +22,7 @@ export interface UpdateManifestFile {
   size?: number;
   blockMapUrl?: string;
   blockMapSize?: number;
+  isAdminRightsRequired?: boolean;
   [key: string]: unknown;
 }
 
@@ -76,6 +77,9 @@ export function canonicalizeForSigning(info: UpdateManifestInfo): string {
     }
     if (file?.blockMapSize != null) {
       fields.push(`blockMapSize:${encodeField(file.blockMapSize)}`);
+    }
+    if (file?.isAdminRightsRequired != null) {
+      fields.push(`isAdminRightsRequired:${encodeField(file.isAdminRightsRequired)}`);
     }
     return `file:${fields.join("\t")}`;
   });
@@ -166,6 +170,9 @@ export function validateSignedManifestShape(info: UpdateManifestInfo | null): st
     }
     if (file.blockMapSize != null && typeof file.blockMapSize !== "number") {
       return `files[${index}].blockMapSize must be a number`;
+    }
+    if (file.isAdminRightsRequired != null && typeof file.isAdminRightsRequired !== "boolean") {
+      return `files[${index}].isAdminRightsRequired must be a boolean`;
     }
     const fileUrlError = manifestArtifactUrlError(file.url);
     if (fileUrlError !== null) {
