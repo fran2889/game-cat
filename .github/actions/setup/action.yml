@@ -1,27 +1,12 @@
 name: Set up Node
 description: Install Node from .nvmrc and the locked npm dependencies
 
-inputs:
-  node-version:
-    description: Node version override; defaults to .nvmrc
-    required: false
-    default: ""
-
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      if: ${{ inputs.node-version == '' }}
       with:
         node-version-file: .nvmrc
-        cache: npm
-        cache-dependency-path: |
-          package-lock.json
-          desktop/package-lock.json
-    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      if: ${{ inputs.node-version != '' }}
-      with:
-        node-version: ${{ inputs.node-version }}
         cache: npm
         cache-dependency-path: |
           package-lock.json

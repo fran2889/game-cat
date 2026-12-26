@@ -1,6 +1,6 @@
 # game-cat
 
-TypeScript end to end: a Fastify server and a React/Vite client in one Node process. Node 24 or newer.
+TypeScript end to end: a Fastify server and a React/Vite client in one Node process. Node 24.x.
 
 - v1 contract: [docs/specs/game-cat-v1.md](docs/specs/game-cat-v1.md) is the single authoritative
   v1 specification. It was merged via [#8](https://github.com/fran2889/game-cat/issues/8) and retired
@@ -41,9 +41,9 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   no focused or skipped tests, and no real key, `AccountName`, or raw Steam user path). CI splits
   type-check, lint-and-audit (including actionlint, zizmor, and `npm run audit`), offline doc links,
   build, unit/integration/contract tests, E2E, package, and desktop jobs and aggregates them in
-  `merge-gate`. It builds and tests on Node 24 and 26, runs E2E on Node 24 with Chromium, runs the
-  package and desktop smoke tests, and keeps performance and external doc links in the
-  nightly/manual `perf` workflow.
+  `merge-gate`. It builds and tests on Node 24.x, runs E2E with Chromium, runs the package and
+  desktop smoke tests, and keeps performance and external doc links in the nightly/manual `perf`
+  workflow.
 - Release evidence: [docs/release/v1-checklist.md](docs/release/v1-checklist.md) records the Linux
   results and the macOS/Windows and real-Steam gaps. [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md)
   is canonical for desktop build/install checks, update feed/manifest signing/publishing/manual

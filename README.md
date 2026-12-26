@@ -26,7 +26,7 @@ Steam client or a macOS/Windows host, is in
 
 ## Install
 
-Node 24 or newer and npm with the committed lockfile are required. The supported install is a pinned
+Node 24.x and npm with the committed lockfile are required. The supported install is a pinned
 Git tag or commit; a floating branch can change the data contract.
 
 ```sh
@@ -86,7 +86,7 @@ upstream payloads, and launch options are never logged.
 
 ## Development
 
-Requires Node 24 or newer and npm with the committed lockfile.
+Requires Node 24.x and npm with the committed lockfile.
 
 ```sh
 npm ci
@@ -142,11 +142,11 @@ in
 [`docs/release/v4-desktop-checklist.md`](docs/release/v4-desktop-checklist.md).
 
 `npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs the
-repository checks, build, and unit, integration, and contract tests on Node 24 and 26 (Linux), E2E
-on Node 24 with Chromium, and the package and desktop smoke tests on Node 24. CI also lints and
-audits workflows, checks local documentation links, and runs the production dependency audit.
-Performance budgets and external documentation links run in the nightly/manual `perf` workflow
-(Node 24 with Chromium), not on every pull request. See
+repository checks, build, and unit, integration, and contract tests on Node 24.x (Linux), E2E
+with Chromium, and the package and desktop smoke tests. CI also lints and audits workflows, checks
+local documentation links, and runs the production dependency audit. Performance budgets and
+external documentation links run in the nightly/manual `perf` workflow (Node 24.x with Chromium),
+not on every pull request. See
 [§10.7](docs/specs/game-cat-v1.md#107-ci-and-commands) and the recorded
 [release checklist](docs/release/v1-checklist.md).
 
