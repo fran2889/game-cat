@@ -92,7 +92,7 @@ Requires Node 24.x and npm with the committed lockfile.
 npm ci
 npm run dev        # API on 4780, Vite UI on http://127.0.0.1:5173/
 npm test           # unit, integration, contract, and packaging metadata
-npm run check      # formatting, Markdown, links, and typecheck
+npm run check      # formatting, Markdown, typecheck, and lint
 npm run build      # server and static client in dist/
 npm start          # production-shaped single process
 npm run test:e2e   # Playwright with headless Chromium
@@ -141,7 +141,7 @@ publishing, unsigned non-release artifact labeling, and platform release checks/
 in
 [`docs/release/v4-desktop-checklist.md`](docs/release/v4-desktop-checklist.md).
 
-`npm run check` runs Prettier, Markdownlint, link validation, typecheck, and ESLint. CI runs the
+`npm run check` runs Prettier, Markdownlint, typecheck, and ESLint. CI runs the
 repository checks, build, and unit, integration, and contract tests on Node 24.x (Linux), E2E
 with Chromium, and the package and desktop smoke tests. CI also lints and audits workflows, checks
 local documentation links, and runs the production dependency audit. Performance budgets and

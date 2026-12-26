@@ -49,7 +49,6 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run lint:md
-      - run: npm run lint:links
 
   doc-links:
     runs-on: ubuntu-latest

@@ -56,9 +56,8 @@
     "format:check": "prettier --check .",
     "audit": "npm audit --omit=dev --audit-level=moderate",
     "lint:md": "markdownlint-cli2 \"**/*.md\"",
-    "lint:links": "remark --frail --quiet .",
     "lint": "eslint .",
-    "check": "npm run format:check && npm run lint:md && npm run lint:links && npm run typecheck && npm run lint",
+    "check": "npm run format:check && npm run lint:md && npm run typecheck && npm run lint",
     "data:hltb": "tsx scripts/hltb/build-dataset.ts"
   },
   "dependencies": {
@@ -90,8 +89,6 @@
     "js-yaml": "4.3.3",
     "markdownlint-cli2": "0.24.1",
     "prettier": "3.10.1",
-    "remark-cli": "12.0.1",
-    "remark-validate-links": "13.1.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vite": "8.3.8",

@@ -3896,8 +3896,8 @@ issues, PRs, and test names.
 
 ### 9.9 Quality gates
 
-- [ ] `AC-Q1` `npm ci && npm run check` passes with no Prettier, Markdownlint, or link-validation
-      errors.
+- [ ] `AC-Q1` `npm ci && npm run check` passes with no Prettier or Markdownlint errors, and the
+      `doc-links` check validates documentation links.
 - [ ] `AC-Q2` Unit, integration, contract, and end-to-end suites pass in CI with no `.only` and no
       skipped acceptance test.
 - [ ] `AC-Q3` The performance budgets in [§10.5](#105-performance-tests) pass on the reference
