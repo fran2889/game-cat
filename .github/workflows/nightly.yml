@@ -1,4 +1,4 @@
-name: Perf
+name: Nightly
 
 on:
   schedule:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: perf
+  group: nightly
   cancel-in-progress: false
 
 jobs:

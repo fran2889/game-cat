@@ -147,7 +147,7 @@ in
 repository checks, build, and unit, integration, and contract tests on Node 24.x (Linux), E2E
 with Chromium, and the package and desktop smoke tests. CI also lints and audits workflows, checks
 local documentation links, and runs the production dependency audit. Performance budgets and
-external documentation links run in the nightly/manual `perf` workflow (Node 24.x with Chromium),
+external documentation links run in the nightly/manual `nightly` workflow (Node 24.x with Chromium),
 not on every pull request. See
 [§10.7](docs/specs/game-cat-v1.md#107-ci-and-commands) and the recorded
 [release checklist](docs/release/v1-checklist.md).

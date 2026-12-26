@@ -27,7 +27,7 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   `npm run contract:golden`; recapture deliberately when a response changes, never to make a
   failing schema agree with itself.
 - Performance: `npm run test:perf` enforces the §10.5 budgets against fixed 20,000-Game and
-  1,300-Game fixtures; see [docs/perf.md](docs/perf.md). It runs in the nightly/manual `perf`
+  1,300-Game fixtures; see [docs/perf.md](docs/perf.md). It runs in the nightly/manual `nightly`
   workflow (with external documentation link checks), not on every pull request.
 - Packaging: `bin`, `files`, and `prepare` are the supported Git-install path. `npm run test:package`
   packs, installs the tarball into a temporary prefix, and starts the installed binary.
@@ -50,7 +50,7 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   type-check, lint-and-audit (including actionlint, zizmor, and `npm run audit`), offline doc links,
   build, unit/integration/contract tests, E2E, package, and desktop jobs and aggregates them in
   `merge-gate`. It builds and tests on Node 24.x, runs E2E with Chromium, runs the package and
-  desktop smoke tests, and keeps performance and external doc links in the nightly/manual `perf`
+  desktop smoke tests, and keeps performance and external doc links in the nightly/manual `nightly`
   workflow.
 - Release evidence: [docs/release/v1-checklist.md](docs/release/v1-checklist.md) records the Linux
   results and the macOS/Windows and real-Steam gaps. [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md)
