@@ -161,7 +161,7 @@ describe("desktop packaging layout", () => {
       "lazy-val@",
       "lodash.escaperegexp@",
       "lodash.isequal@",
-      "semver@7.7.4 (ISC)",
+      "semver@7.8.6 (ISC)",
       "tiny-typed-emitter@",
       "argparse@",
       "graceful-fs@",

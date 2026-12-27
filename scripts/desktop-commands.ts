@@ -5,7 +5,7 @@
 // entrypoints so the scripts stay shell-free; use cmd.exe only as a fallback
 // when npm's JavaScript entrypoint cannot be located.
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 export interface CommandInvocation {
   command: string;
@@ -15,7 +15,6 @@ export interface CommandInvocation {
 
 export interface NpmInvocationOptions {
   platform?: NodeJS.Platform;
-  env?: NodeJS.ProcessEnv;
   execPath?: string;
   existsSync?: (path: string) => boolean;
 }
@@ -32,18 +31,21 @@ export function resolveNpmInvocation(
   options: NpmInvocationOptions = {},
 ): CommandInvocation {
   const platform = options.platform ?? process.platform;
-  const env = options.env ?? process.env;
   const execPath = options.execPath ?? process.execPath;
   const hasFile = options.existsSync ?? existsSync;
+  const execDir = dirname(execPath);
 
-  const npmExecPath = env.npm_execpath;
-  if (typeof npmExecPath === "string" && /\.[cm]?js$/i.test(npmExecPath) && hasFile(npmExecPath)) {
-    return { command: execPath, args: [npmExecPath, ...args] };
-  }
-
-  const localCli = join(dirname(execPath), "node_modules", "npm", "bin", "npm-cli.js");
-  if (hasFile(localCli)) {
-    return { command: execPath, args: [localCli, ...args] };
+  const npmCliCandidates =
+    platform === "win32"
+      ? [join(execDir, "node_modules", "npm", "bin", "npm-cli.js")]
+      : [
+          resolve(execDir, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+          join(execDir, "node_modules", "npm", "bin", "npm-cli.js"),
+        ];
+  for (const npmCli of npmCliCandidates) {
+    if (hasFile(npmCli)) {
+      return { command: execPath, args: [npmCli, ...args] };
+    }
   }
 
   if (platform !== "win32") {
@@ -52,7 +54,7 @@ export function resolveNpmInvocation(
 
   const commandLine = ["npm", ...args.map(quoteWindowsCommandArg)].join(" ");
   return {
-    command: env.ComSpec ?? env.COMSPEC ?? "cmd.exe",
+    command: "cmd.exe",
     args: ["/d", "/s", "/c", `"${commandLine}"`],
     windowsVerbatimArguments: true,
   };
