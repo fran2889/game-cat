@@ -11,3 +11,4 @@ migrations/
 .idea/
 src/client/theme.generated.css
 tests/contract/golden.json
+CHANGELOG.md

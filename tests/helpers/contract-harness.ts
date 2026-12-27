@@ -231,12 +231,13 @@ function normalizeLocation(location: string): string {
 
 /**
  * Replace the values that legitimately change between captures with fixed,
- * schema-valid placeholders. Everything else stays exact: a field that moves,
+ * schema-valid placeholders. The app version changes with every release, so
+ * it is pinned too. Everything else stays exact: a field that moves,
  * disappears, or changes type fails the golden comparison.
  */
-export function normalizeContractValue(value: unknown): unknown {
+export function normalizeContractValue(value: unknown, path: readonly string[] = []): unknown {
   if (Array.isArray(value)) {
-    return value.map(normalizeContractValue);
+    return value.map((child) => normalizeContractValue(child, path));
   }
   if (value !== null && typeof value === "object") {
     return Object.fromEntries(
@@ -247,7 +248,10 @@ export function normalizeContractValue(value: unknown): unknown {
         if (key === "dataDir") {
           return [key, "/contract/data"];
         }
-        return [key, normalizeContractValue(child)];
+        if (key === "version" && path.length === 2 && path[0] === "data" && path[1] === "app") {
+          return [key, "0.0.0"];
+        }
+        return [key, normalizeContractValue(child, [...path, key])];
       }),
     );
   }
