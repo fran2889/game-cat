@@ -48,18 +48,14 @@ describe("desktop build command resolution", () => {
     });
   });
 
-  it("falls back to cmd.exe instead of spawning npm.cmd directly on Windows", () => {
-    expect(
+  it("rejects missing npm CLI on Windows instead of spawning a shell command", () => {
+    expect(() =>
       resolveNpmInvocation(["ci", "--prefix", "C:\\path with spaces"], {
         platform: "win32",
         execPath: "C:\\node\\node.exe",
         existsSync: () => false,
       }),
-    ).toEqual({
-      command: "cmd.exe",
-      args: ["/d", "/s", "/c", '"npm "ci" "--prefix" "C:\\path with spaces""'],
-      windowsVerbatimArguments: true,
-    });
+    ).toThrow(/cannot locate npm-cli\.js/);
   });
 
   it("guards the Linux-only packaged-app smoke runner", () => {

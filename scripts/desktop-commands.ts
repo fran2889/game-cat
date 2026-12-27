@@ -1,29 +1,21 @@
 // Cross-platform process invocations for the desktop build scripts.
 //
 // Windows cannot execute .cmd/.bat shims directly without a shell, and Node's
-// child_process APIs no longer launch them implicitly. Prefer the Node CLI
-// entrypoints so the scripts stay shell-free; use cmd.exe only as a fallback
-// when npm's JavaScript entrypoint cannot be located.
+// child_process APIs no longer launch them implicitly. Invoke npm through its
+// Node CLI entrypoint so the scripts stay shell-free; fail if Windows has no
+// locateable JavaScript entrypoint rather than building a shell command.
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 export interface CommandInvocation {
   command: string;
   args: string[];
-  windowsVerbatimArguments?: boolean;
 }
 
 export interface NpmInvocationOptions {
   platform?: NodeJS.Platform;
   execPath?: string;
   existsSync?: (path: string) => boolean;
-}
-
-function quoteWindowsCommandArg(value: string): string {
-  if (/[\r\n"]/.test(value)) {
-    throw new Error(`unsupported character in Windows command argument: ${JSON.stringify(value)}`);
-  }
-  return `"${value}"`;
 }
 
 export function resolveNpmInvocation(
@@ -52,12 +44,9 @@ export function resolveNpmInvocation(
     return { command: "npm", args: [...args] };
   }
 
-  const commandLine = ["npm", ...args.map(quoteWindowsCommandArg)].join(" ");
-  return {
-    command: "cmd.exe",
-    args: ["/d", "/s", "/c", `"${commandLine}"`],
-    windowsVerbatimArguments: true,
-  };
+  throw new Error(
+    `cannot locate npm-cli.js beside ${execPath}; install npm next to Node or invoke it from a Node distribution`,
+  );
 }
 
 export function resolveNodeGypInvocation(
