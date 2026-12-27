@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Troubleshooting
-    url: https://github.com/fran2889/game-cat#lifecycle-and-logs
+    url: https://github.com/fran2889/game-cat#troubleshooting
     about: Logs, lifecycle, and common runtime problems.
   - name: Report a security vulnerability
     url: https://github.com/fran2889/game-cat/security/advisories/new

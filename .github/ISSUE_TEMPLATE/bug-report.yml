@@ -6,12 +6,13 @@ body:
     attributes:
       value: |
         Before submitting, check the
-        [known issues](https://github.com/fran2889/game-cat/issues)
+        [troubleshooting section](https://github.com/fran2889/game-cat#troubleshooting)
         first.
 
         Confirm you are on the
         [latest release](https://github.com/fran2889/game-cat/releases/latest)
-        and include the logs or console output described below.
+        and that this is not a
+        [known issue](https://github.com/fran2889/game-cat/issues).
   - type: textarea
     id: description
     attributes:
