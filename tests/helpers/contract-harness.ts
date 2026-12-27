@@ -114,6 +114,8 @@ export function startContractServer(): ContractServer {
         steamApiKey: "SECRET_KEY",
         configuredSteamId64: TEST_STEAM_ID64,
         schemaVersion: db.schemaVersion,
+        // Pin the release version so a package bump does not drift the golden fixture.
+        version: "0.0.0",
         db: db.raw,
         hltb,
       }),
@@ -231,13 +233,12 @@ function normalizeLocation(location: string): string {
 
 /**
  * Replace the values that legitimately change between captures with fixed,
- * schema-valid placeholders. The app version changes with every release, so
- * it is pinned too. Everything else stays exact: a field that moves,
+ * schema-valid placeholders. Everything else stays exact: a field that moves,
  * disappears, or changes type fails the golden comparison.
  */
-export function normalizeContractValue(value: unknown, path: readonly string[] = []): unknown {
+export function normalizeContractValue(value: unknown): unknown {
   if (Array.isArray(value)) {
-    return value.map((child) => normalizeContractValue(child, path));
+    return value.map(normalizeContractValue);
   }
   if (value !== null && typeof value === "object") {
     return Object.fromEntries(
@@ -248,10 +249,7 @@ export function normalizeContractValue(value: unknown, path: readonly string[] =
         if (key === "dataDir") {
           return [key, "/contract/data"];
         }
-        if (key === "version" && path.length === 2 && path[0] === "data" && path[1] === "app") {
-          return [key, "0.0.0"];
-        }
-        return [key, normalizeContractValue(child, [...path, key])];
+        return [key, normalizeContractValue(child)];
       }),
     );
   }

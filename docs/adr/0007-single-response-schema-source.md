@@ -26,8 +26,9 @@ schema.
 - Independence comes from data, not a second schema:
   - `tests/contract/golden.json` holds responses captured from the live HTTP boundary by
     `npm run contract:golden`. Only volatile values (timestamps, generated UUIDs, request IDs, the
-    temporary data directory, the app version reported by `/api/status`) are normalised to fixed
-    placeholder values.
+    temporary data directory) are normalised to fixed placeholder values. The app version reported
+    by `/api/status` is pinned to a fixed placeholder when the contract harness builds the status
+    response.
   - The contract suite compares every current response, status code, and documented `Location`
     header against the fixture.
   - The fixture is also validated against the shared response schema.
