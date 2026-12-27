@@ -12,7 +12,7 @@ Shared title and body rules: CONTRIBUTING.md, Issue and PR titles and bodies.
 Say what is missing or wrong today, and why it matters. Do not restate the title.
 Scope: name the affected feature (Library, Game detail, Smart Collections,
 editor, onboarding, Settings, ...) or deployment target (browser or Electron
-desktop), not a file. Delete the section when none apply.
+desktop). Delete the section when none apply.
 
 Delete Notes when there are none.
 -->
