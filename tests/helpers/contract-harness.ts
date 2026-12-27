@@ -114,6 +114,8 @@ export function startContractServer(): ContractServer {
         steamApiKey: "SECRET_KEY",
         configuredSteamId64: TEST_STEAM_ID64,
         schemaVersion: db.schemaVersion,
+        // Pin the release version so a package bump does not drift the golden fixture.
+        version: "0.0.0",
         db: db.raw,
         hltb,
       }),

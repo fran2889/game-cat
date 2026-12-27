@@ -8,3 +8,4 @@ ignores:
   - "**/playwright-report/**"
   - "**/.data/**"
   - .idea/**
+  - CHANGELOG.md
