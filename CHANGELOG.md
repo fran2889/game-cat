@@ -1,0 +1,76 @@
+# Changelog
+
+## [0.2.0](https://github.com/fran2889/game-cat/compare/v0.1.0...v0.2.0) (2026-12-28)
+
+
+### Features
+
+* add editor autosave, recovery, and selection handoff ([#33](https://github.com/fran2889/game-cat/issues/33)) ([6b1daa2](https://github.com/fran2889/game-cat/commit/6b1daa28e0ad70d7fb5fc80341b606bff8337a3b))
+* add onboarding and settings ([#34](https://github.com/fran2889/game-cat/issues/34)) ([a7a4368](https://github.com/fran2889/game-cat/commit/a7a4368a88ce110bfeade1e13808446eb242ce7f))
+* add ownership refresh and Account binding ([#26](https://github.com/fran2889/game-cat/issues/26)) ([8583163](https://github.com/fran2889/game-cat/commit/85831630b559f873291f914a7770ee27e094e852))
+* add Refresh progress and the Refresh-errors view ([#35](https://github.com/fran2889/game-cat/issues/35)) ([126a011](https://github.com/fran2889/game-cat/commit/126a01188bcae1427f0a87cd0c364464a265f835))
+* add shared request-parsing primitives ([#51](https://github.com/fran2889/game-cat/issues/51)) ([be1b0fe](https://github.com/fran2889/game-cat/commit/be1b0fee8cfb2d517e4d1cac534fe75d7571e32a))
+* add the bootable app shell and startup contract ([#21](https://github.com/fran2889/game-cat/issues/21)) ([d55a405](https://github.com/fran2889/game-cat/commit/d55a4052d1899a09fbd3e355971e7077f12a58a6))
+* add the general Refresh engine and run API ([#27](https://github.com/fran2889/game-cat/issues/27)) ([c9f3d67](https://github.com/fran2889/game-cat/commit/c9f3d672b0cf9a7805317f7ff9c7b645326dd207))
+* add the Rule evaluator and preview editor ([#31](https://github.com/fran2889/game-cat/issues/31)) ([4f6fd0f](https://github.com/fran2889/game-cat/commit/4f6fd0fee83f209dd10ea297de7db5bce3d5a29a))
+* add the SQLite schema and migration runner ([#22](https://github.com/fran2889/game-cat/issues/22)) ([e607f13](https://github.com/fran2889/game-cat/commit/e607f13133ec63c93c4241e3c6813f877756a3b3))
+* add the Steam review summary source ([#30](https://github.com/fran2889/game-cat/issues/30)) ([8211ebf](https://github.com/fran2889/game-cat/commit/8211ebfa67a7399313443cfb81101166e8884d60))
+* add the SteamSpy Tags source ([#28](https://github.com/fran2889/game-cat/issues/28)) ([20ae402](https://github.com/fran2889/game-cat/commit/20ae4024dcb137c00c36e2feae835eef2941e5cb))
+* add the Storefront Metadata source ([#29](https://github.com/fran2889/game-cat/issues/29)) ([e8ec1dc](https://github.com/fran2889/game-cat/commit/e8ec1dcc5547e502638b449e073985b743a78d1f))
+* align editor chrome with the mockup ([#93](https://github.com/fran2889/game-cat/issues/93)) ([c88a5ce](https://github.com/fran2889/game-cat/commit/c88a5ce2ef7cbef73ac92ee65be54b9e385f32cd))
+* align shell chrome and icons with the mockup ([#92](https://github.com/fran2889/game-cat/issues/92)) ([68bfbd7](https://github.com/fran2889/game-cat/commit/68bfbd7dcb574881f213c9e12230c752b3a531a6))
+* build Games and Steam Collections reads with Kysely ([#56](https://github.com/fran2889/game-cat/issues/56)) ([96e51c7](https://github.com/fran2889/game-cat/commit/96e51c765e0f08b1f15d149000d15cb3a68ccc85))
+* build Refresh run, source-state, and progress persistence with Kysely ([#58](https://github.com/fran2889/game-cat/issues/58)) ([67ee056](https://github.com/fran2889/game-cat/commit/67ee056b3542bcea322f802d9468877a3a09409a))
+* build the Library browser and Game detail ([#25](https://github.com/fran2889/game-cat/issues/25)) ([ec194e6](https://github.com/fran2889/game-cat/commit/ec194e61c4192ed3f523fd798a29fe681ab3b1b8))
+* build the remaining read repositories with Kysely ([#57](https://github.com/fran2889/game-cat/issues/57)) ([e25a7f8](https://github.com/fran2889/game-cat/commit/e25a7f828c1fd85c011ba0a24dabc72ad3608425))
+* **client:** add Mantine provider and dark theme ([#66](https://github.com/fran2889/game-cat/issues/66)) ([fea05e0](https://github.com/fran2889/game-cat/commit/fea05e04f2cb487c21388bdb98f50191fd754a33))
+* **client:** convert the Library view to Mantine ([#66](https://github.com/fran2889/game-cat/issues/66)) ([90c5fb0](https://github.com/fran2889/game-cat/commit/90c5fb0c5c4a3a7c33d8909e324c859005f877b3))
+* **client:** match the mockup detail, breadcrumb, and table content ([#90](https://github.com/fran2889/game-cat/issues/90)) ([#107](https://github.com/fran2889/game-cat/issues/107)) ([f6d4b5f](https://github.com/fran2889/game-cat/commit/f6d4b5f4ff9f88a5f23a7c026a0d2b18a7ff0c57))
+* **client:** match the prototype detail drawer, top bar, and table ([#76](https://github.com/fran2889/game-cat/issues/76)) ([#106](https://github.com/fran2889/game-cat/issues/106)) ([e6e59d1](https://github.com/fran2889/game-cat/commit/e6e59d1bd7520f2f577b33132ddd8d4784e203e2))
+* **client:** replace fetch wrappers and polling with TanStack Query ([#64](https://github.com/fran2889/game-cat/issues/64)) ([3650d6b](https://github.com/fran2889/game-cat/commit/3650d6b676c710d75ec63ed400b1a8784132922a))
+* **collections:** evaluate dynamic Steam Collections at read time ([#110](https://github.com/fran2889/game-cat/issues/110)) ([#115](https://github.com/fran2889/game-cat/issues/115)) ([8b89337](https://github.com/fran2889/game-cat/commit/8b89337a35d288a37b190db990a6c40fc7c50d08))
+* complete the accessibility and responsive pass ([#37](https://github.com/fran2889/game-cat/issues/37)) ([d4c3733](https://github.com/fran2889/game-cat/commit/d4c37333c65d398793bfb4d55b72552ab60ee547))
+* **desktop:** Electron desktop wrapper for v4 ([#124](https://github.com/fran2889/game-cat/issues/124)) ([f681dea](https://github.com/fran2889/game-cat/commit/f681dea6673f4b55ade6ea5b3e1cbe61902e4a44))
+* generate the theme stylesheet at build time ([#83](https://github.com/fran2889/game-cat/issues/83)) ([dffe8f2](https://github.com/fran2889/game-cat/commit/dffe8f2907e751e07027539d32c46f257801045a))
+* give the active sidebar row an accent edge ([#86](https://github.com/fran2889/game-cat/issues/86)) ([d796242](https://github.com/fran2889/game-cat/commit/d7962425aaee40dd785632915ef9aba0472b0a8b))
+* **hltb:** bundle a snapshot and add opt-in live lookup ([#10](https://github.com/fran2889/game-cat/issues/10)) ([#108](https://github.com/fran2889/game-cat/issues/108)) ([a6b0ee3](https://github.com/fran2889/game-cat/commit/a6b0ee3ce26b31c0b8fc1ec1bb0af36a34637b8a))
+* **http:** serialise every API response from route schemas ([#102](https://github.com/fran2889/game-cat/issues/102)) ([c71f7e0](https://github.com/fran2889/game-cat/commit/c71f7e0d3d1b4d54b4e2f9e09ce9ce261456e9d1))
+* **lint:** express the release audits as ESLint rules ([#63](https://github.com/fran2889/game-cat/issues/63)) ([285cbd2](https://github.com/fran2889/game-cat/commit/285cbd28177fe107690c62954d1366ffd0a4e401))
+* match the mockup grid density and loading states ([#91](https://github.com/fran2889/game-cat/issues/91)) ([142c5bf](https://github.com/fran2889/game-cat/commit/142c5bf8040f3f5612232a6468788e01b24d93d8))
+* mirror Steam Collections and add read-only views ([#24](https://github.com/fran2889/game-cat/issues/24)) ([f959c14](https://github.com/fran2889/game-cat/commit/f959c143b05b9abcb27e10a4bd515e87511a230e))
+* move the Smart editor to a 370px right rail ([#85](https://github.com/fran2889/game-cat/issues/85)) ([42ba6bf](https://github.com/fran2889/game-cat/commit/42ba6bf7c3a3bb4199ed5eb000655c8623fdc856))
+* package the app, harden lifecycle, and expose the v4 seam ([#36](https://github.com/fran2889/game-cat/issues/36)) ([a5d7e87](https://github.com/fran2889/game-cat/commit/a5d7e8701775d18e7ea1f85d069dd77f2c48ffc4))
+* persist Smart Collections and list them in the sidebar ([#32](https://github.com/fran2889/game-cat/issues/32)) ([9263dcb](https://github.com/fran2889/game-cat/commit/9263dcb3667c47ef2c08490ad75e0a57099c0554))
+* scan the local Steam library and list Games ([#23](https://github.com/fran2889/game-cat/issues/23)) ([98aa1c3](https://github.com/fran2889/game-cat/commit/98aa1c378d4686e21770d8b5bc8d3bd4687c010b))
+* use portrait library art on flush grid cards ([#84](https://github.com/fran2889/game-cat/issues/84)) ([e23f573](https://github.com/fran2889/game-cat/commit/e23f5737b76f4336922ac34422e33956b6392fda))
+* validate and serialise Games endpoints with route schemas ([#52](https://github.com/fran2889/game-cat/issues/52)) ([7aaa4b8](https://github.com/fran2889/game-cat/commit/7aaa4b86cf434492ac3e911f1b36fc036bd6382a))
+* validate and serialise library endpoints with route schemas ([#53](https://github.com/fran2889/game-cat/issues/53)) ([fda4c4b](https://github.com/fran2889/game-cat/commit/fda4c4b82dfee139b35eea89e793e6c6a9110fbe))
+* validate and serialise Smart Collections endpoints with route schemas ([#54](https://github.com/fran2889/game-cat/issues/54)) ([ef6a97d](https://github.com/fran2889/game-cat/commit/ef6a97d0c90820339c9e5b727f581925068871f2))
+* validate config and Refresh request bodies with route schemas ([#55](https://github.com/fran2889/game-cat/issues/55)) ([26ca2a8](https://github.com/fran2889/game-cat/commit/26ca2a84b4b57345447f9d0ddc0ef55818fa65ae))
+
+
+### Bug Fixes
+
+* accept storefront responses keyed by the requested App ID ([#41](https://github.com/fran2889/game-cat/issues/41)) ([#45](https://github.com/fran2889/game-cat/issues/45)) ([fed96c6](https://github.com/fran2889/game-cat/commit/fed96c6fe73f24f629e03a7052a942a35423f58a))
+* address the v1 code-review findings ([04481fc](https://github.com/fran2889/game-cat/commit/04481fcee9c9dee022ef6170682783dcec370579))
+* **ci:** pin workflow actions to commit SHAs ([#104](https://github.com/fran2889/game-cat/issues/104)) ([66aea01](https://github.com/fran2889/game-cat/commit/66aea01f6d5672e25c25df56f1852337d7577342))
+* clear dependency and code scanning alerts ([#136](https://github.com/fran2889/game-cat/issues/136)) ([93156b7](https://github.com/fran2889/game-cat/commit/93156b726ab03c9ff4510f2d0a8d05b31cb1bcf8))
+* **client:** lock detail scroll without a runtime style sheet ([#103](https://github.com/fran2889/game-cat/issues/103)) ([a8bf6e5](https://github.com/fran2889/game-cat/commit/a8bf6e57e443be81cb59915cd73c083ef0cf220d))
+* **client:** start status polling when a run begins ([#64](https://github.com/fran2889/game-cat/issues/64)) ([e764076](https://github.com/fran2889/game-cat/commit/e7640768c0c39a3ac910006cd550fc2e08768578))
+* close idle HTTP connections during graceful shutdown ([9a86047](https://github.com/fran2889/game-cat/commit/9a8604717599903a6a1c3d5241ceb503e97c5dd6))
+* **config:** reject whitespace-only Steam API keys ([#55](https://github.com/fran2889/game-cat/issues/55)) ([74c2df0](https://github.com/fran2889/game-cat/commit/74c2df0f142fe7143b2b809832033c1ffe52b789))
+* **desktop:** remove Windows shell fallback for npm ([#139](https://github.com/fran2889/game-cat/issues/139)) ([847cf85](https://github.com/fran2889/game-cat/commit/847cf85df880e6c6e48a3115edd29867af03bd83))
+* exclude never-attempted Games from /errors affected counts ([#46](https://github.com/fran2889/game-cat/issues/46)) ([8b92220](https://github.com/fran2889/game-cat/commit/8b92220418b9f9856e22b05eabee8cec6e348449))
+* **http:** reject non-canonical integer query values ([e4e7bd9](https://github.com/fran2889/game-cat/commit/e4e7bd938b0fa18cd070d2204a2a500342d9dee1))
+* **http:** serialise array Rule values as arrays ([#64](https://github.com/fran2889/game-cat/issues/64)) ([7a91016](https://github.com/fran2889/game-cat/commit/7a9101631004fcc9634d931035d89dea94c99b19))
+* keep Metadata source state current for SteamSpy, storefront, and reviews ([#49](https://github.com/fran2889/game-cat/issues/49)) ([8d0b086](https://github.com/fran2889/game-cat/commit/8d0b08619fa6b4c8045c9dce4f908ff6f6b78066))
+* keep release PR checks green ([#138](https://github.com/fran2889/game-cat/issues/138)) ([53c5e23](https://github.com/fran2889/game-cat/commit/53c5e23888197d9ba4b146e159d9aea1837f60ac))
+* **steam:** accept roots directly below the filesystem root ([59b5978](https://github.com/fran2889/game-cat/commit/59b5978dbf9c4c365d54df72294ea8aa61b5d077))
+* **steam:** keep the root guard analyzable ([a2484f6](https://github.com/fran2889/game-cat/commit/a2484f613177dcf4a6e6f0977cf8ee1321c0d976))
+* **steam:** resolve discovery roots before filesystem access ([4f7ad87](https://github.com/fran2889/game-cat/commit/4f7ad875d2352ca69d3d920d7e60d5cc019d06cd))
+* use IUserReviewsService for review summaries ([#44](https://github.com/fran2889/game-cat/issues/44)) ([9205e06](https://github.com/fran2889/game-cat/commit/9205e06ff04eedb65191881942d1db35d2fad611))
+
+
+### Performance Improvements
+
+* add the benchmark harness and meet the v1 budgets ([#38](https://github.com/fran2889/game-cat/issues/38)) ([516e22b](https://github.com/fran2889/game-cat/commit/516e22b467b5d7f34dfbdd46ac359875d7c77d6f))
