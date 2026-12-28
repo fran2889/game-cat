@@ -59,8 +59,8 @@ body:
   - type: input
     id: environment
     attributes:
-      label: Operating System and runtime
-      description: Include the OS and browser or desktop version.
+      label: Operating system and browser/desktop version
+      description: Include the OS and the browser or desktop app version.
       placeholder: "Ubuntu 24.04, Firefox 140"
     validations:
       required: true
