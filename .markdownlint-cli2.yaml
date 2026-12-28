@@ -1,11 +1,11 @@
 config:
-  MD013: false
+    MD013: false
 ignores:
-  - "**/node_modules/**"
-  - "**/dist/**"
-  - "**/coverage/**"
-  - "**/test-results/**"
-  - "**/playwright-report/**"
-  - "**/.data/**"
-  - .idea/**
-  - CHANGELOG.md
+    - "**/node_modules/**"
+    - "**/dist/**"
+    - "**/coverage/**"
+    - "**/test-results/**"
+    - "**/playwright-report/**"
+    - "**/.data/**"
+    - .idea/**
+    - CHANGELOG.md
