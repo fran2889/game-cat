@@ -86,6 +86,16 @@ Logs are JSON lines in `<data-dir>/logs/game-cat.log`, rotating at 10 MB and kee
 stderr is human-readable on a TTY and JSON otherwise. The Steam Web API key, `AccountName`, raw
 upstream payloads, and launch options are never logged.
 
+## Troubleshooting
+
+- Startup errors name the failing condition, for example `CONFIG_INVALID`, `ALREADY_RUNNING`,
+  `DB_ACCOUNT_MISMATCH`, or `DB_MIGRATION_FAILED`.
+- A second start against the same data directory exits `ALREADY_RUNNING` with the owning PID; stop
+  that process or choose another `--data-dir`.
+- Check `<data-dir>/logs/game-cat.log` for startup and Refresh failures. See
+  [Lifecycle and logs](#lifecycle-and-logs) for rotation and redaction.
+- Use `GAME_CAT_DATA_DIR` to keep development data out of the OS data directory.
+
 ## Development
 
 Requires Node 24.x and npm with the committed lockfile.
