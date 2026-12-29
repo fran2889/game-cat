@@ -1,44 +1,43 @@
 name: Nightly
 
 on:
-  schedule:
-    # Nightly at 04:17 UTC, away from the top of the hour.
-    - cron: "17 4 * * *"
-  workflow_dispatch:
+    schedule:
+        - cron: "0 3 * * *" # 03:00 UTC daily
+    workflow_dispatch:
 
 permissions:
-  contents: read
+    contents: read
 
 concurrency:
-  group: nightly
-  cancel-in-progress: false
+    group: nightly
+    cancel-in-progress: false
 
 jobs:
-  budgets:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: $/.github/actions/setup
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:perf
+    budgets:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: $/.github/actions/setup
+            - run: npx playwright install --with-deps chromium
+            - run: npm run test:perf
 
-  external-doc-links:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check external documentation links
-        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        with:
-          # Override the offline default from .lychee.toml so remote URLs are
-          # checked once a day instead of on every pull request.
-          args: >-
-            --config .lychee.toml
-            --offline=false
-            '*.md' docs desktop .github
-          fail: true
+    external-doc-links:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - name: Check external documentation links
+              uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+              with:
+                  # Override the offline default from .lychee.toml so remote URLs are
+                  # checked once a day instead of on every pull request.
+                  args: >-
+                      --config .lychee.toml
+                      --offline=false
+                      '*.md' docs desktop .github
+                  fail: true
