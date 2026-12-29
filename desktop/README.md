@@ -1,4 +1,4 @@
-# game-cat desktop shell
+# steam-cat desktop shell
 
 Electron shell for the v4 desktop wrapper. Its tooling and lockfile are isolated from the root CLI
 package; run `npm --prefix desktop ci` from the repository root before changing or running it.
@@ -13,7 +13,7 @@ notarization are not configured.
 
 - `src/main.ts` — Electron main process: `--data-dir`, wrapper profile placement, app lifecycle,
   window creation, native startup-error dialog, and external-open handoff.
-- `src/profile.ts` — wrapper-only Electron `userData` path (`<appData>/game-cat-desktop`) keeping it
+- `src/profile.ts` — wrapper-only Electron `userData` path (`<appData>/steam-cat-desktop`) keeping it
   distinct from the v1 default data directory.
 - `src/server-entry.ts` — Electron `utilityProcess` entry that calls the built server library
   `createServer()` with `port: 0` and `openBrowser: false`, then speaks the private IPC handshake.
@@ -26,7 +26,7 @@ notarization are not configured.
 - `src/update-policy.ts` — pure installed-vs-unpacked/dev-mode detection, signed-update refusal
   policy, HTTPS feed URL validation, embedded policy parsing, and safe error sanitization.
 - `src/update-preferences.ts` — wrapper-only `preferences.json` persistence in the wrapper profile
-  (`automaticUpdateChecks`; never the game-cat data directory or `config.json`).
+  (`automaticUpdateChecks`; never the steam-cat data directory or `config.json`).
 - `src/update-manifest.ts` — Ed25519 EBUM1 update-manifest canonicalization, signing, verification,
   shape/URL validation, and `ELECTRON_BUILDER_UPDATE_SIGN_KEY(_FILE)` key loading shared by
   packaging and runtime. This is a compatibility seam for the pinned toolchain; see the release
@@ -47,7 +47,7 @@ notarization are not configured.
   Windows NSIS targets, asar unpacking for the Electron-ABI `better-sqlite3` addon, notice resources,
   generic update-feed publish config, update-policy resource, and update-manifest hooks.
 - `build-config.cjs` — pure platform/target/architecture selection (`--platform`, `--target`,
-  `--arch`) plus unsigned artifact naming, HTTPS update feed URL (`GAME_CAT_UPDATE_FEED_URL`), update
+  `--arch`) plus unsigned artifact naming, HTTPS update feed URL (`STEAM_CAT_UPDATE_FEED_URL`), update
   signing key (`ELECTRON_BUILDER_UPDATE_SIGN_KEY(_FILE)`), and update-manifest helpers used by the
   packaging script and tests. `afterPack` embeds the build's manifest public key into the generated
   `app-update.yml`.
@@ -85,7 +85,7 @@ Playwright suite.
 `desktop/dist`, stages production dependencies in `desktop/build/app`, rebuilds `better-sqlite3` with
 the pinned Electron 45.7.0 headers, and writes the rendered GPL and third-party notices into the
 stage. The notice's corresponding-source revision is the current git commit (or the
-`GAME_CAT_SOURCE_REVISION` build override when building from an exported source tree). The generic
+`STEAM_CAT_SOURCE_REVISION` build override when building from an exported source tree). The generic
 prebuilds are removed from the stage so the Electron-ABI `build/Release/better_sqlite3.node` is the
 only addon the utility process can load. The root `node_modules` is never modified.
 
@@ -104,12 +104,12 @@ documented in [docs/release/v4-desktop-checklist.md](../docs/release/v4-desktop-
 ## Desktop behavior
 
 The desktop app is launched from the stage with `npm --prefix desktop start -- --data-dir <path>`.
-Without `--data-dir`, the server resolves `GAME_CAT_DATA_DIR` or the v1 OS default. Electron's
-wrapper profile is placed at `<appData>/game-cat-desktop` (`$XDG_CONFIG_HOME/game-cat-desktop` on
-Linux, `~/Library/Application Support/game-cat-desktop` on macOS, `%APPDATA%\game-cat-desktop` on
-Windows) and is never used as the game-cat data directory. This keeps the wrapper profile distinct
+Without `--data-dir`, the server resolves `STEAM_CAT_DATA_DIR` or the v1 OS default. Electron's
+wrapper profile is placed at `<appData>/steam-cat-desktop` (`$XDG_CONFIG_HOME/steam-cat-desktop` on
+Linux, `~/Library/Application Support/steam-cat-desktop` on macOS, `%APPDATA%\steam-cat-desktop` on
+Windows) and is never used as the steam-cat data directory. This keeps the wrapper profile distinct
 from the v1 data directory on every platform, including macOS where both Electron's default userData
-and the v1 data directory would otherwise resolve to `~/Library/Application Support/game-cat`.
+and the v1 data directory would otherwise resolve to `~/Library/Application Support/steam-cat`.
 
 Installed packaged builds request the generic feed once after startup on a later turn, never
 delaying the window or server. Development, `*-unpacked`/stage builds, and the explicit test-disable
@@ -130,7 +130,7 @@ disabled; `Restart now` waits for the existing graceful server shutdown (interru
 closing SQLite, releasing the lock) before invoking quit-and-install/relaunch.
 
 The native Preferences menu has an `Automatically Check for Updates` checkbox (persisted in the
-wrapper profile's `preferences.json`, not game-cat's data directory/`config.json`) and a
+wrapper profile's `preferences.json`, not steam-cat's data directory/`config.json`) and a
 `Check for Updates…` item; when the preference is off, both startup and manual checks make no feed
 request. Update failures/offline conditions log one bounded single-line `[desktop] update ...`
 record to stderr (and the fake recorder in tests) with no secrets or Library data.
@@ -151,27 +151,27 @@ These environment variables exist for automated desktop tests only and have safe
 defaults. They are compiled into the desktop bundles and act only when explicitly set; they are not
 a security boundary:
 
-- `GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH=1` passes `startupRefresh: false` to the server
+- `STEAM_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH=1` passes `startupRefresh: false` to the server
   library so the smoke test makes no metadata network requests.
-- `GAME_CAT_DESKTOP_TEST_NO_DIALOG=1` prints a structured startup failure line
-  (`game-cat: <CODE>: <message>`) to stderr and exits non-zero without opening a native dialog.
-- `GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG=<path>` appends each validated external URL (documented
+- `STEAM_CAT_DESKTOP_TEST_NO_DIALOG=1` prints a structured startup failure line
+  (`steam-cat: <CODE>: <message>`) to stderr and exits non-zero without opening a native dialog.
+- `STEAM_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG=<path>` appends each validated external URL (documented
   Steam/HLTB pages and `steam://rungameid/<appId>`) to `<path>` as one line instead of calling
   `shell.openExternal`. Production leaves it unset and uses the OS external-open path.
-- `GAME_CAT_DESKTOP_TEST_READY_LOG=<path>` writes `{ "url", "port" }` after the utility process is
+- `STEAM_CAT_DESKTOP_TEST_READY_LOG=<path>` writes `{ "url", "port" }` after the utility process is
   ready so the packaged-app smoke test can reach the packaged loopback boundary without scraping
   stdout. Production leaves it unset and writes nothing.
-- `GAME_CAT_DESKTOP_TEST_HANG_METADATA=<marker-path>` replaces the production Metadata adapters with
+- `STEAM_CAT_DESKTOP_TEST_HANG_METADATA=<marker-path>` replaces the production Metadata adapters with
   a deterministic offline source: the first selected Game settles with a persisted `missing` row,
   then the next writes `{ completedAppId, hangingAppId }` to the marker file and waits for the
   graceful-shutdown abort. This lets the E2E suite exercise interruption, completed-work
   preservation, and hard-kill recovery without external network calls.
-- `GAME_CAT_DESKTOP_TEST_OFFLINE_REFRESH=1` replaces all three Metadata adapters with deterministic
+- `STEAM_CAT_DESKTOP_TEST_OFFLINE_REFRESH=1` replaces all three Metadata adapters with deterministic
   offline successes and the ownership adapter with an empty roster so the onboarding `all` + Fetch
   flow completes in the Electron E2E without any external network call.
-- `GAME_CAT_DESKTOP_TEST_DISABLE_UPDATE=1` disables all update checks (including fake-provider
+- `STEAM_CAT_DESKTOP_TEST_DISABLE_UPDATE=1` disables all update checks (including fake-provider
   activation) and is used by the packaged-app smoke test so it never contacts a feed.
-- `GAME_CAT_DESKTOP_TEST_UPDATE_FAKE=<json-path>` enables the deterministic local fake update
+- `STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE=<json-path>` enables the deterministic local fake update
   provider/dialog/recorder in development/unpacked E2E builds without any network feed. The JSON
   object supports `kind` (`downloaded`, `not-available`, `offline`, `unsigned-manifest`,
   `unverified-manifest`, `unverified-artifact`), `version`, `manifestSigned`,
@@ -187,6 +187,6 @@ Unit and integration tests also inject `ElectronUpdateProvider` constructor seam
 signature verification, download, and artifact refusal without a real hosted feed. Production never
 injects those seams and uses `electron-updater` with the embedded policy and configuration.
 
-The standard v1 environment variables, including `GAME_CAT_STEAM_ROOT`, pass through to the utility
-process unchanged. Desktop logs remain in `<data-dir>/logs/game-cat.log` with the same JSONL
+The standard v1 environment variables, including `STEAM_CAT_STEAM_ROOT`, pass through to the utility
+process unchanged. Desktop logs remain in `<data-dir>/logs/steam-cat.log` with the same JSONL
 format, rotation, and redaction; the main process forwards utility stderr unchanged.

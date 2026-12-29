@@ -43,7 +43,7 @@ export interface ContractServer {
 
 /** A real HTTP boundary over the worked §5.8 Library, with no fixture server. */
 export function startContractServer(): ContractServer {
-  const dataDir = mkdtempSync(join(tmpdir(), "game-cat-contract-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "steam-cat-contract-"));
   const db = openAppDatabase({ dataDir, steamWebApiConfigured: true });
   seedWorkedLibrary(db.raw);
 

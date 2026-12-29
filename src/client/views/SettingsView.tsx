@@ -39,7 +39,7 @@ const API_KEY_URL = "https://steamcommunity.com/dev/apikey";
 
 const KEY_SOURCE_LABEL: Record<string, string> = {
   file: "Saved in config.json",
-  env: "Managed by GAME_CAT_STEAM_API_KEY",
+  env: "Managed by STEAM_CAT_STEAM_API_KEY",
   none: "No key configured",
 };
 
@@ -147,7 +147,7 @@ export function SettingsView() {
       reloadStatus();
       showToast(
         result.meta.restartRequired
-          ? "Settings saved. Restart game-cat to use the new port."
+          ? "Settings saved. Restart steam-cat to use the new port."
           : "Settings saved.",
       );
     } catch (error) {
@@ -173,7 +173,7 @@ export function SettingsView() {
             Configuration
           </Title>
           <Text c="gray.5">
-            game-cat reads these settings from the data directory. Secrets are write-only and are
+            steam-cat reads these settings from the data directory. Secrets are write-only and are
             never shown here.
           </Text>
         </Stack>
@@ -219,7 +219,7 @@ export function SettingsView() {
         <Alert color="yellow" variant="light" role="status" title="Restart required.">
           <Text size="sm">
             The listening socket does not move until the next start. The current address is{" "}
-            <Code>{config.listeningUrl}</Code>; after restart game-cat will listen on the new port.
+            <Code>{config.listeningUrl}</Code>; after restart steam-cat will listen on the new port.
           </Text>
         </Alert>
       )}
@@ -276,7 +276,7 @@ export function SettingsView() {
                 description={
                   <>
                     {envManaged
-                      ? "Managed by GAME_CAT_STEAM_API_KEY. Change the environment variable and restart to replace the key."
+                      ? "Managed by STEAM_CAT_STEAM_API_KEY. Change the environment variable and restart to replace the key."
                       : "Write-only. Leave blank to keep the saved key."}{" "}
                     <Anchor href={API_KEY_URL} target="_blank" rel="noopener noreferrer">
                       Get a Steam Web API key
@@ -472,7 +472,7 @@ function HltbSettingsCard({
               How Long To Beat
             </Title>
             <Text c="gray.5" size="sm">
-              HLTB times are matched from the bundled snapshot or an explicit live lookup. game-cat
+              HLTB times are matched from the bundled snapshot or an explicit live lookup. steam-cat
               does not download them automatically.
             </Text>
           </Box>

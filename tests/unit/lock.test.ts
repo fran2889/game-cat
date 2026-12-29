@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 function lockPath(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-lock-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-lock-"));
   cleanups.push(() => {
     try {
       chmodSync(dir, 0o700);
@@ -23,7 +23,7 @@ function lockPath(): string {
       // ignore
     }
   });
-  return join(dir, "game-cat.lock");
+  return join(dir, "steam-cat.lock");
 }
 
 function expectCode(fn: () => unknown, code: string): StartupError {
@@ -69,7 +69,7 @@ function startHolder(path: string): Promise<{ child: ReturnType<typeof spawn>; p
 describe("single-instance lock", () => {
   it("writes a diagnostic PID and start-time body with 0600 permissions", () => {
     const path = lockPath();
-    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/game-cat-data" });
+    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/steam-cat-data" });
     cleanups.push(() => lock.release());
 
     expect(lock.info.pid).toBe(process.pid);
@@ -84,11 +84,11 @@ describe("single-instance lock", () => {
 
   it("AC-C12 rejects a second acquire with ALREADY_RUNNING and the owning PID", () => {
     const path = lockPath();
-    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/game-cat-data" });
+    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/steam-cat-data" });
     cleanups.push(() => lock.release());
 
     const error = expectCode(
-      () => acquireLock({ lockPath: path, dataDir: "/tmp/game-cat-data" }),
+      () => acquireLock({ lockPath: path, dataDir: "/tmp/steam-cat-data" }),
       "ALREADY_RUNNING",
     );
     expect(error.message).toContain(String(process.pid));
@@ -101,7 +101,7 @@ describe("single-instance lock", () => {
     cleanups.push(() => holder.child.kill("SIGKILL"));
     try {
       const error = expectCode(
-        () => acquireLock({ lockPath: path, dataDir: "/tmp/game-cat-data" }),
+        () => acquireLock({ lockPath: path, dataDir: "/tmp/steam-cat-data" }),
         "ALREADY_RUNNING",
       );
       expect(error.details?.pid).toBe(holder.pid);
@@ -119,12 +119,12 @@ describe("single-instance lock", () => {
         pid: 2_147_483_647,
         startedAt: "2026-01-01T00:00:00.000Z",
         startTime: "2026-01-01T00:00:00.000Z",
-        app: "game-cat",
+        app: "steam-cat",
       }),
       { mode: 0o600 },
     );
 
-    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/game-cat-data" });
+    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/steam-cat-data" });
     cleanups.push(() => lock.release());
     expect(lock.info.pid).toBe(process.pid);
     expect(readLockFile(path)?.pid).toBe(process.pid);
@@ -133,7 +133,7 @@ describe("single-instance lock", () => {
   it("recovers a malformed lock file", () => {
     const path = lockPath();
     writeFileSync(path, "not json", { mode: 0o600 });
-    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/game-cat-data" });
+    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/steam-cat-data" });
     cleanups.push(() => lock.release());
     expect(readLockFile(path)?.pid).toBe(process.pid);
   });
@@ -150,23 +150,23 @@ describe("single-instance lock", () => {
         startedAt: "2026-01-01T00:00:00.000Z",
         startTime: "2026-01-01T00:00:00.000Z",
         procStartTicks: "1",
-        app: "game-cat",
+        app: "steam-cat",
       }),
       { mode: 0o600 },
     );
 
-    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/game-cat-data" });
+    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/steam-cat-data" });
     cleanups.push(() => lock.release());
     expect(lock.info.procStartTicks).not.toBe("1");
   });
 
   it("releases the lock so the next start can take it", () => {
     const path = lockPath();
-    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/game-cat-data" });
+    const lock = acquireLock({ lockPath: path, dataDir: "/tmp/steam-cat-data" });
     lock.release();
     expect(readLockFile(path)).toBeNull();
 
-    const second = acquireLock({ lockPath: path, dataDir: "/tmp/game-cat-data" });
+    const second = acquireLock({ lockPath: path, dataDir: "/tmp/steam-cat-data" });
     cleanups.push(() => second.release());
     expect(second.info.pid).toBe(process.pid);
   });

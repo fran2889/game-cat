@@ -1,8 +1,8 @@
 # Table density
 
-Issue [#76](https://github.com/fran2889/game-cat/issues/76) (T5c) matches the Library table to the
+Issue [#76](https://github.com/fran2889/steam-cat/issues/76) (T5c) matches the Library table to the
 prototype's density. The v1 specification leaves component appearance to Mantine:
-[§7.10](../specs/game-cat-v1.md#710-visual-reference) says surfaces, colour tokens, spacing, and
+[§7.10](../specs/steam-cat-v1.md#710-visual-reference) says surfaces, colour tokens, spacing, and
 branding are not contractual. This note records the values chosen here so a future change is
 deliberate rather than accidental.
 

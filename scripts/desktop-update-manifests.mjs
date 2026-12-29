@@ -1,6 +1,6 @@
 // Signed update-manifest helpers shared by the desktop packager and the
 // standalone release/verification CLI. The pinned electron-builder 26.18.0
-// predates built-in updateManifest signing, so game-cat signs the generated
+// predates built-in updateManifest signing, so steam-cat signs the generated
 // latest*.yml manifests itself using the same EBUM1 format and environment key
 // variables electron-builder uses.
 import { lstatSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";

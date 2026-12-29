@@ -71,7 +71,7 @@ export function breadcrumbFor(pathname: string): { kicker: string; title: string
   if (pathname === "/settings") {
     return { kicker: "Configuration", title: "Settings" };
   }
-  return { kicker: "game-cat", title: "Not found" };
+  return { kicker: "steam-cat", title: "Not found" };
 }
 
 export function TopBar({ status, sidebarOpen, onOpenSidebar, onRetryStatus }: TopBarProps) {

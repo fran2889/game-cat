@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-jsonl-recorder-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-jsonl-recorder-"));
   tempDirs.push(dir);
   return dir;
 }

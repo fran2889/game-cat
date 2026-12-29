@@ -2,15 +2,15 @@
 
 ## Status
 
-Accepted (2026-11-22). Records [#75](https://github.com/fran2889/game-cat/issues/75). Keeps the
-`#75` decision ahead of [#72](https://github.com/fran2889/game-cat/issues/72).
+Accepted (2026-11-22). Records [#75](https://github.com/fran2889/steam-cat/issues/75). Keeps the
+`#75` decision ahead of [#72](https://github.com/fran2889/steam-cat/issues/72).
 
 ## Context
 
 API response shapes were described twice: `src/server/http/schemas.ts` for Fastify serialisation and
 `tests/contract/schemas.json` for the contract suite. The two copies described the same objects, so
 every API change had to be made twice, and a unit test existed only to prove the copies agreed.
-Nothing proved either copy matched the documented examples. [#72](https://github.com/fran2889/game-cat/issues/72)
+Nothing proved either copy matched the documented examples. [#72](https://github.com/fran2889/steam-cat/issues/72)
 would add five more endpoints and make the duplication worse.
 
 The contract suite also had to stay **independent**. Validating a response against a schema imported
@@ -34,7 +34,7 @@ schema.
   - The fixture is also validated against the shared response schema.
   - A permanent test deliberately corrupts the shared definition behind each envelope and proves
     the fixture is then rejected.
-- The documented JSON examples in [the v1 spec](../specs/game-cat-v1.md) remain a second independent
+- The documented JSON examples in [the v1 spec](../specs/steam-cat-v1.md) remain a second independent
   check: prose and schemas must still agree.
 - Recapture goldens only for an intentional response change, review the diff, and commit the fixture
   with the code. Never recapture to make a failing schema pass.
@@ -54,7 +54,7 @@ schema.
 - An API response change now requires a deliberate fixture recapture and a reviewable golden diff.
 - Deliberately deleting a `GameSummary` property from the shared schema fails four contract tests
   across the spec examples and golden fixtures.
-- [#72](https://github.com/fran2889/game-cat/issues/72) can attach the already-defined `status`,
+- [#72](https://github.com/fran2889/steam-cat/issues/72) can attach the already-defined `status`,
   `config`, `steamAccounts`, and `refresh` response schemas without adding a second definition;
   `/api/rules/preview` reuses the Games list envelope. Those four envelopes are contract-only in
   this change: they replace the old `tests/contract/schemas.json` roots, but production does not

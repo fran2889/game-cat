@@ -24,9 +24,9 @@ test("grid is the default and the layout persists per view kind", async ({ page 
   await selectTableLayout(page);
   await expect(page.locator(".game-table")).toBeVisible();
   await expect(page.locator(".game-card")).toHaveCount(0);
-  expect(await page.evaluate(() => window.localStorage.getItem("game-cat.layout.v1.library"))).toBe(
-    "table",
-  );
+  expect(
+    await page.evaluate(() => window.localStorage.getItem("steam-cat.layout.v1.library")),
+  ).toBe("table");
 
   await page.reload();
   await expect(page.locator(".game-table")).toBeVisible();
@@ -186,7 +186,7 @@ test("the review badge keeps the tier and count in its tooltip", async ({ page }
 test("an unknown stored layout falls back to grid", async ({ page }) => {
   await page.goto(app.url);
   await page.evaluate(() => {
-    window.localStorage.setItem("game-cat.layout.v1.library", "masonry");
+    window.localStorage.setItem("steam-cat.layout.v1.library", "masonry");
   });
   await page.reload();
   await expect(page.locator(".game-grid .game-card").first()).toBeVisible();
@@ -442,7 +442,7 @@ test("Select shown and Clear selection use the active view's set", async ({ page
 
 test("a narrow table scrolls inside its container without a page scrollbar", async ({ page }) => {
   await page.addInitScript(() => {
-    window.localStorage.setItem("game-cat.layout.v1.library", "table");
+    window.localStorage.setItem("steam-cat.layout.v1.library", "table");
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(app.url);

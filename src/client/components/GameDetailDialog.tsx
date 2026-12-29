@@ -101,7 +101,7 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
     failure === null || (failure instanceof ApiError && failure.status === 404)
       ? null
       : failure instanceof ApiError && failure.status === null
-        ? "Cannot reach game-cat. Is the server still running?"
+        ? "Cannot reach steam-cat. Is the server still running?"
         : failure.message;
   const state: LoadState = notFound
     ? { kind: "not_found" }
@@ -399,7 +399,7 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
                     )}
                     <Text size="xs" c="gray.5" mt={6}>
                       Times from How Long To Beat, matched from the bundled snapshot or an explicit
-                      live lookup. game-cat does not fetch HLTB automatically.
+                      live lookup. steam-cat does not fetch HLTB automatically.
                     </Text>
                   </DetailSection>
 
@@ -503,7 +503,7 @@ export function GameDetailDialog({ appId, background }: GameDetailDialogProps) {
                   p="xs"
                 >
                   <Text size="xs">
-                    Launch opens the game through Steam. game-cat never writes Steam files; the
+                    Launch opens the game through Steam. steam-cat never writes Steam files; the
                     store link is safe.
                   </Text>
                 </Alert>

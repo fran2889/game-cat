@@ -16,16 +16,16 @@ export function defaultDataDir(
       localAppData !== undefined && localAppData !== ""
         ? localAppData
         : pathWin32.join(home, "AppData", "Local");
-    return pathWin32.join(base, "game-cat");
+    return pathWin32.join(base, "steam-cat");
   }
 
   if (platform === "darwin") {
-    return join(home, "Library", "Application Support", "game-cat");
+    return join(home, "Library", "Application Support", "steam-cat");
   }
 
   const xdg = env.XDG_DATA_HOME?.trim();
   const base = xdg !== undefined && xdg !== "" ? xdg : join(home, ".local", "share");
-  return join(base, "game-cat");
+  return join(base, "steam-cat");
 }
 
 /** Expand a leading `~` using the injected home directory. */

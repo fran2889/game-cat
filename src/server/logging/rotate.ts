@@ -20,7 +20,7 @@ export interface RotatingFileStreamOptions {
 /**
  * A small in-process rotating JSONL sink. Rotation happens before a write that
  * would exceed the limit, so lines are never split across files. The three
- * documented files are `game-cat.log`, `.1`, and `.2`.
+ * documented files are `steam-cat.log`, `.1`, and `.2`.
  */
 export class RotatingFileStream extends Writable {
   readonly filePath: string;

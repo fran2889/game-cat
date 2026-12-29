@@ -29,7 +29,7 @@ interface Fixture {
 }
 
 function startFixture(mode: string, budgets: { warning: number; force: number }): Fixture {
-  const dataDir = mkdtempSync(join(tmpdir(), `game-cat-lifecycle-${mode}-`));
+  const dataDir = mkdtempSync(join(tmpdir(), `steam-cat-lifecycle-${mode}-`));
   const child = spawn(process.execPath, ["--import", "tsx", FIXTURE, dataDir, mode], {
     cwd: ROOT,
     env: {
@@ -82,7 +82,7 @@ async function waitForExit(fixture: Fixture, timeoutMs: number): Promise<number 
 }
 
 function logLines(dataDir: string): Array<Record<string, unknown>> {
-  const path = join(dataDir, "logs", "game-cat.log");
+  const path = join(dataDir, "logs", "steam-cat.log");
   if (!existsSync(path)) {
     return [];
   }
@@ -93,7 +93,7 @@ function logLines(dataDir: string): Array<Record<string, unknown>> {
 }
 
 function activeRun(dataDir: string): { status: string; error_code: string | null } {
-  const db = new BetterSqlite3(join(dataDir, "game-cat.sqlite"), { readonly: true });
+  const db = new BetterSqlite3(join(dataDir, "steam-cat.sqlite"), { readonly: true });
   try {
     return db
       .prepare("SELECT status, error_code FROM refresh_runs ORDER BY id DESC LIMIT 1")
@@ -119,7 +119,7 @@ describe("process lifecycle", () => {
       status: "failed",
       error_code: "INTERRUPTED",
     });
-    expect(existsSync(join(fixture.dataDir, "game-cat.lock"))).toBe(false);
+    expect(existsSync(join(fixture.dataDir, "steam-cat.lock"))).toBe(false);
 
     const messages = logLines(fixture.dataDir).map((line) => line.msg);
     expect(messages).toContain("shutting down");

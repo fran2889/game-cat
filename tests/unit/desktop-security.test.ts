@@ -3,7 +3,7 @@ import {
   attachWindowSecurity,
   describeDeniedTarget,
   isAllowedExternalUrl,
-  isGameCatUrl,
+  isSteamCatUrl,
 } from "../../desktop/src/security.ts";
 
 const ORIGIN = "http://127.0.0.1:54321";
@@ -76,11 +76,11 @@ describe("desktop external-link allowlist", () => {
   });
 });
 
-describe("desktop game-cat origin guard", () => {
+describe("desktop steam-cat origin guard", () => {
   it.each(["http://127.0.0.1:54321/", "http://127.0.0.1:54321/games/620?tab=about#top"])(
     "accepts the exact loopback origin %s",
     (url) => {
-      expect(isGameCatUrl(url, ORIGIN)).toBe(true);
+      expect(isSteamCatUrl(url, ORIGIN)).toBe(true);
     },
   );
 
@@ -94,7 +94,7 @@ describe("desktop game-cat origin guard", () => {
     ["steam scheme", "steam://rungameid/620"],
     ["malformed", "not a URL"],
   ])("rejects %s", (_label, url) => {
-    expect(isGameCatUrl(url, ORIGIN)).toBe(false);
+    expect(isSteamCatUrl(url, ORIGIN)).toBe(false);
   });
 });
 
@@ -201,7 +201,7 @@ describe("desktop window navigation and window guards", () => {
     expect(denied).toEqual(["http://127.0.0.1:54322"]);
   });
 
-  it("denies subframe navigation away from the game-cat origin", () => {
+  it("denies subframe navigation away from the steam-cat origin", () => {
     const fake = createFakeContents();
     const opened: string[] = [];
     const denied: string[] = [];

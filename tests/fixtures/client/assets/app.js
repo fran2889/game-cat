@@ -1,1 +1,1 @@
-console.log("game-cat test client");
+console.log("steam-cat test client");

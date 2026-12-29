@@ -105,8 +105,8 @@ export async function blockExternalRequests(context: BrowserContext): Promise<vo
 export async function startTestApp(options: StartAppOptions = {}): Promise<TestApp> {
   const games = buildGames(options.empty === true ? 0 : (options.games ?? 130));
   const steam = new SteamFixture();
-  const dataDir = tempDir("game-cat-e2e-data-");
-  const home = tempDir("game-cat-e2e-home-");
+  const dataDir = tempDir("steam-cat-e2e-data-");
+  const home = tempDir("steam-cat-e2e-home-");
   const clientDir = resolve(process.cwd(), "dist/client");
   const steamRoot = options.steamMissing === true ? join(steam.base, "MissingSteam") : steam.root;
 

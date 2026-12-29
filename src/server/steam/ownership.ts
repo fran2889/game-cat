@@ -10,7 +10,7 @@ import { parseRetryAfter } from "./retry-after.ts";
  */
 
 export const OWNERSHIP_ENDPOINT = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/";
-export const OWNERSHIP_USER_AGENT = `${APP_NAME}/${APP_VERSION} (+https://github.com/fran2889/game-cat)`;
+export const OWNERSHIP_USER_AGENT = `${APP_NAME}/${APP_VERSION} (+https://github.com/fran2889/steam-cat)`;
 
 export interface OwnedGame {
   appId: number;

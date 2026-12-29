@@ -60,7 +60,7 @@ export interface ServerOptions {
   logSink?: Writable;
   logToStderr?: boolean;
   tty?: boolean;
-  /** `null` disables the log file. Default `<data-dir>/logs/game-cat.log`. */
+  /** `null` disables the log file. Default `<data-dir>/logs/steam-cat.log`. */
   logFilePath?: string | null;
   maxLogFileSizeBytes?: number;
   logKeepFiles?: number;
@@ -184,7 +184,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Running
     platform,
   });
 
-  const lockPath = join(resolved.dataDir, "game-cat.lock");
+  const lockPath = join(resolved.dataDir, "steam-cat.lock");
   const logFileTarget =
     options.logFilePath === undefined ? defaultLogPath(resolved.dataDir) : options.logFilePath;
 
@@ -451,7 +451,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Running
     }
     throw new StartupError(
       "INTERNAL_STARTUP",
-      `game-cat could not start: ${(error as Error).message}`,
+      `steam-cat could not start: ${(error as Error).message}`,
       { cause: error },
     );
   }
@@ -472,7 +472,7 @@ export interface LifecycleOptions {
 
 /**
  * `startServer` adds process signal handling on top of `createServer`. Use
- * `createServer` when embedding game-cat in another process (v4 wrapper, tests).
+ * `createServer` when embedding steam-cat in another process (v4 wrapper, tests).
  */
 export async function startServer(
   options: ServerOptions = {},
@@ -590,7 +590,7 @@ function describePortSource(port: number, source: ResolvedConfig["portSource"]):
     case "cli":
       return `set by --port ${port}`;
     case "env":
-      return `set by GAME_CAT_PORT=${port}`;
+      return `set by STEAM_CAT_PORT=${port}`;
     case "file":
       return `set by config.json port ${port}`;
     default:

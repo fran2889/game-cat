@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-15). Resolves [#42](https://github.com/fran2889/game-cat/issues/42).
+Accepted (2026-11-15). Resolves [#42](https://github.com/fran2889/steam-cat/issues/42).
 
 ## Context
 
@@ -19,7 +19,7 @@ documented endpoint is live and keyless: a request from the verification host re
 
 Use `GET https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/` for review summaries.
 Pass the query as `input_json` and request `format=json`; the normative query and field semantics
-are in [spec §6.1](../specs/game-cat-v1.md#61-sources-and-request-contract). Field names and value
+are in [spec §6.1](../specs/steam-cat-v1.md#61-sources-and-request-contract). Field names and value
 semantics follow Valve's
 [IUserReviewsService documentation](https://partner.steamgames.com/doc/webapi/IUserReviewsService).
 

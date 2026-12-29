@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-update-manifest-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-update-manifest-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -113,7 +113,7 @@ describe("update manifest signing (EBUM1)", () => {
       version: "1.2.3",
       files: [
         {
-          url: "game-cat-1.2.3-win-x64-unsigned.exe",
+          url: "steam-cat-1.2.3-win-x64-unsigned.exe",
           sha512: "abc123",
           size: 100,
           blockMapSize: 12,
@@ -156,7 +156,7 @@ describe("update manifest signing (EBUM1)", () => {
     expect(
       validateSignedManifestShape({
         version: "1.0.0",
-        files: [{ url: "http://updates.example.test/game-cat.AppImage", sha512: "x" }],
+        files: [{ url: "http://updates.example.test/steam-cat.AppImage", sha512: "x" }],
       }),
     ).toMatch(/https/i);
     expect(
@@ -164,9 +164,9 @@ describe("update manifest signing (EBUM1)", () => {
         version: "1.0.0",
         files: [
           {
-            url: "game-cat.AppImage",
+            url: "steam-cat.AppImage",
             sha512: "x",
-            blockMapUrl: "http://updates.example.test/game-cat.AppImage.blockmap",
+            blockMapUrl: "http://updates.example.test/steam-cat.AppImage.blockmap",
           },
         ],
       }),
@@ -174,7 +174,7 @@ describe("update manifest signing (EBUM1)", () => {
     expect(
       validateSignedManifestShape({
         version: "1.0.0",
-        files: [{ url: "https://updates.example.test/game-cat.AppImage", sha512: "x" }],
+        files: [{ url: "https://updates.example.test/steam-cat.AppImage", sha512: "x" }],
       }),
     ).toBeNull();
   });

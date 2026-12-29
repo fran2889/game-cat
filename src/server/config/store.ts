@@ -192,7 +192,7 @@ export class ConfigStore {
 
     // The environment key wins over the file, so a file write would be dead.
     if (record.steamApiKey !== undefined && this.apiKeySource === "env") {
-      throw validationError({ steamApiKey: "managed by GAME_CAT_STEAM_API_KEY" }, "body");
+      throw validationError({ steamApiKey: "managed by STEAM_CAT_STEAM_API_KEY" }, "body");
     }
 
     if (record.steamId64 !== undefined) {

@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-fake-update-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-fake-update-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -66,7 +66,7 @@ describe("fake update provider test seam", () => {
       kind: "downloaded",
       version: "2.0.0",
       recorder,
-      feedUrl: "https://updates.example.test/game-cat",
+      feedUrl: "https://updates.example.test/steam-cat",
       dialogChoice: "later",
     })!;
     const provider = new FakeUpdateProvider({ config, recorderPath: recorder });
@@ -103,7 +103,7 @@ describe("fake update provider test seam", () => {
       automatic: true,
       request: {
         method: "GET",
-        url: "https://updates.example.test/game-cat",
+        url: "https://updates.example.test/steam-cat",
         headers: { accept: "*/*" },
         body: null,
       },

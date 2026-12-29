@@ -3,9 +3,9 @@ import { noSecretValues } from "./rules/no-secret-values.js";
 import { textProcessor } from "./lib/text-processor.js";
 
 /** Local ESLint plugin for the release audits that used to be scripts. */
-export const gameCatPlugin = {
+export const steamCatPlugin = {
   meta: {
-    name: "game-cat",
+    name: "steam-cat",
     version: "1.0.0",
   },
   processors: {

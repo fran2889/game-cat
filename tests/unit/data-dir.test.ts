@@ -14,7 +14,7 @@ import { assertDataDirOutsideSteam, prepareDataDir } from "../../src/server/conf
 import { StartupError } from "../../src/server/errors.ts";
 
 function makeTempRoot(): string {
-  return join(process.env.TMPDIR ?? "/tmp", `game-cat-datadir-${process.pid}-${randomUUID()}`);
+  return join(process.env.TMPDIR ?? "/tmp", `steam-cat-datadir-${process.pid}-${randomUUID()}`);
 }
 
 function modeOf(path: string): number {
@@ -34,7 +34,7 @@ function expectCode(fn: () => unknown, code: string): StartupError {
 
 describe("data directory layout", () => {
   it("AC-C2 creates the directory, config.json, backups/, and logs/", () => {
-    const dataDir = join(makeTempRoot(), "nested", "game-cat");
+    const dataDir = join(makeTempRoot(), "nested", "steam-cat");
     const prepared = prepareDataDir({
       dataDir,
       configPath: join(dataDir, "config.json"),
@@ -54,7 +54,7 @@ describe("data directory layout", () => {
     if (process.platform === "win32") {
       return;
     }
-    const dataDir = join(makeTempRoot(), "game-cat");
+    const dataDir = join(makeTempRoot(), "steam-cat");
     prepareDataDir({
       dataDir,
       configPath: join(dataDir, "config.json"),
@@ -72,7 +72,7 @@ describe("data directory layout", () => {
     if (process.platform === "win32") {
       return;
     }
-    const dataDir = join(makeTempRoot(), "game-cat");
+    const dataDir = join(makeTempRoot(), "steam-cat");
     mkdirSync(dataDir, { recursive: true, mode: 0o755 });
     chmodSync(dataDir, 0o755);
 
@@ -87,7 +87,7 @@ describe("data directory layout", () => {
   });
 
   it("does not overwrite an existing config.json", () => {
-    const dataDir = join(makeTempRoot(), "game-cat");
+    const dataDir = join(makeTempRoot(), "steam-cat");
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     writeFileSync(join(dataDir, "config.json"), '{"port":5000}', { mode: 0o600 });
 
@@ -105,7 +105,7 @@ describe("data directory layout", () => {
     if (process.platform === "win32") {
       return;
     }
-    const dataDir = join(makeTempRoot(), "game-cat");
+    const dataDir = join(makeTempRoot(), "steam-cat");
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     writeFileSync(join(dataDir, "config.json"), "{}", { mode: 0o644 });
     chmodSync(join(dataDir, "config.json"), 0o644);
@@ -124,7 +124,7 @@ describe("data directory layout", () => {
     if (process.platform === "win32") {
       return;
     }
-    const dataDir = join(makeTempRoot(), "game-cat");
+    const dataDir = join(makeTempRoot(), "steam-cat");
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     writeFileSync(join(dataDir, "config.json"), '{"steamApiKey":"secret"}', {
       mode: 0o644,
@@ -150,7 +150,7 @@ describe("data directory layout", () => {
     if (process.platform === "win32") {
       return;
     }
-    const dataDir = join(makeTempRoot(), "game-cat");
+    const dataDir = join(makeTempRoot(), "steam-cat");
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     writeFileSync(join(dataDir, "config.json"), "{}", { mode: 0o644 });
     chmodSync(join(dataDir, "config.json"), 0o644);
@@ -169,12 +169,12 @@ describe("data directory layout", () => {
 
   it("AC-C5 refuses a data directory inside the Steam root", () => {
     expectCode(
-      () => assertDataDirOutsideSteam("/steam/root/game-cat", "/steam/root"),
+      () => assertDataDirOutsideSteam("/steam/root/steam-cat", "/steam/root"),
       "DATA_DIR_IN_STEAM",
     );
     expectCode(() => assertDataDirOutsideSteam("/steam/root", "/steam/root"), "DATA_DIR_IN_STEAM");
     expect(() =>
-      assertDataDirOutsideSteam("/home/tester/.local/share/game-cat", "/steam/root"),
+      assertDataDirOutsideSteam("/home/tester/.local/share/steam-cat", "/steam/root"),
     ).not.toThrow();
   });
 

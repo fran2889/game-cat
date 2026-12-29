@@ -88,7 +88,7 @@ interface Harness {
 function harness(
   options: { live?: boolean; liveSource?: HltbLiveSource; liveGate?: Promise<void> } = {},
 ): Harness {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-hltb-api-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-hltb-api-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
   databases.push(db);

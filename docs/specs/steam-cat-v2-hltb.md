@@ -1,24 +1,24 @@
-# game-cat v2: HLTB snapshot and opt-in live lookup
+# steam-cat v2: HLTB snapshot and opt-in live lookup
 
-Status: build-ready v2 seam, records [#10](https://github.com/fran2889/game-cat/issues/10). The
+Status: build-ready v2 seam, records [#10](https://github.com/fran2889/steam-cat/issues/10). The
 default path is a bundled factual snapshot; the live How Long To Beat client is an explicit, opt-in
-fallback. It adds to the frozen [v1 contract](game-cat-v1.md) without changing any v1 table, column,
+fallback. It adds to the frozen [v1 contract](steam-cat-v1.md) without changing any v1 table, column,
 constraint, index, or view. `v_games_hltb` is a new read view; the only response change is the
 additive `hltb` member.
 
 ## Inputs
 
-| Input                       | Link                                                                                                                                                                 |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v1 contract                 | [game-cat-v1.md](game-cat-v1.md)                                                                                                                                     |
-| HLTB source research        | [#9](https://github.com/fran2889/game-cat/issues/9) and [research note](https://github.com/fran2889/game-cat/blob/research/hltb-source/docs/research/hltb-source.md) |
-| Parent map                  | [#1](https://github.com/fran2889/game-cat/issues/1)                                                                                                                  |
-| Retrieval decision          | [ADR 0008](../adr/0008-hltb-snapshot-and-live-fallback.md)                                                                                                           |
-| robots.txt and Terms of Use | [robots.txt](https://howlongtobeat.com/robots.txt) and [Ziff Davis Terms of Use](https://www.ziffdavis.com/terms-of-use)                                             |
-| Vocabulary                  | [GLOSSARY.md](../../GLOSSARY.md)                                                                                                                                     |
+| Input                       | Link                                                                                                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1 contract                 | [steam-cat-v1.md](steam-cat-v1.md)                                                                                                                                     |
+| HLTB source research        | [#9](https://github.com/fran2889/steam-cat/issues/9) and [research note](https://github.com/fran2889/steam-cat/blob/research/hltb-source/docs/research/hltb-source.md) |
+| Parent map                  | [#1](https://github.com/fran2889/steam-cat/issues/1)                                                                                                                   |
+| Retrieval decision          | [ADR 0008](../adr/0008-hltb-snapshot-and-live-fallback.md)                                                                                                             |
+| robots.txt and Terms of Use | [robots.txt](https://howlongtobeat.com/robots.txt) and [Ziff Davis Terms of Use](https://www.ziffdavis.com/terms-of-use)                                               |
+| Vocabulary                  | [GLOSSARY.md](../../GLOSSARY.md)                                                                                                                                       |
 
 The research note is the protocol record. It lives on a throwaway `research/hltb-source` branch; the
-stable summary is the pinned comment on [#9](https://github.com/fran2889/game-cat/issues/9). This
+stable summary is the pinned comment on [#9](https://github.com/fran2889/steam-cat/issues/9). This
 document does not repeat its endpoint discovery, token handling, or scoring formula; it records the
 retrieval verdict and specifies the seam that consumes the data.
 
@@ -87,7 +87,7 @@ retrieval verdict and specifies the seam that consumes the data.
 ## 2. Retrieval determination
 
 The prerequisite for this seam was whether HLTB data can be retrieved. It was checked on 2026-12-13
-from a normal network. The [research note](https://github.com/fran2889/game-cat/blob/research/hltb-source/docs/research/hltb-source.md)
+from a normal network. The [research note](https://github.com/fran2889/steam-cat/blob/research/hltb-source/docs/research/hltb-source.md)
 left one gating unknown: `robots.txt` could not be read from its sandbox. That unknown is resolved
 below.
 
@@ -96,16 +96,16 @@ below.
 Every route first answered a 3,038-byte Fastly `Client Challenge` page with HTTP `200` when the
 request claimed to be a browser:
 
-| Request                         | User-Agent                                 | Result                                                                  |
-| ------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------- |
-| `GET /`                         | Chrome 131 desktop                         | `200 text/html`, `Client Challenge`, `_fs_ch_st_…` cookie, `Max-Age=10` |
-| `GET /robots.txt`               | Chrome 131 desktop                         | same challenge page                                                     |
-| `GET /game/10270`               | Chrome 131 desktop                         | same challenge page                                                     |
-| `POST /api/search/site`         | Chrome 131 desktop                         | same challenge page                                                     |
-| `GET /api/search/site/init?t=…` | `game-cat/0.1.0 (local Steam library app)` | `200 application/json`, `{"token":"…"}`                                 |
-| `GET /`                         | `game-cat/0.1.0 (local Steam library app)` | `200 text/html`, 43,887-byte Next.js page                               |
-| `GET /robots.txt`               | `game-cat/0.1.0 (local Steam library app)` | `200 text/plain`, 5,211 bytes                                           |
-| `GET /game/10270`               | `game-cat/0.1.0 (local Steam library app)` | `200 text/html`, 37,879 bytes, `__NEXT_DATA__` present                  |
+| Request                         | User-Agent                                  | Result                                                                  |
+| ------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------- |
+| `GET /`                         | Chrome 131 desktop                          | `200 text/html`, `Client Challenge`, `_fs_ch_st_…` cookie, `Max-Age=10` |
+| `GET /robots.txt`               | Chrome 131 desktop                          | same challenge page                                                     |
+| `GET /game/10270`               | Chrome 131 desktop                          | same challenge page                                                     |
+| `POST /api/search/site`         | Chrome 131 desktop                          | same challenge page                                                     |
+| `GET /api/search/site/init?t=…` | `steam-cat/0.1.0 (local Steam library app)` | `200 application/json`, `{"token":"…"}`                                 |
+| `GET /`                         | `steam-cat/0.1.0 (local Steam library app)` | `200 text/html`, 43,887-byte Next.js page                               |
+| `GET /robots.txt`               | `steam-cat/0.1.0 (local Steam library app)` | `200 text/plain`, 5,211 bytes                                           |
+| `GET /game/10270`               | `steam-cat/0.1.0 (local Steam library app)` | `200 text/html`, 37,879 bytes, `__NEXT_DATA__` present                  |
 
 The challenge is triggered by a request that claims to be a browser and fails the JavaScript check.
 An honest User-Agent is served normally. This matches client reports from 2026-12-09 onward
@@ -196,7 +196,7 @@ The model, storage, API, Rules, and UI do not depend on which path filled a row:
   seam is the table, the confidence band, and the four Fields. A future licensed source is another
   writer, not a model change.
 
-A plain link to an HLTB game page is allowed: the user clicks it, the browser navigates, and game-cat
+A plain link to an HLTB game page is allowed: the user clicks it, the browser navigates, and steam-cat
 makes no request.
 
 ## 3. Domain model
@@ -205,7 +205,7 @@ makes no request.
 
 **HLTB Time** is a How Long To Beat completion estimate for a Game. It is not Metadata: v1 defines
 Metadata as data fetched from an external source and cached locally, and the snapshot is packaged
-with the app rather than fetched. HLTB Time is stored with the other game-cat state and included in
+with the app rather than fetched. HLTB Time is stored with the other steam-cat state and included in
 the same SQLite backups. It is never counted in `Status.metadata` and never appears in `/errors`.
 
 Two writers fill it: the bundled snapshot and the explicit live lookup. A row records which one in
@@ -496,7 +496,7 @@ Body (optional):
 - A lookup run starts in `queued`, moves to `running`, and finishes `succeeded` (no request errors),
   `partial` (rate-limited, blocked, or repeated request failures), or `failed` (interrupted).
 - Returns `202` with `{ data: HltbLookupRun }` and `Location: /api/hltb/lookup/{id}`.
-- The live path uses `game-cat/<version> (local Steam library app)`, serial 2 s pacing, `Retry-After`,
+- The live path uses `steam-cat/<version> (local Steam library app)`, serial 2 s pacing, `Retry-After`,
   and a 15-minute block backoff. It confirms `profile_steam`; a no-match stores nothing.
 
 #### `GET /api/hltb/lookup/{id}`
@@ -612,7 +612,7 @@ VALIDATION_ERROR`, `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`, `400 M
 - The values are integer minutes, so comparisons are integer comparisons. `hltbMain lt 600` means
   "main story under 10 hours".
 - A missing estimate never matches a positive comparison. A Game with no HLTB data is not "0 hours".
-- A `NOT` Rule may match a missing value, exactly as [v1 §5.6](game-cat-v1.md#56-missing-and-unknown-values)
+- A `NOT` Rule may match a missing value, exactly as [v1 §5.6](steam-cat-v1.md#56-missing-and-unknown-values)
   documents. `NOT hltbMain lt 120` keeps Games that have no Main Story value; the editor explains this
   in the same place it explains the other Fields.
 - `hltbConfidence is "medium"` is the review queue for near or tied snapshot years. It matches only
@@ -679,7 +679,7 @@ Add a read-only **How long to beat** section after Playtime and before Metadata:
 - Empty state: `No HLTB times yet. Matches come from the bundled snapshot or an explicit live lookup.`
   No action and no error styling.
 - Attribution line: `Times from How Long To Beat, matched from the bundled snapshot or an explicit
-live lookup. game-cat does not fetch HLTB automatically.`
+live lookup. steam-cat does not fetch HLTB automatically.`
 
 There is no per-Game edit, add, or clear control. The only user action is the global clear in Settings.
 
@@ -723,7 +723,7 @@ Add a **How Long To Beat** card to `/settings`:
   calls `DELETE /api/hltb`, which also clears rows for Games no longer in the Library. The
   confirmation names only the visible count.
 - Explanatory copy: `HLTB times are matched from the bundled snapshot or an explicit live lookup.
-game-cat does not download them automatically.` A link to `https://howlongtobeat.com` is allowed as
+steam-cat does not download them automatically.` A link to `https://howlongtobeat.com` is allowed as
   a normal hyperlink.
 - Snapshot provenance line: `Snapshot 41,467 rows · 2026-03-27-v2`. When the file is missing, the line
   says so and the other actions still work.
@@ -784,7 +784,7 @@ There is no paste box, no per-Game editor, and no import action.
   `retry_after_at` passes, and the Settings button stays disabled until then.
 - The run updates `hltb_lookup_runs` after every Game, so the progress poll moves at the lookup pace. `close()` signals the loop to stop; the
   next startup marks a still-running record `INTERRUPTED`.
-- The live path uses an honest `game-cat/<version> (local Steam library app)` User-Agent. It never
+- The live path uses an honest `steam-cat/<version> (local Steam library app)` User-Agent. It never
   impersonates a browser, never follows any redirect (same-host redirects are refused too), and never
   retries a challenge.
 
@@ -805,14 +805,14 @@ There is no paste box, no per-Game editor, and no import action.
 
 ### 8.5 Data directory, backups, and attribution
 
-- HLTB Time and the snapshot live in the same `game-cat.sqlite` as the rest of the state, under the
+- HLTB Time and the snapshot live in the same `steam-cat.sqlite` as the rest of the state, under the
   same 0600 permissions, lock, and backup rules. The snapshot is reference data, not a secret.
 - The v1 pre-migration backup is the only upgrade backup. `DELETE /api/hltb` relies on the user's
   normal file backup, as deleting a Smart Collection does.
 - Account switching still requires a new data directory. HLTB Time belongs to the data directory, so
   it does not follow a different Account.
 - Every surface that shows an HLTB Time names How Long To Beat and links the page when an ID exists.
-- game-cat does not publish or export the snapshot. The build script is the only supported way to
+- steam-cat does not publish or export the snapshot. The build script is the only supported way to
   regenerate it, and the generated file carries its source and crawl date. The snapshot is MIT
   licensed via Kaggle; [docs/third-party/hltb-dataset.md](../third-party/hltb-dataset.md) records the
   provenance and removal path.

@@ -27,13 +27,13 @@ describe("access log", () => {
       output += chunk.toString();
     });
 
-    const dataDir = temp("game-cat-access-log");
+    const dataDir = temp("steam-cat-access-log");
     const server = await createServer({
       dataDir,
       port: 0,
       openBrowser: false,
       env: {} as NodeJS.ProcessEnv,
-      homedir: mkdtempSync(join(tmpdir(), "game-cat-home-")),
+      homedir: mkdtempSync(join(tmpdir(), "steam-cat-home-")),
       platform: "linux",
       clientDir: CLIENT_DIR,
       logLevel: "info",

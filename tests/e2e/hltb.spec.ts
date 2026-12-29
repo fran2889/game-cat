@@ -6,7 +6,7 @@ import { HltbLiveSource } from "../../src/server/hltb/live.ts";
 import { blockExternalRequests, selectTableLayout, startTestApp } from "./fixture.ts";
 
 function writeSyntheticDataset(rows: string[]): { dir: string; datasetPath: string } {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-e2e-hltb-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-e2e-hltb-"));
   const datasetPath = join(dir, "synthetic.tsv");
   const tsv = [
     "match_key\trelease_year\thltb_id\tkind\tmain_story_minutes\tmain_extras_minutes\tcompletionist_minutes",

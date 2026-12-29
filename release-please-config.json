@@ -3,7 +3,7 @@
   "packages": {
     ".": {
       "release-type": "node",
-      "package-name": "game-cat",
+      "package-name": "steam-cat",
       "include-component-in-tag": false,
       "draft": false
     }

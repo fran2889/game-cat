@@ -1,9 +1,9 @@
-# game-cat
+# steam-cat
 
 TypeScript end to end: a Fastify server and a React/Vite client in one Node process. Node 24.x.
 
-- v1 contract: [docs/specs/game-cat-v1.md](docs/specs/game-cat-v1.md) is the single authoritative
-  v1 specification. It was merged via [#8](https://github.com/fran2889/game-cat/issues/8) and retired
+- v1 contract: [docs/specs/steam-cat-v1.md](docs/specs/steam-cat-v1.md) is the single authoritative
+  v1 specification. It was merged via [#8](https://github.com/fran2889/steam-cat/issues/8) and retired
   the earlier data model and API, rule grammar, and run contract drafts.
 - Layout: `src/server` (config, startup, HTTP), `src/client` (React shell and views),
   `src/shared` (wire types), `desktop` (Electron shell with its own package/lockfile,
@@ -18,7 +18,7 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
   `npm --prefix desktop ci`, `npm run build:desktop`, `npm run package:desktop`,
   `npm run typecheck:desktop`, `npm run test:desktop`, `npm run test:desktop:package`, and
   `node scripts/package-desktop.mjs --platform linux|mac|win --target ... --arch x64|arm64`. Use
-  `GAME_CAT_DATA_DIR` to keep development data out of the OS data directory. Root `package.json`
+  `STEAM_CAT_DATA_DIR` to keep development data out of the OS data directory. Root `package.json`
   dependencies/devDependencies stay free of Electron and desktop tooling; desktop release/update
   details and test seams live in [desktop/README.md](desktop/README.md) and
   [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md).
@@ -43,7 +43,7 @@ TypeScript end to end: a Fastify server and a React/Vite client in one Node proc
 - Releases: release-please runs on pushes to `main` and opens a release pull request from
   Conventional Commits; merging it creates the SemVer tag, GitHub release, and `CHANGELOG.md`. It
   authenticates with the `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY` GitHub App secrets, which
-  need contents, issues, and pull-requests write access. Game-cat does not upload release assets;
+  need contents, issues, and pull-requests write access. Steam-cat does not upload release assets;
   desktop artifacts remain unsigned non-release builds.
 - Checks: `npm ci && npm run check && npm test`; `npm run check` includes `npm run lint` (ESLint:
   no focused or skipped tests, and no real key, `AccountName`, or raw Steam user path). CI splits

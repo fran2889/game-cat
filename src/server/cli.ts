@@ -10,7 +10,7 @@ async function main(): Promise<void> {
     parsed = parseCliArgs(process.argv.slice(2));
   } catch (error) {
     if (error instanceof CliUsageError) {
-      console.error(`game-cat: ${error.message}`);
+      console.error(`steam-cat: ${error.message}`);
       console.error(USAGE);
       process.exitCode = error.exitCode;
       return;
@@ -23,7 +23,7 @@ async function main(): Promise<void> {
     return;
   }
   if (parsed.version) {
-    console.log(`game-cat ${APP_VERSION} (database schema ${DB_SCHEMA_VERSION})`);
+    console.log(`steam-cat ${APP_VERSION} (database schema ${DB_SCHEMA_VERSION})`);
     return;
   }
 
@@ -31,14 +31,14 @@ async function main(): Promise<void> {
     const running = await startServer(parsed.options);
     // The readiness line is the human signal from §8.5; the programmatic API
     // returns the same URL without scraping stdout.
-    console.log(`game-cat ${APP_VERSION} is listening at ${running.url}`);
+    console.log(`steam-cat ${APP_VERSION} is listening at ${running.url}`);
   } catch (error) {
     if (isStartupError(error)) {
-      console.error(`game-cat: ${error.code}: ${error.message}`);
+      console.error(`steam-cat: ${error.code}: ${error.message}`);
       process.exitCode = error.exitCode;
       return;
     }
-    console.error(`game-cat: INTERNAL_STARTUP: ${(error as Error).message}`);
+    console.error(`steam-cat: INTERNAL_STARTUP: ${(error as Error).message}`);
     process.exitCode = 1;
   }
 }

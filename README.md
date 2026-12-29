@@ -1,4 +1,4 @@
-# game-cat
+# steam-cat
 
 A better way to browse and filter a Steam library: a locally-run web app that reads local Steam data, adds metadata from SteamSpy, the storefront, and Steam reviews, and saves reusable Smart Collections.
 
@@ -8,12 +8,12 @@ and the Electron desktop shell lives under [`desktop/`](desktop/README.md).
 ## Status
 
 The v1 contract is merged and authoritative:
-[docs/specs/game-cat-v1.md](docs/specs/game-cat-v1.md). The server, configuration, data directory,
+[docs/specs/steam-cat-v1.md](docs/specs/steam-cat-v1.md). The server, configuration, data directory,
 lock, logging, SQLite schema, local Steam scan, ownership and Metadata Refresh, Library browser, Rule
 evaluator, Smart Collections, onboarding, and packaging/lifecycle seams are implemented.
 
 The v2 HLTB seam is specified in
-[docs/specs/game-cat-v2-hltb.md](docs/specs/game-cat-v2-hltb.md). It bundles a transformed factual
+[docs/specs/steam-cat-v2-hltb.md](docs/specs/steam-cat-v2-hltb.md). It bundles a transformed factual
 PC/Mac/Linux snapshot matched title-first, and offers an explicit, opt-in live lookup for misses. How Long To Beat's
 `robots.txt` and the Ziff Davis Terms of Use prohibit automated retrieval, so the live path is
 opt-in and never runs automatically
@@ -30,11 +30,11 @@ Node 24.x and npm with the committed lockfile are required. The supported instal
 Git tag or commit; a floating branch can change the data contract.
 
 ```sh
-npm install -g github:fran2889/game-cat#v0.1.0
-game-cat
+npm install -g github:fran2889/steam-cat#v0.1.0
+steam-cat
 ```
 
-The install runs the package's `prepare` build, installs the `game-cat` binary, and does not require
+The install runs the package's `prepare` build, installs the `steam-cat` binary, and does not require
 a source checkout. Contributors use the development path below.
 
 ## Versioning
@@ -47,28 +47,28 @@ SemVer independently:
   the patch version. Milestones may ship out of order or gain features between them, so future
   versions are not pinned in advance.
 - `1.0.0` is declared manually when the contract is stable.
-- `DB_SCHEMA_VERSION` is independent of the package version; `game-cat --version` prints both.
+- `DB_SCHEMA_VERSION` is independent of the package version; `steam-cat --version` prints both.
 
 `APP_VERSION` is read from `package.json`, which is the single source of truth. Release-please
 prepares SemVer tags, GitHub releases, and `CHANGELOG.md` from Conventional Commits on `main`; merge
 the release pull request to cut a release.
 
 ```sh
-game-cat --help       # documented flags
-game-cat --version    # app version and bundled database schema version
+steam-cat --help       # documented flags
+steam-cat --version    # app version and bundled database schema version
 ```
 
 The server binds `127.0.0.1:4780` by default. `--port 0` asks the OS for a port; the resolved URL is
 printed. The data directory defaults to the OS per-user location and can be set with `--data-dir` or
-`GAME_CAT_DATA_DIR`. See [§8.3](docs/specs/game-cat-v1.md#83-data-directory-and-configuration) for
+`STEAM_CAT_DATA_DIR`. See [§8.3](docs/specs/steam-cat-v1.md#83-data-directory-and-configuration) for
 the layout, permissions, and configuration precedence.
 
 ## Run
 
-- `--data-dir <path>` overrides `GAME_CAT_DATA_DIR` and the OS default.
-- `--port <number>` overrides `GAME_CAT_PORT` and `config.json`.
+- `--data-dir <path>` overrides `STEAM_CAT_DATA_DIR` and the OS default.
+- `--port <number>` overrides `STEAM_CAT_PORT` and `config.json`.
 - `--no-open` disables the browser; a missing TTY or browser is never a startup error.
-- `--log-level <level>` overrides `GAME_CAT_LOG_LEVEL` and `config.json`.
+- `--log-level <level>` overrides `STEAM_CAT_LOG_LEVEL` and `config.json`.
 
 The app creates the data directory, applies migrations, prints the URL, opens the browser, and then
 shows onboarding or starts the automatic Fetch. One process owns one data directory. A second start
@@ -76,13 +76,13 @@ exits `ALREADY_RUNNING` with the owning PID and never opens, migrates, or delete
 
 ## Lifecycle and logs
 
-`game-cat` is a foreground process. SIGINT, SIGTERM, and SIGHUP stop accepting connections, abort
+`steam-cat` is a foreground process. SIGINT, SIGTERM, and SIGHUP stop accepting connections, abort
 in-flight upstream requests, finish the short database transaction, mark the active run
 `INTERRUPTED` (or finish it), close SQLite, release the lock, and exit 0. Cleanup still running after
 5 seconds logs a warning; at 10 seconds the process exits non-zero. A second signal exits
 immediately. A hard kill leaves committed SQLite data intact; the next start reconciles the stale run.
 
-Logs are JSON lines in `<data-dir>/logs/game-cat.log`, rotating at 10 MB and keeping three files.
+Logs are JSON lines in `<data-dir>/logs/steam-cat.log`, rotating at 10 MB and keeping three files.
 stderr is human-readable on a TTY and JSON otherwise. The Steam Web API key, `AccountName`, raw
 upstream payloads, and launch options are never logged.
 
@@ -92,9 +92,9 @@ upstream payloads, and launch options are never logged.
   `DB_ACCOUNT_MISMATCH`, or `DB_MIGRATION_FAILED`.
 - A second start against the same data directory exits `ALREADY_RUNNING` with the owning PID; stop
   that process or choose another `--data-dir`.
-- Check `<data-dir>/logs/game-cat.log` for startup and Refresh failures. See
+- Check `<data-dir>/logs/steam-cat.log` for startup and Refresh failures. See
   [Lifecycle and logs](#lifecycle-and-logs) for rotation and redaction.
-- Use `GAME_CAT_DATA_DIR` to keep development data out of the OS data directory.
+- Use `STEAM_CAT_DATA_DIR` to keep development data out of the OS data directory.
 
 ## Development
 
@@ -120,13 +120,13 @@ npm run lint       # fail on focused/skipped tests, keys, AccountName, or raw us
 Use a separate data directory while developing:
 
 ```sh
-GAME_CAT_DATA_DIR="$PWD/.data" npm run dev
+STEAM_CAT_DATA_DIR="$PWD/.data" npm run dev
 ```
 
 The library entry point for a desktop wrapper is `dist/server/index.js`:
 
 ```js
-import { createServer } from "game-cat";
+import { createServer } from "steam-cat";
 
 const server = await createServer({
   port: 0,
@@ -145,7 +145,7 @@ The Electron desktop wrapper lives under [`desktop/`](desktop/README.md) with it
 package's dependency or install path. It starts the existing v1 server in a utility process, loads
 the loopback UI in a sandboxed, context-isolated window with no preload, and preserves the v1 data
 directory, lifecycle, and API/UI contract. Wrapper preferences and profile state live in a separate
-`game-cat-desktop` Electron profile path, never in the game-cat data directory.
+`steam-cat-desktop` Electron profile path, never in the steam-cat data directory.
 
 Desktop layout, build/test commands, runtime update and profile behavior, and test-only environment
 seams are canonical in [`desktop/README.md`](desktop/README.md). Update feed/manifest signing and
@@ -159,13 +159,13 @@ with Chromium, and the package and desktop smoke tests. CI also lints and audits
 local documentation links, and runs the production dependency audit. Performance budgets and
 external documentation links run in the nightly/manual `nightly` workflow (Node 24.x with Chromium),
 not on every pull request. See
-[§10.7](docs/specs/game-cat-v1.md#107-ci-and-commands) and the recorded
+[§10.7](docs/specs/steam-cat-v1.md#107-ci-and-commands) and the recorded
 [release checklist](docs/release/v1-checklist.md).
 
 ## Planning
 
 - [GLOSSARY.md](GLOSSARY.md) - the project's vocabulary.
-- [docs/specs/game-cat-v1.md](docs/specs/game-cat-v1.md) - the merged, authoritative v1 contract.
+- [docs/specs/steam-cat-v1.md](docs/specs/steam-cat-v1.md) - the merged, authoritative v1 contract.
 - [docs/release/v1-checklist.md](docs/release/v1-checklist.md) - recorded v1 release results and gaps.
 - [docs/release/v4-desktop-checklist.md](docs/release/v4-desktop-checklist.md) - v4 desktop Linux/macOS/Windows build, signing, update feed, and install checks with pending platform gaps.
 - [docs/adr/](docs/adr/) - architecture decisions.
@@ -175,7 +175,7 @@ not on every pull request. See
 
 Copyright (C) 2026 Fran.
 
-game-cat is licensed under the [GNU General Public License, version 3 only](LICENSE), SPDX
+steam-cat is licensed under the [GNU General Public License, version 3 only](LICENSE), SPDX
 `GPL-3.0-only`. The license covers the application code, tooling, and documentation in this
 repository. See [ADR 0002](docs/adr/0002-license.md) for the rationale.
 

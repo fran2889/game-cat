@@ -92,7 +92,7 @@ export function GameCard({ game, selected, onToggleSelected }: GameCardProps) {
                 className="pill pill-installed"
                 color="green"
                 variant="filled"
-                style={{ color: "var(--game-cat-installed-badge-text)" }}
+                style={{ color: "var(--steam-cat-installed-badge-text)" }}
                 tt="none"
               >
                 Installed

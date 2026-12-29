@@ -20,7 +20,7 @@ const DESKTOP_PACKAGE = JSON.parse(readFileSync(join(ROOT, "desktop/package.json
   devDependencies: Record<string, string>;
 };
 
-const DEFAULT_UPDATE_FEED_URL = "https://github.com/fran2889/game-cat/releases/latest/download";
+const DEFAULT_UPDATE_FEED_URL = "https://github.com/fran2889/steam-cat/releases/latest/download";
 
 describe("desktop packaging layout", () => {
   it("keeps Electron and packaging tooling out of the CLI package graph", () => {
@@ -52,7 +52,7 @@ describe("desktop packaging layout", () => {
       expect.arrayContaining([expect.stringMatching(/better-sqlite3/)]),
     );
     expect(config.linux?.target).toEqual(expect.arrayContaining(["AppImage", "deb"]));
-    expect(config.linux?.executableName).toBe("game-cat");
+    expect(config.linux?.executableName).toBe("steam-cat");
     expect(config.extraResources).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ to: "GPL-NOTICE.txt" }),
@@ -85,11 +85,11 @@ describe("desktop packaging layout", () => {
     expect(config.updateManifest).toBe(false);
 
     const overridden = configModule.createDesktopConfig({
-      GAME_CAT_UPDATE_FEED_URL: "https://updates.example.test/game-cat/",
+      STEAM_CAT_UPDATE_FEED_URL: "https://updates.example.test/steam-cat/",
       ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE: "update-key.pem",
     });
     expect(overridden.publish).toEqual([
-      { provider: "generic", url: "https://updates.example.test/game-cat" },
+      { provider: "generic", url: "https://updates.example.test/steam-cat" },
     ]);
     expect(overridden.updateManifest).toMatchObject({ signingKeyFile: "update-key.pem" });
     expect(configModule.helpers.resolveUpdateManifestSigning({})).toMatchObject({
@@ -97,16 +97,16 @@ describe("desktop packaging layout", () => {
       keySource: null,
     });
     expect(() =>
-      configModule.helpers.resolveUpdateFeedUrl({ GAME_CAT_UPDATE_FEED_URL: "not a url" }),
-    ).toThrow(/GAME_CAT_UPDATE_FEED_URL/);
+      configModule.helpers.resolveUpdateFeedUrl({ STEAM_CAT_UPDATE_FEED_URL: "not a url" }),
+    ).toThrow(/STEAM_CAT_UPDATE_FEED_URL/);
     expect(() =>
       configModule.helpers.resolveUpdateFeedUrl({
-        GAME_CAT_UPDATE_FEED_URL: "http://updates.example.test/game-cat",
+        STEAM_CAT_UPDATE_FEED_URL: "http://updates.example.test/steam-cat",
       }),
     ).toThrow(/https/i);
     expect(() =>
       configModule.helpers.resolveUpdateFeedUrl({
-        GAME_CAT_UPDATE_FEED_URL: "https://user:pass@updates.example.test/game-cat",
+        STEAM_CAT_UPDATE_FEED_URL: "https://user:pass@updates.example.test/steam-cat",
       }),
     ).toThrow(/credentials/i);
   });
@@ -365,7 +365,7 @@ describe("desktop packaging CLI selection", () => {
 
 describe("publish-ready package", () => {
   it("declares the bin, files whitelist, prepare build, and Node floor", () => {
-    expect(PACKAGE.bin["game-cat"]).toBe("dist/server/cli.js");
+    expect(PACKAGE.bin["steam-cat"]).toBe("dist/server/cli.js");
     expect(PACKAGE.files).toContain("dist");
     expect(PACKAGE.files).toContain("migrations");
     expect(PACKAGE.engines.node).toBe("24.x");

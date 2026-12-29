@@ -31,7 +31,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktopDir = join(root, "desktop");
 const artifactsDir = join(desktopDir, "build", "artifacts");
 const unpackedDir = join(artifactsDir, "linux-unpacked");
-const packagedBinary = join(unpackedDir, "game-cat");
+const packagedBinary = join(unpackedDir, "steam-cat");
 const requireRoot = createRequire(join(root, "package.json"));
 const requireDesktop = createRequire(join(desktopDir, "package.json"));
 const { resolveUpdateFeedUrl } = requireDesktop(join(desktopDir, "build-config.cjs"));
@@ -40,7 +40,7 @@ const { resolveUpdateFeedUrl } = requireDesktop(join(desktopDir, "build-config.c
 // exists (headless CI); CI also wraps the npm script with xvfb-run directly.
 function ensureDisplay() {
   if (
-    process.env.GAME_CAT_DESKTOP_SMOKE_NO_XVFB !== "1" &&
+    process.env.STEAM_CAT_DESKTOP_SMOKE_NO_XVFB !== "1" &&
     !process.env.DISPLAY &&
     !process.env.WAYLAND_DISPLAY
   ) {
@@ -57,7 +57,7 @@ function ensureDisplay() {
 }
 ensureDisplay();
 
-const work = mkdtempSync(join(tmpdir(), "game-cat-desktop-package-"));
+const work = mkdtempSync(join(tmpdir(), "steam-cat-desktop-package-"));
 const dataDir = join(work, "data");
 const profileDir = join(work, "profile");
 const readyLog = join(work, "ready.json");
@@ -155,7 +155,7 @@ function cleanEnv(extra) {
   for (const [key, value] of Object.entries(process.env)) {
     if (
       value !== undefined &&
-      !key.startsWith("GAME_CAT_") &&
+      !key.startsWith("STEAM_CAT_") &&
       !key.startsWith("ELECTRON_RUN_AS_NODE")
     ) {
       env[key] = value;
@@ -252,7 +252,7 @@ function assertPackagedLayout(identity) {
     .find((line) => line.startsWith("Corresponding source: "));
   assert(sourceLine !== undefined, "GPL notice does not include corresponding-source info");
   const sourceUrl = new URL(sourceLine.slice("Corresponding source: ".length));
-  const sourcePath = "/fran2889/game-cat";
+  const sourcePath = "/fran2889/steam-cat";
   assert(
     sourceUrl.protocol === "https:" &&
       sourceUrl.hostname === "github.com" &&
@@ -402,8 +402,8 @@ try {
   const configPath = join(dataDir, "config.json");
   const configText = `${JSON.stringify({ steamApiKey: "packaged-smoke-key" })}\n`;
   writeFileSync(configPath, configText, { mode: 0o600 });
-  assert(!existsSync(join(dataDir, "game-cat.sqlite")), "data directory is not fresh");
-  assert(!existsSync(join(dataDir, "game-cat.lock")), "fresh data directory has a lock");
+  assert(!existsSync(join(dataDir, "steam-cat.sqlite")), "data directory is not fresh");
+  assert(!existsSync(join(dataDir, "steam-cat.lock")), "fresh data directory has a lock");
 
   steam.writeLoginUsers();
   steam.writeLocalConfig({
@@ -419,12 +419,12 @@ try {
 
   const env = cleanEnv({
     XDG_CONFIG_HOME: profileDir,
-    GAME_CAT_STEAM_ROOT: steam.root,
-    GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH: "1",
-    GAME_CAT_DESKTOP_TEST_DISABLE_UPDATE: "1",
-    GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
-    GAME_CAT_DESKTOP_TEST_READY_LOG: readyLog,
-    GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: externalOpenLog,
+    STEAM_CAT_STEAM_ROOT: steam.root,
+    STEAM_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH: "1",
+    STEAM_CAT_DESKTOP_TEST_DISABLE_UPDATE: "1",
+    STEAM_CAT_DESKTOP_TEST_NO_DIALOG: "1",
+    STEAM_CAT_DESKTOP_TEST_READY_LOG: readyLog,
+    STEAM_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: externalOpenLog,
   });
   const sandboxFlag = process.platform === "linux" ? ["--no-sandbox"] : [];
   child = spawn(packagedBinary, [...sandboxFlag, "--data-dir", dataDir], {
@@ -497,24 +497,24 @@ try {
   const uiResponse = await fetch(ready.url);
   assert(uiResponse.status === 200, `UI index returned ${uiResponse.status}`);
   const html = await uiResponse.text();
-  assert(html.includes("<title>game-cat</title>"), "UI index is missing the game-cat title");
+  assert(html.includes("<title>steam-cat</title>"), "UI index is missing the steam-cat title");
   assert(html.includes('id="root"'), "UI index is missing the React root");
   const assetMatch = /src="(\/assets\/[^"]+\.js)"/.exec(html);
   assert(assetMatch !== null, "UI index is missing its built client script");
   const assetResponse = await fetch(`${origin}${assetMatch[1]}`);
   assert(assetResponse.status === 200, `built client script returned ${assetResponse.status}`);
 
-  const lockPath = join(dataDir, "game-cat.lock");
-  assert(existsSync(lockPath), "packaged app did not write game-cat.lock");
+  const lockPath = join(dataDir, "steam-cat.lock");
+  assert(existsSync(lockPath), "packaged app did not write steam-cat.lock");
   const lockText = readFileSync(lockPath, "utf8");
   const lock = JSON.parse(lockText);
-  assert(lock.app === "game-cat", "lock file does not identify game-cat");
+  assert(lock.app === "steam-cat", "lock file does not identify steam-cat");
   assert(lock.version === identity.version, `lock version ${lock.version} != ${identity.version}`);
   assert(lock.pid > 0 && lock.pid !== child.pid, "lock does not belong to the utility process");
   process.kill(lock.pid, 0);
-  const logPath = join(dataDir, "logs", "game-cat.log");
+  const logPath = join(dataDir, "logs", "steam-cat.log");
   assertFile(logPath, "data-directory log file");
-  assertFile(join(dataDir, "game-cat.sqlite"), "data-directory SQLite database");
+  assertFile(join(dataDir, "steam-cat.sqlite"), "data-directory SQLite database");
 
   const scan = await fetch(`${origin}/api/refresh`, {
     method: "POST",
@@ -556,7 +556,7 @@ try {
     `packaged app exited with code ${exit.code} / signal ${exit.signal} on SIGTERM`,
   );
   assert(await waitForPidExit(utilityPid, 10_000), "server utility process did not exit");
-  assert(!existsSync(lockPath), "packaged app did not release game-cat.lock on shutdown");
+  assert(!existsSync(lockPath), "packaged app did not release steam-cat.lock on shutdown");
 
   const logText = readFileSync(logPath, "utf8");
   assert(logText.includes("shutdown complete"), "log is missing shutdown complete");
@@ -575,7 +575,7 @@ try {
   );
 
   const BetterSqlite3 = requireRoot("better-sqlite3");
-  const database = new BetterSqlite3(join(dataDir, "game-cat.sqlite"), { readonly: true });
+  const database = new BetterSqlite3(join(dataDir, "steam-cat.sqlite"), { readonly: true });
   try {
     const migrations = database
       .prepare("SELECT version, name FROM schema_migrations ORDER BY version")
@@ -604,15 +604,15 @@ try {
   }
 
   const beforeUninstall = new Map(
-    ["config.json", "game-cat.sqlite", "logs/game-cat.log"].map((name) => [
+    ["config.json", "steam-cat.sqlite", "logs/steam-cat.log"].map((name) => [
       name,
       readFileSync(join(dataDir, name)),
     ]),
   );
   const debExtract = join(work, "deb-install");
   run("dpkg-deb extract", "dpkg-deb", ["-x", artifacts.deb, debExtract]);
-  const installedDir = join(debExtract, "opt", "game-cat");
-  assertFile(join(installedDir, "game-cat"), "installed deb executable");
+  const installedDir = join(debExtract, "opt", "steam-cat");
+  assertFile(join(installedDir, "steam-cat"), "installed deb executable");
   assertFile(join(installedDir, "resources", "GPL-NOTICE.txt"), "installed deb GPL notice");
   assertFile(join(installedDir, "resources", "update-policy.json"), "installed deb update policy");
   assertFile(join(installedDir, "resources", "app-update.yml"), "installed deb app-update.yml");
@@ -622,8 +622,8 @@ try {
     if (["postrm", "prerm"].includes(script)) {
       const body = readFileSync(join(controlDir, script), "utf8");
       assert(
-        !/\.local\/share\/game-cat|game-cat\.sqlite|GAME_CAT_DATA_DIR/.test(body),
-        `deb ${script} appears to touch the game-cat data directory`,
+        !/\.local\/share\/steam-cat|steam-cat\.sqlite|STEAM_CAT_DATA_DIR/.test(body),
+        `deb ${script} appears to touch the steam-cat data directory`,
       );
     }
   }
@@ -637,7 +637,7 @@ try {
   assert(readFileSync(configPath, "utf8") === configText, "uninstall changed config.json");
   assert(
     !existsSync(join(dataDir, "preferences.json")),
-    "update preferences leaked into the game-cat data directory",
+    "update preferences leaked into the steam-cat data directory",
   );
 
   console.log(`[desktop-package] ok: ${packagedBinary}`);

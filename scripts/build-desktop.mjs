@@ -102,7 +102,7 @@ function readJson(path) {
 }
 
 function sourceRevision() {
-  const override = process.env.GAME_CAT_SOURCE_REVISION?.trim();
+  const override = process.env.STEAM_CAT_SOURCE_REVISION?.trim();
   if (override !== undefined && override !== "") {
     return override;
   }
@@ -126,7 +126,7 @@ function sourceRepositoryUrl() {
     typeof rootPackage.repository === "string"
       ? rootPackage.repository
       : rootPackage.repository?.url;
-  const fallback = "https://github.com/fran2889/game-cat";
+  const fallback = "https://github.com/fran2889/steam-cat";
   if (typeof raw !== "string") {
     return fallback;
   }
@@ -188,7 +188,7 @@ function renderNotices(target) {
 function stagePackageJson() {
   return {
     name: rootPackage.name,
-    productName: "game-cat",
+    productName: "steam-cat",
     version: rootPackage.version,
     private: true,
     description: rootPackage.description,
@@ -230,7 +230,7 @@ console.log("[desktop-build] desktop shell compiled to desktop/dist");
 
 // 3. Stage the app with its own production node_modules.
 mkdirSync(stage, { recursive: true });
-const depsMarkerPath = join(stage, ".game-cat-deps.json");
+const depsMarkerPath = join(stage, ".steam-cat-deps.json");
 const depsMarker = readJson(depsMarkerPath);
 const needsInstall = depsMarker?.lockHash !== lockHash || !existsSync(join(stage, "node_modules"));
 
@@ -265,7 +265,7 @@ const nativeBinary = join(
   "better_sqlite3.node",
 );
 const prebuildsDir = join(stage, "node_modules", "better-sqlite3", "prebuilds");
-const nativeMarkerPath = join(stage, ".game-cat-native.json");
+const nativeMarkerPath = join(stage, ".steam-cat-native.json");
 const nativeMarker = readJson(nativeMarkerPath);
 const nativeMatches =
   nativeMarker?.electronVersion === electronVersion &&

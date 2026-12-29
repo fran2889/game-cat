@@ -2,15 +2,15 @@
 
 ## Status
 
-Accepted (2026-12-15). Resolves [#12](https://github.com/fran2889/game-cat/issues/12). Implements
-the wrapper constraints settled in [spec §8.10](../specs/game-cat-v1.md#810-v4-wrapper-constraints)
+Accepted (2026-12-15). Resolves [#12](https://github.com/fran2889/steam-cat/issues/12). Implements
+the wrapper constraints settled in [spec §8.10](../specs/steam-cat-v1.md#810-v4-wrapper-constraints)
 without changing the v1 run contract.
 
 ## Context
 
-game-cat is a browser-first TypeScript application: a Node 24+ Fastify server with
+steam-cat is a browser-first TypeScript application: a Node 24+ Fastify server with
 `better-sqlite3` owns the data directory, Steam file reads, the Refresh worker, and the loopback
-HTTP API; a React/Vite client is built to static assets and served by the same process. [#7](https://github.com/fran2889/game-cat/issues/7)
+HTTP API; a React/Vite client is built to static assets and served by the same process. [#7](https://github.com/fran2889/steam-cat/issues/7)
 already defined the v4 seams, and they are implemented: `createServer()` resolves with a loopback
 URL, `port: 0` works, `close()` owns graceful shutdown, `logSink` captures logs, and `SecretStore`
 replaces `config.json` for the key.
@@ -45,10 +45,10 @@ Use **Electron** for the v4 desktop wrapper.
   never writes Steam files.
 - **Preserve the v1 contract.** The wrapper passes a v1 data directory, not Electron's
   `app.getPath("userData")` path, so the CLI, browser build, and desktop build share the same
-  `game-cat.sqlite`, `config.json`, backups, and logs. Wrapper-only profile state uses
-  `<appData>/game-cat-desktop`, keeping Electron's userData distinct from the v1 data directory
+  `steam-cat.sqlite`, `config.json`, backups, and logs. Wrapper-only profile state uses
+  `<appData>/steam-cat-desktop`, keeping Electron's userData distinct from the v1 data directory
   default on every platform (including macOS, where both would otherwise be
-  `~/Library/Application Support/game-cat`). It uses the per-data-directory lock as the
+  `~/Library/Application Support/steam-cat`). It uses the per-data-directory lock as the
   single-instance authority and surfaces `ALREADY_RUNNING` with the owning PID; separate data
   directories may still run concurrently on different ports. It keeps loopback binding,
   `openBrowser: false`, structured startup errors, log redaction, and the "never write inside the
@@ -101,7 +101,7 @@ Use **Electron** for the v4 desktop wrapper.
 - **Bundle size is accepted.** Electron ships Chromium and Node with every install, making the
   installed footprint hundreds of megabytes and installers roughly an order of magnitude larger than
   a system-webview build. The application's own assets (including the 1.8 MB HLTB snapshot) are small
-  beside the runtime. This is the main cost of the choice; game-cat is a local desktop tool, not a
+  beside the runtime. This is the main cost of the choice; steam-cat is a local desktop tool, not a
   bandwidth-sensitive download.
 - **Application migration is small.** The server, client, schema, API, and contract tests are
   reused. The new code is an Electron main and utility entry (no preload), window and external-link
@@ -110,7 +110,7 @@ Use **Electron** for the v4 desktop wrapper.
 - **Release engineering is the real v4 work.** Per-platform unsigned non-release installers, update
   feeds authenticated by signed update manifests, and a rebuilt `better-sqlite3` binary for each
   Electron ABI are release gates. The native-addon work extends the existing
-  [§11](../specs/game-cat-v1.md#11-open-risks) prebuild risk rather than creating a new driver
+  [§11](../specs/steam-cat-v1.md#11-open-risks) prebuild risk rather than creating a new driver
   dependency.
 - **The v1 run contract does not need an amendment.** §8.10 already requires the library start,
   ephemeral port, loopback binding, graceful stop, injectable logging, replaceable secret store,

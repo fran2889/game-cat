@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-electron-update-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-electron-update-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -103,7 +103,7 @@ function signedManifest(
   keys: ReturnType<typeof makeKeyPair>,
   options: { artifactName?: string; bytes?: Buffer } = {},
 ): UpdateManifestInfo {
-  const artifactName = options.artifactName ?? "game-cat-2.0.0.AppImage";
+  const artifactName = options.artifactName ?? "steam-cat-2.0.0.AppImage";
   const bytes = options.bytes ?? Buffer.from("verified-update-binary");
   const sha512 = createHash("sha512").update(bytes).digest("base64");
   return signUpdateManifestInfo(
@@ -135,7 +135,7 @@ function writeAppConfig(
   const path = join(dir, options.fileName ?? "app-update.yml");
   const lines = [
     "provider: generic",
-    `url: ${options.url ?? "https://updates.example.test/game-cat"}`,
+    `url: ${options.url ?? "https://updates.example.test/steam-cat"}`,
     ...(options.publisherName === undefined ? [] : [`publisherName: ${options.publisherName}`]),
   ];
   writeFileSync(path, `${lines.join("\n")}\n`, { mode: 0o600 });
@@ -244,7 +244,7 @@ describe("electron-updater production adapter", () => {
     };
     const provider = new ElectronUpdateProvider({
       policyPath,
-      appUpdateConfigPath: writeAppConfig(dir, { url: "http://127.0.0.1:8080/game-cat" }),
+      appUpdateConfigPath: writeAppConfig(dir, { url: "http://127.0.0.1:8080/steam-cat" }),
       updater: updater as never,
     });
     const events: UpdateProviderEvent[] = [];
@@ -264,7 +264,7 @@ describe("electron-updater production adapter", () => {
       updateManifestPublicKey: keys.publicKey,
       platformVerification: "signed-manifest-sha512",
     });
-    const artifactName = "game-cat-2.0.0.AppImage";
+    const artifactName = "steam-cat-2.0.0.AppImage";
     const artifactPath = join(dir, artifactName);
     const bytes = Buffer.from("verified-update-binary");
     writeFileSync(artifactPath, bytes);
@@ -313,7 +313,7 @@ describe("electron-updater production adapter", () => {
       updateManifestPublicKey: keys.publicKey,
       platformVerification: "signed-manifest-sha512",
     });
-    const artifactName = "game-cat-2.0.0.AppImage";
+    const artifactName = "steam-cat-2.0.0.AppImage";
     const artifactPath = join(dir, artifactName);
     writeFileSync(artifactPath, "tampered-update-binary");
     const updater = new FakeElectronUpdater();

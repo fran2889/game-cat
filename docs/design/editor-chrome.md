@@ -1,8 +1,8 @@
 # Editor chrome and rule descriptions
 
-Issue [#89](https://github.com/fran2889/game-cat/issues/89) aligns the Smart Collection editor's rail
+Issue [#89](https://github.com/fran2889/steam-cat/issues/89) aligns the Smart Collection editor's rail
 chrome and preview affordances with the prototype. The v1 specification leaves component appearance
-to Mantine: [§7.10](../specs/game-cat-v1.md#710-visual-reference) says surfaces, colour tokens,
+to Mantine: [§7.10](../specs/steam-cat-v1.md#710-visual-reference) says surfaces, colour tokens,
 spacing, and branding are not contractual. This note records the values chosen here so a future
 change is deliberate rather than accidental. The end-to-end tests assert the structure and the
 accessible names, not these exact pixels.

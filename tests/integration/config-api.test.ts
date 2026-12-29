@@ -23,7 +23,7 @@ function temp(prefix: string): string {
 }
 
 function tempHome(): string {
-  return mkdtempSync(join(tmpdir(), "game-cat-home-"));
+  return mkdtempSync(join(tmpdir(), "steam-cat-home-"));
 }
 
 function baseOptions(dataDir: string, steamRoot: string | null, home = tempHome()) {
@@ -84,7 +84,7 @@ describe("GET /api/config", () => {
   it("AC-A17 returns the documented shape and never the key or a prefix", async () => {
     const steam = new SteamFixture();
     steam.writeLoginUsers();
-    const dataDir = temp("game-cat-config-get");
+    const dataDir = temp("steam-cat-config-get");
     const server = await start(baseOptions(dataDir, steam.root));
 
     try {
@@ -107,10 +107,10 @@ describe("GET /api/config", () => {
   });
 
   it("reports an environment key as set/env and never returns the value", async () => {
-    const dataDir = temp("game-cat-config-env");
+    const dataDir = temp("steam-cat-config-env");
     const server = await start({
       ...baseOptions(dataDir, null),
-      env: { GAME_CAT_STEAM_API_KEY: "env-super-secret-key" } as NodeJS.ProcessEnv,
+      env: { STEAM_CAT_STEAM_API_KEY: "env-super-secret-key" } as NodeJS.ProcessEnv,
     });
 
     const response = await fetch(`${server.url}api/config`);
@@ -125,7 +125,7 @@ describe("GET /api/config", () => {
 
 describe("PATCH /api/config", () => {
   it("AC-A17 accepts a subset and reports restartRequired only when the port changes", async () => {
-    const dataDir = temp("game-cat-config-patch");
+    const dataDir = temp("steam-cat-config-patch");
     const server = await start(baseOptions(dataDir, null));
     const original = await getConfig(server);
 
@@ -151,7 +151,7 @@ describe("PATCH /api/config", () => {
   });
 
   it("AC-A17 validates each field and writes nothing on a validation error", async () => {
-    const dataDir = temp("game-cat-config-invalid");
+    const dataDir = temp("steam-cat-config-invalid");
     const server = await start(baseOptions(dataDir, null));
     const before = configFile(dataDir);
 
@@ -178,7 +178,7 @@ describe("PATCH /api/config", () => {
   });
 
   it("rejects a whitespace-only Steam API key without writing it", async () => {
-    const dataDir = temp("game-cat-config-blank-key");
+    const dataDir = temp("steam-cat-config-blank-key");
     const server = await start(baseOptions(dataDir, null));
     const before = configFile(dataDir);
 
@@ -193,7 +193,7 @@ describe("PATCH /api/config", () => {
   });
 
   it("applies a logLevel change immediately to the log sinks", async () => {
-    const dataDir = temp("game-cat-config-log-level");
+    const dataDir = temp("steam-cat-config-log-level");
     const sink = new PassThrough();
     let output = "";
     sink.on("data", (chunk: Buffer) => {
@@ -210,7 +210,7 @@ describe("PATCH /api/config", () => {
   });
 
   it("writes the key atomically with 0600 and starts no Refresh run", async () => {
-    const dataDir = temp("game-cat-config-key");
+    const dataDir = temp("steam-cat-config-key");
     const server = await start(baseOptions(dataDir, null));
     const result = await patchConfig(server, { steamApiKey: "super-secret-key-123" });
 
@@ -233,11 +233,11 @@ describe("PATCH /api/config", () => {
     expect(status.data.activeRefresh).toBeNull();
   });
 
-  it("AC-A18 rejects a key write while GAME_CAT_STEAM_API_KEY is set and writes nothing", async () => {
-    const dataDir = temp("game-cat-config-env-managed");
+  it("AC-A18 rejects a key write while STEAM_CAT_STEAM_API_KEY is set and writes nothing", async () => {
+    const dataDir = temp("steam-cat-config-env-managed");
     const server = await start({
       ...baseOptions(dataDir, null),
-      env: { GAME_CAT_STEAM_API_KEY: "env-managed-key" } as NodeJS.ProcessEnv,
+      env: { STEAM_CAT_STEAM_API_KEY: "env-managed-key" } as NodeJS.ProcessEnv,
     });
     const before = configFile(dataDir);
 
@@ -245,7 +245,7 @@ describe("PATCH /api/config", () => {
     expect(result.status).toBe(422);
     expect(result.body.error?.code).toBe("VALIDATION_ERROR");
     expect(result.body.error?.details?.fieldErrors).toEqual({
-      steamApiKey: "managed by GAME_CAT_STEAM_API_KEY",
+      steamApiKey: "managed by STEAM_CAT_STEAM_API_KEY",
     });
     expect(configFile(dataDir)).toBe(before);
     expect(tempConfigFiles(dataDir)).toEqual([]);
@@ -254,7 +254,7 @@ describe("PATCH /api/config", () => {
   it("AC-A19 rejects a different bound Account and writes nothing", async () => {
     const steam = new SteamFixture();
     steam.writeLoginUsers();
-    const dataDir = temp("game-cat-config-bound");
+    const dataDir = temp("steam-cat-config-bound");
     const server = await start(baseOptions(dataDir, steam.root));
     server.database.raw
       .prepare(
@@ -283,7 +283,7 @@ describe("PATCH /api/config", () => {
   it("applies a saved key to the next run without starting one itself", async () => {
     const steam = new SteamFixture();
     steam.writeLoginUsers();
-    const dataDir = temp("game-cat-config-run");
+    const dataDir = temp("steam-cat-config-run");
     let ownershipCalls = 0;
     const server = await start({
       ...baseOptions(dataDir, steam.root),
@@ -337,7 +337,7 @@ describe("PATCH /api/config", () => {
   });
 
   it("does not write the secret to any log line", async () => {
-    const dataDir = temp("game-cat-config-log");
+    const dataDir = temp("steam-cat-config-log");
     const sink = new PassThrough();
     let output = "";
     sink.on("data", (chunk: Buffer) => {
@@ -360,7 +360,7 @@ describe("GET /api/steam/accounts", () => {
   it("AC-A20 returns data and one-page pagination and never AccountName", async () => {
     const steam = new SteamFixture();
     steam.writeLoginUsers();
-    const dataDir = temp("game-cat-accounts");
+    const dataDir = temp("steam-cat-accounts");
     const server = await start(baseOptions(dataDir, steam.root));
 
     try {
@@ -400,7 +400,7 @@ describe("GET /api/steam/accounts", () => {
         `  "76561198000000001"\n  {\n    "AccountName" "second"\n    "PersonaName" "Second"\n    "MostRecent" "1"\n    "Timestamp" "1663423107"\n  }\n` +
         `}\n`,
     );
-    const dataDir = temp("game-cat-accounts-ambiguous");
+    const dataDir = temp("steam-cat-accounts-ambiguous");
     const server = await start(baseOptions(dataDir, steam.root));
 
     try {
@@ -428,7 +428,7 @@ describe("GET /api/steam/accounts", () => {
         `  "76561198000000001"\n  {\n    "AccountName" "second"\n    "PersonaName" "Second"\n    "Timestamp" "1663423108"\n  }\n` +
         `}\n`,
     );
-    const dataDir = temp("game-cat-accounts-many");
+    const dataDir = temp("steam-cat-accounts-many");
     const server = await start(baseOptions(dataDir, steam.root));
 
     try {
@@ -453,7 +453,7 @@ describe("GET /api/steam/accounts", () => {
 
   it("AC-A20 reports an empty list with pageSize 1 and totalPages 0", async () => {
     const steam = new SteamFixture();
-    const dataDir = temp("game-cat-accounts-empty");
+    const dataDir = temp("steam-cat-accounts-empty");
     const server = await start(baseOptions(dataDir, steam.root));
 
     try {
@@ -475,7 +475,7 @@ describe("GET /api/steam/accounts", () => {
   });
 
   it("returns an empty list for a missing Steam root", async () => {
-    const dataDir = temp("game-cat-accounts-missing");
+    const dataDir = temp("steam-cat-accounts-missing");
     const server = await start(
       baseOptions(dataDir, join(tmpdir(), `missing-steam-${randomUUID()}`)),
     );

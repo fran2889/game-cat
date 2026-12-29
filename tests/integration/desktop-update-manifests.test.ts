@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-update-manifests-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-update-manifests-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -37,11 +37,11 @@ describe("update manifest release CLI", () => {
       [
         "version: 1.2.3",
         "files:",
-        "  - url: game-cat-1.2.3-linux-x64-unsigned.AppImage",
+        "  - url: steam-cat-1.2.3-linux-x64-unsigned.AppImage",
         "    sha512: abc123",
         "    size: 42",
         "    blockMapSize: 12",
-        "path: game-cat-1.2.3-linux-x64-unsigned.AppImage",
+        "path: steam-cat-1.2.3-linux-x64-unsigned.AppImage",
         "sha512: abc123",
         "releaseDate: '2026-12-16T00:00:00.000Z'",
         "",

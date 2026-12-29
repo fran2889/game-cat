@@ -23,7 +23,7 @@ test("the Steam Collection view reuses the shared grid, table, and selection", a
 
   await selectTableLayout(page);
   await expect(page.locator(".game-table tbody tr")).toHaveCount(2);
-  expect(await page.evaluate(() => window.localStorage.getItem("game-cat.layout.v1.steam"))).toBe(
+  expect(await page.evaluate(() => window.localStorage.getItem("steam-cat.layout.v1.steam"))).toBe(
     "table",
   );
 
