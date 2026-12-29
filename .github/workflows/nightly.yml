@@ -2,7 +2,7 @@ name: Nightly
 
 on:
     schedule:
-        - cron: "0 3 * * *" # 03:00 UTC daily
+        - cron: '0 3 * * *' # 03:00 UTC daily
     workflow_dispatch:
 
 permissions:
@@ -34,8 +34,6 @@ jobs:
             - name: Check external documentation links
               uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
               with:
-                  # Override the offline default from .lychee.toml so remote URLs are
-                  # checked once a day instead of on every pull request.
                   args: >-
                       --config .lychee.toml
                       --offline=false
