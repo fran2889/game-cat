@@ -32,7 +32,7 @@ afterEach(async () => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-update-feed-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-update-feed-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -188,7 +188,7 @@ function setupScenario(feed: LoopbackFeed, manifest: UpdateManifestInfo, publicK
     { mode: 0o600 },
   );
   const configPath = join(dir, "app-update.yml");
-  writeFileSync(configPath, "provider: generic\nurl: https://updates.example.test/game-cat\n", {
+  writeFileSync(configPath, "provider: generic\nurl: https://updates.example.test/steam-cat\n", {
     mode: 0o600,
   });
   const updater = createFeedUpdater(feed, dir);
@@ -217,7 +217,7 @@ function setupScenario(feed: LoopbackFeed, manifest: UpdateManifestInfo, publicK
 describe("production ElectronUpdateProvider against a loopback test feed", () => {
   it("fetches a signed manifest, downloads the artifact, verifies its SHA-512, and prompts", async () => {
     const keys = makeKeyPair();
-    const artifactName = "game-cat-2.0.0-linux-x64.AppImage";
+    const artifactName = "steam-cat-2.0.0-linux-x64.AppImage";
     const artifact = Buffer.from("loopback-update-artifact");
     const sha512 = createHash("sha512").update(artifact).digest("base64");
     const manifest = signUpdateManifestInfo(
@@ -272,7 +272,7 @@ describe("production ElectronUpdateProvider against a loopback test feed", () =>
 
   it("refuses a downloaded artifact that fails its signed SHA-512 before prompting", async () => {
     const keys = makeKeyPair();
-    const artifactName = "game-cat-2.0.0-linux-x64.AppImage";
+    const artifactName = "steam-cat-2.0.0-linux-x64.AppImage";
     const expected = Buffer.from("expected-update-artifact");
     const manifest = signUpdateManifestInfo(
       {
@@ -316,7 +316,7 @@ describe("production ElectronUpdateProvider against a loopback test feed", () =>
 
   it("refuses a tampered manifest served by the feed before downloading the artifact", async () => {
     const keys = makeKeyPair();
-    const artifactName = "game-cat-2.0.0-linux-x64.AppImage";
+    const artifactName = "steam-cat-2.0.0-linux-x64.AppImage";
     const artifact = Buffer.from("unused-artifact");
     const signed = signUpdateManifestInfo(
       {

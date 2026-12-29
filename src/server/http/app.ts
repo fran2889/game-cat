@@ -197,7 +197,7 @@ export function createHttpApp(options: CreateHttpAppOptions): FastifyInstance {
         .code(503)
         .type("text/html; charset=utf-8")
         .send(
-          "<!doctype html><html><body><h1>game-cat is running</h1>" +
+          "<!doctype html><html><body><h1>steam-cat is running</h1>" +
             "<p>The client build is missing. Run <code>npm run build</code>.</p>" +
             "</body></html>",
         );
@@ -323,7 +323,7 @@ function assertTrustedRequest(
     throw new HttpError(
       403,
       ERROR_CODES.hostNotAllowed,
-      "The Host header is not the local game-cat server.",
+      "The Host header is not the local steam-cat server.",
     );
   }
 
@@ -334,7 +334,7 @@ function assertTrustedRequest(
       throw new HttpError(
         403,
         ERROR_CODES.originNotAllowed,
-        "The Origin header is not the local game-cat server.",
+        "The Origin header is not the local steam-cat server.",
       );
     }
   }

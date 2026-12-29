@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
     - name: Troubleshooting
-      url: https://github.com/fran2889/game-cat#troubleshooting
+      url: https://github.com/fran2889/steam-cat#troubleshooting
       about: Logs, lifecycle, and common runtime problems.
     - name: Report a security vulnerability
-      url: https://github.com/fran2889/game-cat/security/advisories/new
+      url: https://github.com/fran2889/steam-cat/security/advisories/new
       about: Report vulnerabilities privately, not as public issues.

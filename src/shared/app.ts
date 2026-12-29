@@ -22,7 +22,7 @@ if (typeof packageJson.version !== "string" || packageJson.version.trim() === ""
 
 export const APP_VERSION = packageJson.version;
 export const DB_SCHEMA_VERSION = 2;
-export const APP_NAME = "game-cat";
+export const APP_NAME = "steam-cat";
 
 /** Minimum supported Node major, per spec §8.2. */
 export const MIN_NODE_MAJOR = 24;

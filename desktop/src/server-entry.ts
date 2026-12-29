@@ -9,7 +9,7 @@ import {
 
 import { resolveTestRefreshSeams } from "./test-refresh-seams.ts";
 
-const DISABLE_STARTUP_REFRESH_ENV = "GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH";
+const DISABLE_STARTUP_REFRESH_ENV = "STEAM_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH";
 const ORPHAN_SHUTDOWN_FORCE_MS = 10_000;
 
 function postToMain(message: ServerToMainMessage): void {
@@ -61,7 +61,7 @@ async function loadServerLibrary(): Promise<(options: ServerOptions) => Promise<
 async function main(): Promise<void> {
   const parentPort = process.parentPort;
   if (parentPort === undefined || parentPort === null) {
-    console.error("game-cat: desktop server entry must run as an Electron utility process");
+    console.error("steam-cat: desktop server entry must run as an Electron utility process");
     process.exitCode = 1;
     return;
   }
@@ -80,7 +80,7 @@ async function main(): Promise<void> {
         try {
           await running.close();
         } catch (error) {
-          console.error(`game-cat: shutdown failed: ${(error as Error).message}`);
+          console.error(`steam-cat: shutdown failed: ${(error as Error).message}`);
           exitCode = 1;
         }
         running = null;

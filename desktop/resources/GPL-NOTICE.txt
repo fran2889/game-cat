@@ -1,16 +1,16 @@
-game-cat desktop - GNU General Public License version 3 only notice
+steam-cat desktop - GNU General Public License version 3 only notice
 
 App version: @APP_VERSION@
 Source revision: @SOURCE_REVISION@
 Corresponding source: @SOURCE_URL@
 
-game-cat is free software licensed under the GNU General Public License,
+steam-cat is free software licensed under the GNU General Public License,
 version 3 only (SPDX: GPL-3.0-only). It comes with ABSOLUTELY NO WARRANTY,
 to the extent permitted by law. The full license text is in LICENSE, included
 in this application and also available at
 https://www.gnu.org/licenses/gpl-3.0.txt.
 
-The complete corresponding source code for this build is the game-cat
+The complete corresponding source code for this build is the steam-cat
 repository at the source revision above:
   @SOURCE_URL@
 That source tree contains the server, client, migrations, bundled resources,

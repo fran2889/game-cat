@@ -13,7 +13,7 @@ const base = {
 };
 
 function tempDataDir(config?: unknown): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-config-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-config-"));
   if (config !== undefined) {
     writeFileSync(
       join(dir, "config.json"),
@@ -42,7 +42,7 @@ function expectStartupError(fn: () => unknown, code: string, messagePart?: strin
 describe("configuration defaults and locations", () => {
   it("uses the Linux XDG data directory and documented defaults", () => {
     const config = loadConfig({ ...base, env: {} });
-    expect(config.dataDir).toBe("/home/tester/.local/share/game-cat");
+    expect(config.dataDir).toBe("/home/tester/.local/share/steam-cat");
     expect(config.port).toBe(4780);
     expect(config.portSource).toBe("default");
     expect(config.openBrowser).toBe(true);
@@ -56,12 +56,12 @@ describe("configuration defaults and locations", () => {
 
   it("honors XDG_DATA_HOME on Linux", () => {
     const config = loadConfig({ ...base, env: { XDG_DATA_HOME: "/xdg/data" } });
-    expect(config.dataDir).toBe("/xdg/data/game-cat");
+    expect(config.dataDir).toBe("/xdg/data/steam-cat");
   });
 
   it("uses the macOS application support directory", () => {
     const config = loadConfig({ ...base, platform: "darwin", env: {} });
-    expect(config.dataDir).toBe("/home/tester/Library/Application Support/game-cat");
+    expect(config.dataDir).toBe("/home/tester/Library/Application Support/steam-cat");
   });
 
   it("uses LOCALAPPDATA on Windows", () => {
@@ -70,14 +70,14 @@ describe("configuration defaults and locations", () => {
       platform: "win32",
       env: { LOCALAPPDATA: "C:\\Users\\tester\\AppData\\Local" },
     });
-    expect(config.dataDir).toContain("game-cat");
+    expect(config.dataDir).toContain("steam-cat");
     expect(config.dataDir).toContain("AppData");
   });
 
   it("AC-C4 puts the data dir override above the environment and expands ~", () => {
     const config = loadConfig({
       ...base,
-      env: { GAME_CAT_DATA_DIR: "/env/game-cat" },
+      env: { STEAM_CAT_DATA_DIR: "/env/steam-cat" },
       overrides: { dataDir: "~/custom-cat" },
     });
     expect(config.dataDir).toBe("/home/tester/custom-cat");
@@ -110,12 +110,12 @@ describe("configuration precedence", () => {
     const withEnv = loadConfig({
       ...base,
       env: {
-        GAME_CAT_PORT: "5001",
-        GAME_CAT_OPEN_BROWSER: "true",
-        GAME_CAT_LOG_LEVEL: "error",
-        GAME_CAT_STEAM_ROOT: "/env/Steam",
-        GAME_CAT_STEAM_ID64: "76561198000000002",
-        GAME_CAT_STEAM_API_KEY: "env-key",
+        STEAM_CAT_PORT: "5001",
+        STEAM_CAT_OPEN_BROWSER: "true",
+        STEAM_CAT_LOG_LEVEL: "error",
+        STEAM_CAT_STEAM_ROOT: "/env/Steam",
+        STEAM_CAT_STEAM_ID64: "76561198000000002",
+        STEAM_CAT_STEAM_API_KEY: "env-key",
       },
       overrides: { dataDir: dir },
     });
@@ -131,9 +131,9 @@ describe("configuration precedence", () => {
     const withCli = loadConfig({
       ...base,
       env: {
-        GAME_CAT_PORT: "5001",
-        GAME_CAT_OPEN_BROWSER: "true",
-        GAME_CAT_LOG_LEVEL: "error",
+        STEAM_CAT_PORT: "5001",
+        STEAM_CAT_OPEN_BROWSER: "true",
+        STEAM_CAT_LOG_LEVEL: "error",
       },
       overrides: {
         dataDir: dir,
@@ -158,7 +158,7 @@ describe("configuration precedence", () => {
     ] as const) {
       const config = loadConfig({
         ...base,
-        env: { GAME_CAT_OPEN_BROWSER: value },
+        env: { STEAM_CAT_OPEN_BROWSER: value },
         overrides: { dataDir: tempDataDir() },
       });
       expect(config.openBrowser).toBe(expected);
@@ -209,14 +209,14 @@ describe("configuration validation", () => {
 
   it("AC-C6 rejects invalid environment values", () => {
     const envCases: Array<NodeJS.ProcessEnv> = [
-      { GAME_CAT_PORT: "abc" },
-      { GAME_CAT_PORT: "70000" },
-      { GAME_CAT_OPEN_BROWSER: "yes" },
-      { GAME_CAT_LOG_LEVEL: "verbose" },
-      { GAME_CAT_STEAM_ID64: "123" },
-      { GAME_CAT_STEAM_API_KEY: "" },
-      { GAME_CAT_STEAM_ROOT: "relative" },
-      { GAME_CAT_DATA_DIR: "" },
+      { STEAM_CAT_PORT: "abc" },
+      { STEAM_CAT_PORT: "70000" },
+      { STEAM_CAT_OPEN_BROWSER: "yes" },
+      { STEAM_CAT_LOG_LEVEL: "verbose" },
+      { STEAM_CAT_STEAM_ID64: "123" },
+      { STEAM_CAT_STEAM_API_KEY: "" },
+      { STEAM_CAT_STEAM_ROOT: "relative" },
+      { STEAM_CAT_DATA_DIR: "" },
     ];
     for (const env of envCases) {
       expectStartupError(

@@ -37,11 +37,11 @@ import {
   type UpdatePreferences,
 } from "./update-preferences.ts";
 
-const NO_DIALOG_ENV = "GAME_CAT_DESKTOP_TEST_NO_DIALOG";
-const EXTERNAL_OPEN_LOG_ENV = "GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG";
-const READY_LOG_ENV = "GAME_CAT_DESKTOP_TEST_READY_LOG";
-const DISABLE_UPDATE_ENV = "GAME_CAT_DESKTOP_TEST_DISABLE_UPDATE";
-const FAKE_UPDATE_ENV = "GAME_CAT_DESKTOP_TEST_UPDATE_FAKE";
+const NO_DIALOG_ENV = "STEAM_CAT_DESKTOP_TEST_NO_DIALOG";
+const EXTERNAL_OPEN_LOG_ENV = "STEAM_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG";
+const READY_LOG_ENV = "STEAM_CAT_DESKTOP_TEST_READY_LOG";
+const DISABLE_UPDATE_ENV = "STEAM_CAT_DESKTOP_TEST_DISABLE_UPDATE";
+const FAKE_UPDATE_ENV = "STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE";
 const SHUTDOWN_GRACE_MS = 15_000;
 const EXIT_WAIT_MS = 2_000;
 
@@ -137,7 +137,7 @@ class ServerProcess {
     this.child = utilityProcess.fork(join(__dirname, "server-entry.cjs"), [], {
       stdio: "pipe",
       env: { ...process.env },
-      serviceName: "game-cat-server",
+      serviceName: "steam-cat-server",
     });
     // Preserve the server's log stream unchanged; createServer redacts secrets.
     this.child.stdout?.on("data", (chunk: Buffer | string) => {
@@ -153,7 +153,7 @@ class ServerProcess {
       this.handleExit(code);
     });
     this.child.on("error", (type: string, location: string) => {
-      process.stderr.write(`[desktop] game-cat server process error (${type}) at ${location}\n`);
+      process.stderr.write(`[desktop] steam-cat server process error (${type}) at ${location}\n`);
     });
   }
 
@@ -184,7 +184,7 @@ class ServerProcess {
       }
       const closed = await waitWithTimeout(this.closedPromise, SHUTDOWN_GRACE_MS);
       if (!closed) {
-        process.stderr.write("[desktop] game-cat server shutdown timed out; terminating\n");
+        process.stderr.write("[desktop] steam-cat server shutdown timed out; terminating\n");
         this.child.kill();
         await waitWithTimeout(this.exitPromise, EXIT_WAIT_MS);
         return;
@@ -236,7 +236,7 @@ class ServerProcess {
       this.readyReject?.(
         new ServerStartupFailure({
           code: "INTERNAL_STARTUP",
-          message: `game-cat server exited before it was ready (exit code ${code}).`,
+          message: `steam-cat server exited before it was ready (exit code ${code}).`,
           exitCode: 1,
         }),
       );
@@ -281,7 +281,7 @@ function createWindow(serverUrl: string): BrowserWindow {
     width: 1280,
     height: 900,
     show: false,
-    title: "game-cat",
+    title: "steam-cat",
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
@@ -316,15 +316,15 @@ function createWindow(serverUrl: string): BrowserWindow {
   window.webContents.once("did-finish-load", show);
 
   void window.loadURL(serverUrl).catch((error: unknown) => {
-    process.stderr.write(`[desktop] could not load game-cat UI: ${(error as Error).message}\n`);
+    process.stderr.write(`[desktop] could not load steam-cat UI: ${(error as Error).message}\n`);
   });
   return window;
 }
 
 function reportStartupFailure(failure: StartupFailure): void {
-  process.stderr.write(`game-cat: ${failure.code}: ${failure.message}\n`);
+  process.stderr.write(`steam-cat: ${failure.code}: ${failure.message}\n`);
   if (process.env[NO_DIALOG_ENV] !== "1") {
-    dialog.showErrorBox("game-cat", `${failure.code}: ${failure.message}`);
+    dialog.showErrorBox("steam-cat", `${failure.code}: ${failure.message}`);
   }
   app.exit(failure.exitCode === 0 ? 1 : failure.exitCode);
 }
@@ -397,7 +397,7 @@ async function run(): Promise<void> {
   }
 
   // Wrapper-only update preferences live in Electron's userData profile, never
-  // in the game-cat data directory or config.json.
+  // in the steam-cat data directory or config.json.
   const preferencesPath = preferencesFilePath(app.getPath("userData"));
   const loadedPreferences = loadUpdatePreferences(preferencesPath);
   const disableUpdates = process.env[DISABLE_UPDATE_ENV] === "1";
@@ -448,9 +448,9 @@ async function run(): Promise<void> {
   }
 
   const presentUpdatePrompt = async (info: { version: string }): Promise<"restart" | "later"> => {
-    const message = `game-cat ${info.version} is ready to install.`;
+    const message = `steam-cat ${info.version} is ready to install.`;
     const detail =
-      "Restart game-cat now to finish installing the update. Choosing Later keeps the current version running and will not install the update when you quit.";
+      "Restart steam-cat now to finish installing the update. Choosing Later keeps the current version running and will not install the update when you quit.";
     const buttons = ["Restart now", "Later"];
     if (fakeConfig !== undefined) {
       const choice = fakeConfig.dialogChoice;
@@ -501,12 +501,12 @@ async function run(): Promise<void> {
     // the user with a dead UI. Exit cleanly so the current version can be
     // relaunched.
     process.stderr.write(
-      "[desktop] update could not be installed; closing game-cat so the current version can be relaunched\n",
+      "[desktop] update could not be installed; closing steam-cat so the current version can be relaunched\n",
     );
     if (process.env[NO_DIALOG_ENV] !== "1") {
       dialog.showErrorBox(
-        "game-cat",
-        "The update could not be installed. game-cat will close; reopen it to continue using the current version.",
+        "steam-cat",
+        "The update could not be installed. steam-cat will close; reopen it to continue using the current version.",
       );
     }
     setImmediate(() => {

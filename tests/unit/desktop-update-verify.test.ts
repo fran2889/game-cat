@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-update-verify-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-update-verify-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -33,7 +33,7 @@ describe("desktop update artifact verification", () => {
 
   it("verifies downloaded artifacts against the signed manifest SHA-512 and size", async () => {
     const dir = tempDir();
-    const url = "game-cat-2.0.0.AppImage";
+    const url = "steam-cat-2.0.0.AppImage";
     const path = join(dir, url);
     const bytes = Buffer.from("artifact-bytes");
     writeFileSync(path, bytes);

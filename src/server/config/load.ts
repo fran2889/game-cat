@@ -203,7 +203,7 @@ function parseBooleanValue(value: string, field: string): boolean {
   if (normalized === "0" || normalized === "false") {
     return false;
   }
-  throw new StartupError("CONFIG_INVALID", `GAME_CAT_${field}: must be one of 1, true, 0, false`, {
+  throw new StartupError("CONFIG_INVALID", `STEAM_CAT_${field}: must be one of 1, true, 0, false`, {
     details: { fieldErrors: { [field]: "must be one of 1, true, 0, false" } },
   });
 }
@@ -212,7 +212,7 @@ function parseEnvLogLevel(value: string): LogLevel {
   if (!(LOG_LEVELS as readonly string[]).includes(value)) {
     throw new StartupError(
       "CONFIG_INVALID",
-      `GAME_CAT_LOG_LEVEL: must be one of ${LOG_LEVELS.join(", ")}`,
+      `STEAM_CAT_LOG_LEVEL: must be one of ${LOG_LEVELS.join(", ")}`,
       { details: { fieldErrors: { logLevel: "unsupported log level" } } },
     );
   }
@@ -221,7 +221,7 @@ function parseEnvLogLevel(value: string): LogLevel {
 
 function parseEnvSteamId64(value: string): string {
   if (!/^\d{17}$/.test(value)) {
-    throw new StartupError("CONFIG_INVALID", "GAME_CAT_STEAM_ID64: must be a 17-digit SteamID64", {
+    throw new StartupError("CONFIG_INVALID", "STEAM_CAT_STEAM_ID64: must be a 17-digit SteamID64", {
       details: { fieldErrors: { steamId64: "must be a 17-digit SteamID64" } },
     });
   }
@@ -230,7 +230,7 @@ function parseEnvSteamId64(value: string): string {
 
 function requireEnvNonEmpty(value: string, field: string): string {
   if (value.trim() === "") {
-    throw new StartupError("CONFIG_INVALID", `GAME_CAT_${field}: must not be empty`, {
+    throw new StartupError("CONFIG_INVALID", `STEAM_CAT_${field}: must not be empty`, {
       details: { fieldErrors: { [field]: "must not be empty" } },
     });
   }
@@ -253,8 +253,8 @@ export function loadConfig(options: LoadConfigOptions = {}): ResolvedConfig {
 
   // Data dir is resolved before the config file is read. Programmatic overrides
   // get the same runtime type checks as the CLI and environment.
-  if (env.GAME_CAT_DATA_DIR !== undefined && env.GAME_CAT_DATA_DIR.trim() === "") {
-    throw new StartupError("CONFIG_INVALID", "GAME_CAT_DATA_DIR: must not be empty", {
+  if (env.STEAM_CAT_DATA_DIR !== undefined && env.STEAM_CAT_DATA_DIR.trim() === "") {
+    throw new StartupError("CONFIG_INVALID", "STEAM_CAT_DATA_DIR: must not be empty", {
       details: { fieldErrors: { dataDir: "must not be empty" } },
     });
   }
@@ -266,7 +266,7 @@ export function loadConfig(options: LoadConfigOptions = {}): ResolvedConfig {
       details: { fieldErrors: { dataDir: "must be a non-empty string" } },
     });
   }
-  const dataDirInput = overrides.dataDir ?? env.GAME_CAT_DATA_DIR;
+  const dataDirInput = overrides.dataDir ?? env.STEAM_CAT_DATA_DIR;
   const dataDir =
     dataDirInput === undefined
       ? defaultDataDir(platform, env, home)
@@ -276,12 +276,12 @@ export function loadConfig(options: LoadConfigOptions = {}): ResolvedConfig {
   const { config: fileConfig, exists: configFileExists } = readConfigFile(configPath);
   const warnings: string[] = [];
 
-  const envSteamRoot = env.GAME_CAT_STEAM_ROOT;
+  const envSteamRoot = env.STEAM_CAT_STEAM_ROOT;
   if (envSteamRoot !== undefined) {
     requireEnvNonEmpty(envSteamRoot, "STEAM_ROOT");
     const expanded = expandHome(envSteamRoot, home);
     if (!isAbsolutePath(expanded)) {
-      throw new StartupError("CONFIG_INVALID", "GAME_CAT_STEAM_ROOT: must be an absolute path", {
+      throw new StartupError("CONFIG_INVALID", "STEAM_CAT_STEAM_ROOT: must be an absolute path", {
         details: { fieldErrors: { steamRoot: "must be an absolute path" } },
       });
     }
@@ -302,7 +302,9 @@ export function loadConfig(options: LoadConfigOptions = {}): ResolvedConfig {
   }
 
   const envSteamId64 =
-    env.GAME_CAT_STEAM_ID64 === undefined ? undefined : parseEnvSteamId64(env.GAME_CAT_STEAM_ID64);
+    env.STEAM_CAT_STEAM_ID64 === undefined
+      ? undefined
+      : parseEnvSteamId64(env.STEAM_CAT_STEAM_ID64);
   if (overrides.steamId64 !== undefined && !/^\d{17}$/.test(overrides.steamId64)) {
     throw new StartupError("CONFIG_INVALID", "steamId64 must be a 17-digit SteamID64", {
       details: { fieldErrors: { steamId64: "must be a 17-digit SteamID64" } },
@@ -310,9 +312,9 @@ export function loadConfig(options: LoadConfigOptions = {}): ResolvedConfig {
   }
 
   const envApiKey =
-    env.GAME_CAT_STEAM_API_KEY === undefined
+    env.STEAM_CAT_STEAM_API_KEY === undefined
       ? undefined
-      : requireEnvNonEmpty(env.GAME_CAT_STEAM_API_KEY, "STEAM_API_KEY");
+      : requireEnvNonEmpty(env.STEAM_CAT_STEAM_API_KEY, "STEAM_API_KEY");
   if (overrides.steamApiKey !== undefined && overrides.steamApiKey.trim() === "") {
     throw new StartupError("CONFIG_INVALID", "steamApiKey must not be empty", {
       details: { fieldErrors: { steamApiKey: "must not be empty" } },
@@ -320,9 +322,9 @@ export function loadConfig(options: LoadConfigOptions = {}): ResolvedConfig {
   }
 
   const envPort =
-    env.GAME_CAT_PORT === undefined
+    env.STEAM_CAT_PORT === undefined
       ? undefined
-      : parsePortValue(env.GAME_CAT_PORT, "port", "GAME_CAT_PORT");
+      : parsePortValue(env.STEAM_CAT_PORT, "port", "STEAM_CAT_PORT");
   const overridePort =
     overrides.port === undefined ? undefined : parsePortValue(overrides.port, "port", "--port");
 
@@ -342,9 +344,9 @@ export function loadConfig(options: LoadConfigOptions = {}): ResolvedConfig {
   }
 
   const envOpenBrowser =
-    env.GAME_CAT_OPEN_BROWSER === undefined
+    env.STEAM_CAT_OPEN_BROWSER === undefined
       ? undefined
-      : parseBooleanValue(env.GAME_CAT_OPEN_BROWSER, "OPEN_BROWSER");
+      : parseBooleanValue(env.STEAM_CAT_OPEN_BROWSER, "OPEN_BROWSER");
 
   let openBrowser = true;
   let openBrowserSource: SettingSource = "default";
@@ -362,7 +364,7 @@ export function loadConfig(options: LoadConfigOptions = {}): ResolvedConfig {
   }
 
   const envLogLevel =
-    env.GAME_CAT_LOG_LEVEL === undefined ? undefined : parseEnvLogLevel(env.GAME_CAT_LOG_LEVEL);
+    env.STEAM_CAT_LOG_LEVEL === undefined ? undefined : parseEnvLogLevel(env.STEAM_CAT_LOG_LEVEL);
   if (overrides.logLevel !== undefined) {
     requireLogLevel(overrides.logLevel, "logLevel", "options");
   }

@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 function openDatabase(): AppDatabase {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-steamspy-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-steamspy-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
   databases.push(db);
@@ -187,7 +187,7 @@ describe("SteamSpySource request", () => {
     expect(fake.calls).toHaveLength(1);
     expect(fake.calls[0]?.url).toBe("https://steamspy.com/api.php?request=appdetails&appid=730");
     expect(fake.calls[0]?.userAgent).toBe(STEAMSPY_USER_AGENT);
-    expect(STEAMSPY_USER_AGENT).toMatch(/^game-cat\/\S+ \(local Steam library app\)$/);
+    expect(STEAMSPY_USER_AGENT).toMatch(/^steam-cat\/\S+ \(local Steam library app\)$/);
   });
 });
 

@@ -54,7 +54,7 @@ const discovery: SteamDiscovery = {
 };
 
 function database(configured = true): AppDatabase {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-ownership-db-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-ownership-db-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: configured });
   databases.push(db);

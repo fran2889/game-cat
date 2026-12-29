@@ -1,8 +1,8 @@
 # Grid density and card chrome
 
-Issue [#87](https://github.com/fran2889/game-cat/issues/87) matches the Library, Steam Collection,
+Issue [#87](https://github.com/fran2889/steam-cat/issues/87) matches the Library, Steam Collection,
 and Smart Collection grids to the prototype's density. The v1 specification leaves component
-appearance to Mantine: [§7.10](../specs/game-cat-v1.md#710-visual-reference) says surfaces, colour
+appearance to Mantine: [§7.10](../specs/steam-cat-v1.md#710-visual-reference) says surfaces, colour
 tokens, spacing, and branding are not contractual. This note records the values chosen here so a
 future change is deliberate rather than accidental. The end-to-end tests assert the structure, not
 these exact pixels.
@@ -41,7 +41,7 @@ issue #87: the prototype's `.card-title` uses `font-weight: 650; line-height: 1.
   from covering the meta or tag text.
 - **Installed text is black.** The filled green token reads at 10.5:1 with black and 2.0:1 with
   white, which fails WCAG AA. The colour is emitted from `theme.ts` as
-  `--game-cat-installed-badge-text`, not written in the component.
+  `--steam-cat-installed-badge-text`, not written in the component.
 - **Ownership uses `orange-4`.** It reads at 9.4:1 on the card surface and keeps the prototype's
   warning tone.
 - **Body height is reserved.** The skeleton uses the loaded card's 74px body slot. The exact value

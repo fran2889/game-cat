@@ -1,7 +1,7 @@
 // Development runner: the API (tsx + the real CLI) and Vite together.
 //
 // The browser always talks to Vite on 5173. Vite proxies /api to the API on
-// GAME_CAT_PORT (default 4780), so the production Host/Origin checks run
+// STEAM_CAT_PORT (default 4780), so the production Host/Origin checks run
 // unchanged. Stop either child and the other is stopped too.
 import { spawn, spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -85,7 +85,7 @@ if (theme.status !== 0) {
   process.exit(theme.status ?? 1);
 }
 
-console.log("[dev] API:   http://127.0.0.1:4780/ (or GAME_CAT_PORT)");
+console.log("[dev] API:   http://127.0.0.1:4780/ (or STEAM_CAT_PORT)");
 console.log("[dev] UI:    http://127.0.0.1:5173/");
 console.log("[dev] Press Ctrl+C to stop both.");
 

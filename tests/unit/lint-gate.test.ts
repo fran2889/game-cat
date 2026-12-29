@@ -39,7 +39,7 @@ describe("lint gate", () => {
     const messages = await lint(source, "tests/unit/fixture.test.ts");
 
     expect(messages).toHaveLength(1);
-    expect(messages[0]?.ruleId).toBe("game-cat/no-focused-or-skipped-tests");
+    expect(messages[0]?.ruleId).toBe("steam-cat/no-focused-or-skipped-tests");
     expect(messages[0]?.message).toMatch(/focused test/i);
   });
 
@@ -80,7 +80,7 @@ describe("lint gate", () => {
     const messages = await lint(`Key: ${HEX32}`, "docs/fixture.md");
 
     expect(messages).toHaveLength(1);
-    expect(messages[0]?.ruleId).toBe("game-cat/no-secret-values");
+    expect(messages[0]?.ruleId).toBe("steam-cat/no-secret-values");
     expect(messages[0]?.message).toMatch(/32 hexadecimal characters/);
   });
 
@@ -95,7 +95,7 @@ describe("lint gate", () => {
     const messages = await lint(accountLine("real-person"), "src/fixture.ts");
 
     expect(messages).toHaveLength(1);
-    expect(messages[0]?.ruleId).toBe("game-cat/no-secret-values");
+    expect(messages[0]?.ruleId).toBe("steam-cat/no-secret-values");
     expect(messages[0]?.message).toMatch(/AccountName/);
   });
 

@@ -58,7 +58,7 @@ function tempDir(prefix: string): string {
 }
 
 function lockPath(dataDir: string): string {
-  return join(dataDir, "game-cat.lock");
+  return join(dataDir, "steam-cat.lock");
 }
 
 function readLock(dataDir: string): { path: string; text: string; info: LockInfo } {
@@ -68,7 +68,7 @@ function readLock(dataDir: string): { path: string; text: string; info: LockInfo
 }
 
 function queryRows<T>(dataDir: string, sql: string, ...params: unknown[]): T[] {
-  const database = new BetterSqlite3(join(dataDir, "game-cat.sqlite"), { readonly: true });
+  const database = new BetterSqlite3(join(dataDir, "steam-cat.sqlite"), { readonly: true });
   try {
     return database.prepare(sql).all(...params) as T[];
   } finally {
@@ -441,7 +441,7 @@ async function startHangingRefresh(): Promise<HangingRefreshSetup> {
   const app = await launchDesktop(["--data-dir", fixture.dataDir], {
     ...desktopEnv(fixture.steam.root, {
       XDG_CONFIG_HOME: fixture.profileDir,
-      GAME_CAT_DESKTOP_TEST_HANG_METADATA: markerPath,
+      STEAM_CAT_DESKTOP_TEST_HANG_METADATA: markerPath,
     }),
   });
   try {
@@ -497,7 +497,7 @@ async function startHangingRefresh(): Promise<HangingRefreshSetup> {
 
 test("desktop resolves the v1 OS-default data directory and never uses Electron userData", async () => {
   const fixture = makeDesktopFixture();
-  const xdgDataHome = tempDir("game-cat-xdg-data-");
+  const xdgDataHome = tempDir("steam-cat-xdg-data-");
   let app: ElectronApplication | undefined;
   try {
     app = await launchDesktop(
@@ -513,23 +513,23 @@ test("desktop resolves the v1 OS-default data directory and never uses Electron 
     const origin = new URL(page.url()).origin;
 
     const { body } = await apiJson<{ data: { dataDir: string } }>(`${origin}/api/config`);
-    const expected = join(xdgDataHome, "game-cat");
+    const expected = join(xdgDataHome, "steam-cat");
     expect(body.data.dataDir).toBe(expected);
 
     const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData"));
-    expect(resolve(userData)).toBe(join(resolve(fixture.profileDir), "game-cat-desktop"));
+    expect(resolve(userData)).toBe(join(resolve(fixture.profileDir), "steam-cat-desktop"));
     expect(resolve(userData)).not.toBe(resolve(expected));
-    expect(findNamedFiles(userData, ["game-cat.sqlite", "game-cat.lock", "game-cat.log"])).toEqual(
-      [],
-    );
     expect(
-      findNamedFiles(fixture.profileDir, ["game-cat.sqlite", "game-cat.lock", "game-cat.log"]),
+      findNamedFiles(userData, ["steam-cat.sqlite", "steam-cat.lock", "steam-cat.log"]),
+    ).toEqual([]);
+    expect(
+      findNamedFiles(fixture.profileDir, ["steam-cat.sqlite", "steam-cat.lock", "steam-cat.log"]),
     ).toEqual([]);
 
     expect(existsSync(join(expected, "config.json"))).toBe(true);
-    expect(existsSync(join(expected, "game-cat.sqlite"))).toBe(true);
-    expect(existsSync(join(expected, "game-cat.lock"))).toBe(true);
-    expect(existsSync(join(expected, "logs", "game-cat.log"))).toBe(true);
+    expect(existsSync(join(expected, "steam-cat.sqlite"))).toBe(true);
+    expect(existsSync(join(expected, "steam-cat.lock"))).toBe(true);
+    expect(existsSync(join(expected, "logs", "steam-cat.log"))).toBe(true);
     const lock = readLock(expected);
     expect(lock.info.pid).toBeGreaterThan(0);
 
@@ -546,16 +546,16 @@ test("desktop resolves the v1 OS-default data directory and never uses Electron 
   }
 });
 
-test("desktop honors GAME_CAT_DATA_DIR when --data-dir is absent", async () => {
+test("desktop honors STEAM_CAT_DATA_DIR when --data-dir is absent", async () => {
   const fixture = makeDesktopFixture();
-  const envDataDir = tempDir("game-cat-env-data-");
-  const xdgDataHome = tempDir("game-cat-xdg-unused-");
+  const envDataDir = tempDir("steam-cat-env-data-");
+  const xdgDataHome = tempDir("steam-cat-xdg-unused-");
   let app: ElectronApplication | undefined;
   try {
     app = await launchDesktop(
       [],
       desktopEnv(fixture.steam.root, {
-        GAME_CAT_DATA_DIR: envDataDir,
+        STEAM_CAT_DATA_DIR: envDataDir,
         XDG_DATA_HOME: xdgDataHome,
         XDG_CONFIG_HOME: fixture.profileDir,
       }),
@@ -567,8 +567,8 @@ test("desktop honors GAME_CAT_DATA_DIR when --data-dir is absent", async () => {
 
     const { body } = await apiJson<{ data: { dataDir: string } }>(`${origin}/api/config`);
     expect(body.data.dataDir).toBe(resolve(envDataDir));
-    expect(existsSync(join(xdgDataHome, "game-cat"))).toBe(false);
-    expect(existsSync(join(envDataDir, "game-cat.lock"))).toBe(true);
+    expect(existsSync(join(xdgDataHome, "steam-cat"))).toBe(false);
+    expect(existsSync(join(envDataDir, "steam-cat.lock"))).toBe(true);
 
     const exit = mainExit(app);
     await app.close();
@@ -583,17 +583,17 @@ test("desktop honors GAME_CAT_DATA_DIR when --data-dir is absent", async () => {
   }
 });
 
-test("desktop --data-dir overrides GAME_CAT_DATA_DIR and the OS default", async () => {
+test("desktop --data-dir overrides STEAM_CAT_DATA_DIR and the OS default", async () => {
   const fixture = makeDesktopFixture();
-  const explicitDir = tempDir("game-cat-explicit-data-");
-  const envDataDir = tempDir("game-cat-env-unused-");
-  const xdgDataHome = tempDir("game-cat-xdg-unused-");
+  const explicitDir = tempDir("steam-cat-explicit-data-");
+  const envDataDir = tempDir("steam-cat-env-unused-");
+  const xdgDataHome = tempDir("steam-cat-xdg-unused-");
   let app: ElectronApplication | undefined;
   try {
     app = await launchDesktop(
       ["--data-dir", explicitDir],
       desktopEnv(fixture.steam.root, {
-        GAME_CAT_DATA_DIR: envDataDir,
+        STEAM_CAT_DATA_DIR: envDataDir,
         XDG_DATA_HOME: xdgDataHome,
         XDG_CONFIG_HOME: fixture.profileDir,
       }),
@@ -606,8 +606,8 @@ test("desktop --data-dir overrides GAME_CAT_DATA_DIR and the OS default", async 
     const { body } = await apiJson<{ data: { dataDir: string } }>(`${origin}/api/config`);
     expect(body.data.dataDir).toBe(resolve(explicitDir));
     expect(readdirSync(envDataDir)).toEqual([]);
-    expect(existsSync(join(xdgDataHome, "game-cat"))).toBe(false);
-    expect(existsSync(join(explicitDir, "game-cat.lock"))).toBe(true);
+    expect(existsSync(join(xdgDataHome, "steam-cat"))).toBe(false);
+    expect(existsSync(join(explicitDir, "steam-cat.lock"))).toBe(true);
 
     const exit = mainExit(app);
     await app.close();
@@ -624,7 +624,7 @@ test("desktop --data-dir overrides GAME_CAT_DATA_DIR and the OS default", async 
 
 test("CLI-created and desktop-used data directories open interchangeably without rewrite", async () => {
   const fixture = makeDesktopFixture();
-  const sharedDataDir = tempDir("game-cat-shared-data-");
+  const sharedDataDir = tempDir("steam-cat-shared-data-");
   let app: ElectronApplication | undefined;
   try {
     await seedCliLibrary(sharedDataDir, fixture.steam.root);
@@ -711,17 +711,17 @@ test("CLI-created and desktop-used data directories open interchangeably without
 test("DATA_DIR_IN_STEAM exits non-zero with the structured code and creates nothing", async () => {
   const fixture = makeDesktopFixture();
   try {
-    const dataDirInsideSteam = join(fixture.steam.root, "game-cat-data");
+    const dataDirInsideSteam = join(fixture.steam.root, "steam-cat-data");
     const desktop = spawnDesktop(["--data-dir", dataDirInsideSteam], {
       ...desktopEnv(fixture.steam.root, {
-        GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
+        STEAM_CAT_DESKTOP_TEST_NO_DIALOG: "1",
         XDG_CONFIG_HOME: fixture.profileDir,
       }),
     });
     const result = await waitForSpawnExit(desktop);
 
     expect(result.code).not.toBe(0);
-    expect(desktop.output()).toContain("game-cat: DATA_DIR_IN_STEAM:");
+    expect(desktop.output()).toContain("steam-cat: DATA_DIR_IN_STEAM:");
     expect(desktop.output()).toContain(fixture.steam.root);
     expect(existsSync(dataDirInsideSteam)).toBe(false);
     expect(existsSync(lockPath(dataDirInsideSteam))).toBe(false);
@@ -732,7 +732,7 @@ test("DATA_DIR_IN_STEAM exits non-zero with the structured code and creates noth
 
 test("DB_ACCOUNT_MISMATCH exits non-zero with the structured code and releases the lock", async () => {
   const fixture = makeDesktopFixture();
-  const boundDataDir = tempDir("game-cat-bound-data-");
+  const boundDataDir = tempDir("steam-cat-bound-data-");
   try {
     await seedCliLibrary(boundDataDir, fixture.steam.root);
     const bound = queryRows<{ steam_id64: string }>(
@@ -743,15 +743,15 @@ test("DB_ACCOUNT_MISMATCH exits non-zero with the structured code and releases t
 
     const desktop = spawnDesktop(["--data-dir", boundDataDir], {
       ...desktopEnv(fixture.steam.root, {
-        GAME_CAT_STEAM_ID64: "76561198000000001",
-        GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
+        STEAM_CAT_STEAM_ID64: "76561198000000001",
+        STEAM_CAT_DESKTOP_TEST_NO_DIALOG: "1",
         XDG_CONFIG_HOME: fixture.profileDir,
       }),
     });
     const result = await waitForSpawnExit(desktop);
 
     expect(result.code).not.toBe(0);
-    expect(desktop.output()).toContain("game-cat: DB_ACCOUNT_MISMATCH:");
+    expect(desktop.output()).toContain("steam-cat: DB_ACCOUNT_MISMATCH:");
     expect(desktop.output()).toContain("76561198000000000");
     expect(desktop.output()).toContain("76561198000000001");
     expect(existsSync(lockPath(boundDataDir))).toBe(false);
@@ -768,10 +768,10 @@ test("DB_ACCOUNT_MISMATCH exits non-zero with the structured code and releases t
 
 test("DB_MIGRATION_FAILED exits non-zero with the structured code and keeps the backup", async () => {
   const fixture = makeDesktopFixture();
-  const dataDir = tempDir("game-cat-migration-failed-");
+  const dataDir = tempDir("steam-cat-migration-failed-");
   try {
     mkdirSync(join(dataDir, "backups"), { recursive: true, mode: 0o700 });
-    const database = new BetterSqlite3(join(dataDir, "game-cat.sqlite"));
+    const database = new BetterSqlite3(join(dataDir, "steam-cat.sqlite"));
     try {
       // A v1 database with a conflicting hltb_times table makes migration 2 fail.
       database.exec(`
@@ -790,19 +790,19 @@ test("DB_MIGRATION_FAILED exits non-zero with the structured code and keeps the 
 
     const desktop = spawnDesktop(["--data-dir", dataDir], {
       ...desktopEnv(fixture.steam.root, {
-        GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
+        STEAM_CAT_DESKTOP_TEST_NO_DIALOG: "1",
         XDG_CONFIG_HOME: fixture.profileDir,
       }),
     });
     const result = await waitForSpawnExit(desktop);
 
     expect(result.code).not.toBe(0);
-    expect(desktop.output()).toContain("game-cat: DB_MIGRATION_FAILED:");
+    expect(desktop.output()).toContain("steam-cat: DB_MIGRATION_FAILED:");
     expect(desktop.output()).toMatch(/Migration 2/);
     expect(existsSync(lockPath(dataDir))).toBe(false);
     expect(
       readdirSync(join(dataDir, "backups")).some((name) =>
-        /^game-cat\.pre-v2-\d+\.sqlite$/.test(name),
+        /^steam-cat\.pre-v2-\d+\.sqlite$/.test(name),
       ),
     ).toBe(true);
     expect(
@@ -832,17 +832,17 @@ test("a second launch on the same data directory reports ALREADY_RUNNING with th
     expect(lock.info.pid).toBeGreaterThan(0);
     expect(lock.info.pid).not.toBe(first.process().pid);
 
-    const secondProfile = tempDir("game-cat-desktop-profile2-");
+    const secondProfile = tempDir("steam-cat-desktop-profile2-");
     const second = spawnDesktop(["--data-dir", fixture.dataDir], {
       ...desktopEnv(fixture.steam.root, {
         XDG_CONFIG_HOME: secondProfile,
-        GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
+        STEAM_CAT_DESKTOP_TEST_NO_DIALOG: "1",
       }),
     });
     const result = await waitForSpawnExit(second);
 
     expect(result.code).not.toBe(0);
-    expect(second.output()).toContain("game-cat: ALREADY_RUNNING:");
+    expect(second.output()).toContain("steam-cat: ALREADY_RUNNING:");
     expect(second.output()).toContain(`PID ${lock.info.pid}`);
     expect(second.output()).toContain(fixture.dataDir);
     expect(readFileSync(lockPath(fixture.dataDir), "utf8")).toBe(lock.text);
@@ -865,13 +865,13 @@ test("a second launch on the same data directory reports ALREADY_RUNNING with th
 
 test("two launches with different data directories run concurrently on separate loopback ports", async () => {
   const fixture = makeDesktopFixture();
-  const secondDataDir = tempDir("game-cat-concurrent-data-");
+  const secondDataDir = tempDir("steam-cat-concurrent-data-");
   writeFileSync(
     join(secondDataDir, "config.json"),
     `${JSON.stringify({ steamApiKey: "desktop-e2e-key" })}\n`,
     { mode: 0o600 },
   );
-  const secondProfile = tempDir("game-cat-concurrent-profile-");
+  const secondProfile = tempDir("steam-cat-concurrent-profile-");
   const apps: ElectronApplication[] = [];
   try {
     const [first, second] = await Promise.all([
@@ -928,7 +928,7 @@ test("two launches with different data directories run concurrently on separate 
 test("logs stay in the data-directory JSONL file, rotate, and wrapper capture redacts secrets", async () => {
   const fixture = makeDesktopFixture();
   const logDir = join(fixture.dataDir, "logs");
-  const logPath = join(logDir, "game-cat.log");
+  const logPath = join(logDir, "steam-cat.log");
   const initialLogSize = 10 * 1024 * 1024 + 1;
   let desktop: SpawnedDesktop | undefined;
   try {
@@ -1046,8 +1046,8 @@ test("closing the desktop window interrupts an active Refresh, closes SQLite, pr
 
     expect(await waitForPidExit(setup.lockPid)).toBe(true);
     expect(existsSync(lockPath(setup.fixture.dataDir))).toBe(false);
-    expect(existsSync(join(setup.fixture.dataDir, "game-cat.sqlite-wal"))).toBe(false);
-    expect(existsSync(join(setup.fixture.dataDir, "game-cat.sqlite-shm"))).toBe(false);
+    expect(existsSync(join(setup.fixture.dataDir, "steam-cat.sqlite-wal"))).toBe(false);
+    expect(existsSync(join(setup.fixture.dataDir, "steam-cat.sqlite-shm"))).toBe(false);
 
     const runs = queryRows<{
       id: number;
@@ -1091,7 +1091,7 @@ test("closing the desktop window interrupts an active Refresh, closes SQLite, pr
       queryRows<{ count: number }>(setup.fixture.dataDir, "SELECT COUNT(*) AS count FROM games"),
     ).toEqual([{ count: 2 }]);
 
-    const logRecords = readStrictJsonl(join(setup.fixture.dataDir, "logs", "game-cat.log"));
+    const logRecords = readStrictJsonl(join(setup.fixture.dataDir, "logs", "steam-cat.log"));
     expect(logRecords.some((record) => record.msg === "shutdown complete")).toBe(true);
   } finally {
     if (app !== undefined) {
@@ -1140,7 +1140,7 @@ test("SIGKILL of the Electron main leaves no live server or lock holder and the 
       ),
     ).toHaveLength(1);
 
-    const nextProfile = tempDir("game-cat-desktop-next-profile-");
+    const nextProfile = tempDir("steam-cat-desktop-next-profile-");
     nextApp = await launchDesktop(["--data-dir", setup.fixture.dataDir], {
       ...desktopEnv(setup.fixture.steam.root, { XDG_CONFIG_HOME: nextProfile }),
     });
@@ -1198,8 +1198,8 @@ test("quitting the desktop app interrupts an active Refresh as INTERRUPTED and p
 
     expect(await waitForPidExit(setup.lockPid)).toBe(true);
     expect(existsSync(lockPath(setup.fixture.dataDir))).toBe(false);
-    expect(existsSync(join(setup.fixture.dataDir, "game-cat.sqlite-wal"))).toBe(false);
-    expect(existsSync(join(setup.fixture.dataDir, "game-cat.sqlite-shm"))).toBe(false);
+    expect(existsSync(join(setup.fixture.dataDir, "steam-cat.sqlite-wal"))).toBe(false);
+    expect(existsSync(join(setup.fixture.dataDir, "steam-cat.sqlite-shm"))).toBe(false);
 
     const runs = queryRows<{
       id: number;
@@ -1230,7 +1230,7 @@ test("quitting the desktop app interrupts an active Refresh as INTERRUPTED and p
         setup.hangingAppId,
       ),
     ).toEqual([]);
-    const logRecords = readStrictJsonl(join(setup.fixture.dataDir, "logs", "game-cat.log"));
+    const logRecords = readStrictJsonl(join(setup.fixture.dataDir, "logs", "steam-cat.log"));
     expect(logRecords.some((record) => record.msg === "shutdown complete")).toBe(true);
   } finally {
     if (app !== undefined) {

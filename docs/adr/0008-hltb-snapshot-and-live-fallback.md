@@ -2,19 +2,19 @@
 
 ## Status
 
-Accepted (2026-12-13). Records [#10](https://github.com/fran2889/game-cat/issues/10). Supersedes the
+Accepted (2026-12-13). Records [#10](https://github.com/fran2889/steam-cat/issues/10). Supersedes the
 user-supplied-only decision in the first draft of this ADR and activates the retrieval facts recorded
-by [#9](https://github.com/fran2889/game-cat/issues/9). Specified by the
-[v2 HLTB seam](../specs/game-cat-v2-hltb.md).
+by [#9](https://github.com/fran2889/steam-cat/issues/9). Specified by the
+[v2 HLTB seam](../specs/steam-cat-v2-hltb.md).
 
 ## Context
 
-[#9](https://github.com/fran2889/game-cat/issues/9) recommended a conditional GO for an unofficial live
+[#9](https://github.com/fran2889/steam-cat/issues/9) recommended a conditional GO for an unofficial live
 client and left one gating unknown: `robots.txt`. On 2026-12-13 that file was read from a normal
 network. It prohibits automated retrieval without written permission and disallows `/api` for every
 client. The Ziff Davis Terms of Use separately prohibit using any retrieval device to extract the
 Services and prohibit circumventing a security feature. The site is nonetheless technically
-reachable: an honest `game-cat/<version>` User-Agent completed the token → search → game-page flow,
+reachable: an honest `steam-cat/<version>` User-Agent completed the token → search → game-page flow,
 and the game page confirmed `profile_steam`. A request claiming to be a browser receives Fastly's
 JavaScript challenge.
 

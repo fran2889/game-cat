@@ -18,7 +18,7 @@ async function launchDesktop(fixture: DesktopFixture): Promise<{
     args: [DESKTOP_APP_DIR, "--data-dir", fixture.dataDir],
     env: desktopEnv(fixture.steam.root, {
       XDG_CONFIG_HOME: fixture.profileDir,
-      GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
+      STEAM_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
     }),
   });
   await electronApp.context().route("**/*", async (route) => {
@@ -159,7 +159,7 @@ test("documented external links and installed Launch use the external-open doubl
     const openedBeforeDenied = readOpenedUrls(fixture.externalOpenLog);
     const windowsBeforeDenied = await windowCount(electronApp);
 
-    // A main-frame navigation away from the game-cat origin is denied.
+    // A main-frame navigation away from the steam-cat origin is denied.
     await page.evaluate(() => {
       window.setTimeout(() => {
         window.location.href = "https://evil.example/phish";

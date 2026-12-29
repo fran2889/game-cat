@@ -33,7 +33,7 @@ export function AppShell({
   const drawerWasOpen = useRef(false);
 
   useEffect(() => {
-    document.title = "game-cat";
+    document.title = "steam-cat";
   }, []);
 
   // Move focus into the mobile drawer when it opens, and back to the menu
@@ -117,7 +117,7 @@ export function AppShell({
                     color="red"
                     variant="light"
                     role="alert"
-                    title="Cannot reach game-cat. Is the server still running?"
+                    title="Cannot reach steam-cat. Is the server still running?"
                     mb="md"
                   >
                     <Group gap="sm" justify="space-between" wrap="wrap">

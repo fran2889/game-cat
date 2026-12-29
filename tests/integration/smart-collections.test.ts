@@ -38,7 +38,7 @@ interface Harness {
 }
 
 function harness(options: { readLibrary?: typeof readLibrary } = {}): Harness {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-smart-collections-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-smart-collections-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
   databases.push(db);

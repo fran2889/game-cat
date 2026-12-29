@@ -1,4 +1,4 @@
-// A real second process that holds a game-cat-style lock file so the parent
+// A real second process that holds a steam-cat-style lock file so the parent
 // test can prove ALREADY_RUNNING against a live PID.
 import { writeFileSync } from "node:fs";
 
@@ -15,7 +15,7 @@ writeFileSync(
     pid: process.pid,
     startedAt: now.toISOString(),
     startTime: now.toISOString(),
-    app: "game-cat",
+    app: "steam-cat",
     version: "test",
   })}\n`,
   { mode: 0o600 },

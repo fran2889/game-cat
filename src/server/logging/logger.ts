@@ -34,7 +34,7 @@ export const LOG_FILE_MAX_BYTES = 10 * 1024 * 1024;
 export const LOG_FILE_KEEP = 3;
 
 export function defaultLogPath(dataDir: string): string {
-  return join(dataDir, "logs", "game-cat.log");
+  return join(dataDir, "logs", "steam-cat.log");
 }
 
 /** Strip a query string, and optionally keep it with `key` parameters redacted. */
@@ -75,7 +75,7 @@ const REDACT_PATHS = [
 
 /**
  * Pino logger with the §8.8 sinks: stderr (pretty on a TTY, JSON otherwise) and
- * always-JSONL `<data-dir>/logs/game-cat.log`. The key and AccountName are
+ * always-JSONL `<data-dir>/logs/steam-cat.log`. The key and AccountName are
  * redacted at the logger, not only at call sites.
  */
 export function createLogger(options: LoggerOptions): AppLogger {
@@ -135,7 +135,7 @@ export function createLogger(options: LoggerOptions): AppLogger {
       : pino(
           {
             level,
-            base: { app: "game-cat", pid: process.pid },
+            base: { app: "steam-cat", pid: process.pid },
             timestamp: pino.stdTimeFunctions.isoTime,
             redact: { paths: REDACT_PATHS, censor: "[REDACTED]" },
           },

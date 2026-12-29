@@ -1,7 +1,7 @@
 // Packaging smoke test for the supported install path (§8.2, AC-Q6).
 //
 // 1. `npm pack` runs the `prepare` build and produces the tarball.
-// 2. A global install into a throwaway prefix installs the `game-cat` binary.
+// 2. A global install into a throwaway prefix installs the `steam-cat` binary.
 // 3. The installed CLI prints the documented flags and versions.
 // 4. The installed CLI starts the production build and serves GET /api/status.
 //
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-const work = mkdtempSync(join(tmpdir(), "game-cat-package-"));
+const work = mkdtempSync(join(tmpdir(), "steam-cat-package-"));
 const packDir = join(work, "pack");
 const prefix = join(work, "prefix");
 const dataDir = join(work, "data");
@@ -72,8 +72,8 @@ function parsePackOutput(stdout) {
 
 function binaryPath() {
   return process.platform === "win32"
-    ? join(prefix, "game-cat.cmd")
-    : join(prefix, "bin", "game-cat");
+    ? join(prefix, "steam-cat.cmd")
+    : join(prefix, "bin", "steam-cat");
 }
 
 try {
@@ -88,7 +88,7 @@ try {
   run(npm, ["install", "--global", "--prefix", prefix, "--no-audit", "--no-fund", tarball]);
   const binary = binaryPath();
   if (!existsSync(binary)) {
-    fail(`the tarball did not install the game-cat binary at ${binary}`);
+    fail(`the tarball did not install the steam-cat binary at ${binary}`);
   }
 
   const help = run(binary, ["--help"]).stdout;

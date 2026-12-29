@@ -6,9 +6,9 @@ runtime update/profile behavior, and test-only seams are canonical in
 [desktop/README.md](../../desktop/README.md).
 
 This note records the build, update feed, and install checks for the v4 Electron desktop packages
-described in issues [#117](https://github.com/fran2889/game-cat/issues/117),
-[#122](https://github.com/fran2889/game-cat/issues/122), and
-[#123](https://github.com/fran2889/game-cat/issues/123). A check marked **VERIFIED HERE** was run in
+described in issues [#117](https://github.com/fran2889/steam-cat/issues/117),
+[#122](https://github.com/fran2889/steam-cat/issues/122), and
+[#123](https://github.com/fran2889/steam-cat/issues/123). A check marked **VERIFIED HERE** was run in
 the stated environment. A check marked **PENDING** is a recorded gap, not a claimed pass.
 
 ## Runtime, architectures, and unsigned artifacts
@@ -62,13 +62,13 @@ and `platformVerification: "none"` and refuse updates at runtime.
 
 ## Update feed and manifest signing
 
-| Variable                                | Required for           | Purpose                                                                                                                                |
-| --------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `GAME_CAT_UPDATE_FEED_URL`              | custom feed (optional) | Generic HTTPS feed base URL written into `app-update.yml`; defaults to `https://github.com/fran2889/game-cat/releases/latest/download` |
-| `ELECTRON_BUILDER_UPDATE_SIGN_KEY`      | signed update metadata | Base64-encoded Ed25519 PKCS#8 private key PEM; takes precedence over the file variable                                                 |
-| `ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE` | signed update metadata | Path to the Ed25519 PKCS#8 private key PEM (relative paths resolve from the repository root)                                           |
+| Variable                                | Required for           | Purpose                                                                                                                                 |
+| --------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `STEAM_CAT_UPDATE_FEED_URL`             | custom feed (optional) | Generic HTTPS feed base URL written into `app-update.yml`; defaults to `https://github.com/fran2889/steam-cat/releases/latest/download` |
+| `ELECTRON_BUILDER_UPDATE_SIGN_KEY`      | signed update metadata | Base64-encoded Ed25519 PKCS#8 private key PEM; takes precedence over the file variable                                                  |
+| `ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE` | signed update metadata | Path to the Ed25519 PKCS#8 private key PEM (relative paths resolve from the repository root)                                            |
 
-`GAME_CAT_UPDATE_FEED_URL` is HTTPS-only with no embedded credentials; packaging rejects plaintext
+`STEAM_CAT_UPDATE_FEED_URL` is HTTPS-only with no embedded credentials; packaging rejects plaintext
 HTTP or malformed URLs, and the runtime rejects a non-HTTPS or missing `app-update.yml` feed with
 `ERR_UPDATER_FEED_URL_INVALID` before making any request. Manifest artifact URLs must be relative or
 HTTPS; plaintext HTTP manifest URLs fail signed-manifest shape validation.
@@ -107,7 +107,7 @@ export ELECTRON_BUILDER_UPDATE_SIGN_KEY="$(base64 -w0 update-private-key.pem)"
 Release packaging signs metadata automatically when the key is present:
 
 ```sh
-GAME_CAT_UPDATE_FEED_URL=https://updates.example.test/game-cat \
+STEAM_CAT_UPDATE_FEED_URL=https://updates.example.test/steam-cat \
 ELECTRON_BUILDER_UPDATE_SIGN_KEY_FILE=/secure/update-private-key.pem \
 node scripts/package-desktop.mjs --platform linux --target AppImage,deb --arch x64
 ```
@@ -131,7 +131,7 @@ encoded) and that every artifact filename includes `unsigned` (no signed release
 produced by this pipeline). Never publish a local or CI build as a signed release artifact.
 
 Publishing with the generic provider is a manual upload of the built artifacts, blockmaps, and
-signed `latest*.yml` metadata to the directory configured by `GAME_CAT_UPDATE_FEED_URL` over HTTPS.
+signed `latest*.yml` metadata to the directory configured by `STEAM_CAT_UPDATE_FEED_URL` over HTTPS.
 Keep the file names unchanged, publish artifacts before metadata, and never serve unsigned or
 tampered manifests. Verify from a machine outside the build host that the feed serves only the
 expected files and that the configured URL has no credentials.
@@ -152,11 +152,11 @@ payload and resources:
   entry report both. `migrations/` and `resources/` are packaged from the same root build, and the
   Electron-ABI `better-sqlite3` addon is unpacked from `app.asar` into `app.asar.unpacked`.
 - macOS and Windows installers install the app payload only; they do not delete or move the v1 data
-  directory (`~/Library/Application Support/game-cat` on macOS, `%LOCALAPPDATA%\game-cat` on
-  Windows, `~/.local/share/game-cat` on Linux unless `GAME_CAT_DATA_DIR` or `--data-dir` overrides
-  it). The wrapper profile/preferences use `<appData>/game-cat-desktop`
-  (`~/Library/Application Support/game-cat-desktop` on macOS, `%APPDATA%\game-cat-desktop` on
-  Windows, `$XDG_CONFIG_HOME/game-cat-desktop` or `~/.config/game-cat-desktop` on Linux), never the
+  directory (`~/Library/Application Support/steam-cat` on macOS, `%LOCALAPPDATA%\steam-cat` on
+  Windows, `~/.local/share/steam-cat` on Linux unless `STEAM_CAT_DATA_DIR` or `--data-dir` overrides
+  it). The wrapper profile/preferences use `<appData>/steam-cat-desktop`
+  (`~/Library/Application Support/steam-cat-desktop` on macOS, `%APPDATA%\steam-cat-desktop` on
+  Windows, `$XDG_CONFIG_HOME/steam-cat-desktop` or `~/.config/steam-cat-desktop` on Linux), never the
   v1 data directory. The NSIS config explicitly sets `deleteAppDataOnUninstall: false`.
 
 ## Verification status
@@ -168,7 +168,7 @@ payload and resources:
 | Linux    | Desktop E2E onboarding completion offline in the Electron window (Library/status verified) and axe/keyboard/focus accessibility checks in the Electron window (axe legacy mode in Electron)                                                                                                                                                                                                                                                                                                                      | VERIFIED HERE | `npm run test:desktop` (25 tests passed, including `tests/desktop/onboarding-accessibility.spec.ts`) in the ticket worktree on 2026-12-16                                                                     |
 | Linux    | Wrapper profile path separation from the v1 data directory on Linux/macOS/Windows and distinct Electron userData in desktop E2E                                                                                                                                                                                                                                                                                                                                                                                  | VERIFIED HERE | `tests/unit/desktop-profile.test.ts` and desktop lifecycle/preference Playwright assertions in the ticket worktree on 2026-12-16                                                                              |
 | Linux    | Update manifest release CLI signs and verifies `latest*.yml` with Ed25519 and rejects unsigned/tampered manifests                                                                                                                                                                                                                                                                                                                                                                                                | VERIFIED HERE | `npx vitest run tests/integration/desktop-update-manifests.test.ts` in the ticket worktree                                                                                                                    |
-| Linux    | Signed-manifest packaging with a temporary Ed25519 key, custom `GAME_CAT_UPDATE_FEED_URL`, embedded `updateManifestPublicKey`, signed `latest-linux.yml`, and packaged smoke with cryptographically verified signed manifest (local artifacts still labeled `unsigned` non-release)                                                                                                                                                                                                                              | VERIFIED HERE | 2026-12-16 local Linux x64 package + verify run with temporary key; signed manifest verified via `scripts/sign-update-manifest.mjs --verify` and the packaged smoke verifier                                  |
+| Linux    | Signed-manifest packaging with a temporary Ed25519 key, custom `STEAM_CAT_UPDATE_FEED_URL`, embedded `updateManifestPublicKey`, signed `latest-linux.yml`, and packaged smoke with cryptographically verified signed manifest (local artifacts still labeled `unsigned` non-release)                                                                                                                                                                                                                             | VERIFIED HERE | 2026-12-16 local Linux x64 package + verify run with temporary key; signed manifest verified via `scripts/sign-update-manifest.mjs --verify` and the packaged smoke verifier                                  |
 | Linux    | `npm run test:desktop:package` (unsigned AppImage/deb/linux-unpacked build, packaged smoke, migrations, `/api/status`, notices, version/schema, update disabled/no feed, simulated uninstall data isolation)                                                                                                                                                                                                                                                                                                     | VERIFIED HERE | 2026-12-16 local Linux x64 run under Node 24: passed; version 0.1.0, schema 2, HLTB 41,467 rows, unsigned AppImage/deb names                                                                                  |
 | Linux    | Existing CLI package smoke (`npm run test:package`), browser E2E/axe/keyboard (`npm run test:e2e`), and repository checks (`npm run check`, `npm test`)                                                                                                                                                                                                                                                                                                                                                          | VERIFIED HERE | 2026-12-16 local Linux x64 run under Node 24: check passed, 73 test files / 1,021 tests passed, browser E2E 142 tests passed, package smoke passed (re-run after review fixes)                                |
 | macOS    | Unsigned DMG + zip build and filename labeling; OS signing/notarization not configured (unsigned non-release only)                                                                                                                                                                                                                                                                                                                                                                                               | PENDING       | Requires a macOS host; not run here                                                                                                                                                                           |
@@ -188,7 +188,7 @@ Run on a macOS host for each supported architecture (`x64`, `arm64`):
    `Contents/Resources/{LICENSE,GPL-NOTICE.txt,THIRD-PARTY-NOTICES.txt,LICENSE.electron.txt,LICENSES.chromium.html}`
    and the unpacked `better-sqlite3` addon. Unsigned downloads require the documented macOS
    Gatekeeper _Open Anyway_ flow.
-3. Mount the DMG, copy `game-cat.app` to Applications, launch it offline from Finder, and verify the
+3. Mount the DMG, copy `steam-cat.app` to Applications, launch it offline from Finder, and verify the
    window loads the loopback UI and `/api/status` reports the repository version and schema version.
 4. Launch with a fresh data directory and confirm migrations and bundled HLTB data load; launch
    against a copy of an existing v1 data directory and confirm it opens without a schema or config
@@ -204,8 +204,8 @@ Run on a macOS host for each supported architecture (`x64`, `arm64`):
    tampered downloaded archive fails the pre-prompt signed-manifest SHA-512/size verification with
    `ERR_UPDATER_ARTIFACT_SIGNATURE_UNVERIFIED`. Confirm the feed access log shows only generic
    GETs/downloads with no Library/Steam Account/API key data, offline failures log safely, and the
-   Preferences toggle persists in `~/Library/Application Support/game-cat-desktop` without
-   changing the game-cat data directory `config.json`.
+   Preferences toggle persists in `~/Library/Application Support/steam-cat-desktop` without
+   changing the steam-cat data directory `config.json`.
 
 ## Windows release checks (PENDING — not run here)
 
@@ -221,8 +221,8 @@ Run on a Windows x64 host:
    confirm lock/log files are in the v1 data directory and clean exit releases the lock.
 4. Confirm `resources/` contains `LICENSE`, `GPL-NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`,
    `LICENSE.electron.txt`, `LICENSES.chromium.html`, and the unpacked `better-sqlite3` addon.
-5. Uninstall through Apps & Features and confirm `%LOCALAPPDATA%\game-cat` and any configured
-   `--data-dir`/`GAME_CAT_DATA_DIR` data remain untouched.
+5. Uninstall through Apps & Features and confirm `%LOCALAPPDATA%\steam-cat` and any configured
+   `--data-dir`/`STEAM_CAT_DATA_DIR` data remain untouched.
 6. Update check: install previous unsigned build N-1, publish N with signed `latest.yml` and
    artifacts to the feed, and verify the manifest signature and prompt after download. Confirm
    `Later` keeps the current app/server running and quit does not install; confirm `Restart now`
@@ -231,7 +231,7 @@ Run on a Windows x64 host:
    downloaded installer fails the pre-prompt signed-manifest SHA-512/size verification with
    `ERR_UPDATER_ARTIFACT_SIGNATURE_UNVERIFIED`. Confirm the feed log shows only generic
    GETs/downloads with no Library/Steam Account/API key data, offline failures log safely, and the
-   Preferences toggle persists in `%APPDATA%\game-cat-desktop` without changing the game-cat data
+   Preferences toggle persists in `%APPDATA%\steam-cat-desktop` without changing the steam-cat data
    directory `config.json`.
 
 ## Linux release checks
@@ -259,13 +259,13 @@ The Linux automated path is covered by:
   flows, graceful server shutdown before quit-and-install, offline safe failure, unsigned/tampered
   refusal, and wrapper profile preference persistence without touching `config.json`).
 - `npm run test:desktop:package` — the packaged Linux smoke also launches with
-  `GAME_CAT_DESKTOP_TEST_DISABLE_UPDATE=1`, asserts the embedded `update-policy.json` and
+  `STEAM_CAT_DESKTOP_TEST_DISABLE_UPDATE=1`, asserts the embedded `update-policy.json` and
   `app-update.yml` feed URL, unsigned local metadata, and that no update check/network happens.
 
 Before a Linux release, confirm the AppImage/deb artifact names still carry `unsigned` (no OS
 signing is configured) and never present local/CI builds as signed release installers. For an
 update-enabled release, build with `ELECTRON_BUILDER_UPDATE_SIGN_KEY(_FILE)` and the configured
-`GAME_CAT_UPDATE_FEED_URL`, verify `latest-linux.yml` with `scripts/sign-update-manifest.mjs
+`STEAM_CAT_UPDATE_FEED_URL`, verify `latest-linux.yml` with `scripts/sign-update-manifest.mjs
 --verify`, then perform the manual feed/update checks on a Linux installation of the previous
 release: signed manifest accepted, unsigned/tampered manifest refused, tampered artifact SHA-512
 refused, Later/Restart behavior and graceful server shutdown, safe offline logging, preference
@@ -276,7 +276,7 @@ data.
 
 Auto-update runtime behavior, consent, fail-closed Ed25519 manifest and SHA-512 artifact
 verification, wrapper-only preferences, and release-feed signing/publishing tooling are implemented
-in [#123](https://github.com/fran2889/game-cat/issues/123). Local Linux verification covers the
+in [#123](https://github.com/fran2889/steam-cat/issues/123). Local Linux verification covers the
 update policy/preferences/manifest/controller/provider/verifier tests, the loopback test-feed
 integration suite for the production `ElectronUpdateProvider`, real-class `electron-updater` tests,
 fake-provider Electron E2E, update-manifest release CLI, and packaged-app smoke with updates

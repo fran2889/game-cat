@@ -1,6 +1,6 @@
-# game-cat
+# steam-cat
 
-Game-cat is a local, read-first view of a Steam library: it reads what Steam already knows, adds metadata Steam does not surface well, and lets the user build reusable views over it.
+Steam-cat is a local, read-first view of a Steam library: it reads what Steam already knows, adds metadata Steam does not surface well, and lets the user build reusable views over it.
 
 ## Language
 
@@ -24,15 +24,15 @@ _Avoid_: returned App ID, mapped App ID
 
 **Canonical Mapping**:
 A storefront response in which the requested App ID resolves to a different Canonical App ID.
-game-cat stores the response under the requested App ID.
+steam-cat stores the response under the requested App ID.
 _Avoid_: alias mapping, redirect
 
 **Library**:
-The set of Games game-cat knows about for the Steam account: owned Games plus Games evidenced only by local Steam files. Ownership is a property of a Game, not a precondition for appearing in the Library.
+The set of Games steam-cat knows about for the Steam account: owned Games plus Games evidenced only by local Steam files. Ownership is a property of a Game, not a precondition for appearing in the Library.
 _Avoid_: collection, catalog
 
 **Account**:
-The Steam account whose local Steam files and owned-games roster game-cat reads. One Account is bound per data directory; switching Accounts requires a new data directory.
+The Steam account whose local Steam files and owned-games roster steam-cat reads. One Account is bound per data directory; switching Accounts requires a new data directory.
 _Avoid_: user, login
 
 **Ownership**:
@@ -40,23 +40,23 @@ A Game's relationship to the Steam account: `owned` when the Steam Web API roste
 _Avoid_: license, entitlement
 
 **Steam Collection**:
-A grouping of Games persisted by Steam itself, locally cached in Steam's cloud-storage JSON. Includes user collections, Favorites, and Hidden. game-cat reads Steam Collections in v1 but never writes them.
+A grouping of Games persisted by Steam itself, locally cached in Steam's cloud-storage JSON. Includes user collections, Favorites, and Hidden. steam-cat reads Steam Collections in v1 but never writes them.
 _Avoid_: Steam category, tag
 
 **Dynamic Steam Collection**:
-A Steam Collection whose membership Steam computes from a stored `filterSpec` rather than storing it Game by Game. Its membership is the filter's matches, plus manually added Games, minus removed Games. game-cat evaluates it as Best-Effort Membership.
+A Steam Collection whose membership Steam computes from a stored `filterSpec` rather than storing it Game by Game. Its membership is the filter's matches, plus manually added Games, minus removed Games. steam-cat evaluates it as Best-Effort Membership.
 _Avoid_: smart Steam collection, saved filter
 
 **Best-Effort Membership**:
-The membership game-cat computes for a Dynamic Steam Collection when it cannot evaluate every part of the filter: it applies the criteria it can, ignores the rest, treats missing Game data as not matching, and still applies manually added and removed Games.
+The membership steam-cat computes for a Dynamic Steam Collection when it cannot evaluate every part of the filter: it applies the criteria it can, ignores the rest, treats missing Game data as not matching, and still applies manually added and removed Games.
 _Avoid_: exact membership, mirrored membership, approximation
 
 **Legacy Category**:
-A per-app grouping from Steam's pre-2019 model, stored in `sharedconfig.vdf`. game-cat does not use Legacy Categories.
+A per-app grouping from Steam's pre-2019 model, stored in `sharedconfig.vdf`. steam-cat does not use Legacy Categories.
 _Avoid_: category, Steam category
 
 **Smart Collection**:
-A named, persisted set of Rules owned by game-cat. Membership is computed by evaluating the Rules, not stored game by game.
+A named, persisted set of Rules owned by steam-cat. Membership is computed by evaluating the Rules, not stored game by game.
 _Avoid_: filter, saved search, category
 
 **Rule**:
@@ -117,15 +117,15 @@ A storefront-listed publisher for a Game. A v1 multi-valued Field.
 _Avoid_: studio
 
 **Metadata**:
-Game attributes fetched from external sources and cached by game-cat, such as Tags, Genres, storefront details, and review summaries. Missing Metadata never hides a Game. Fetched at runtime and never redistributed.
+Game attributes fetched from external sources and cached by steam-cat, such as Tags, Genres, storefront details, and review summaries. Missing Metadata never hides a Game. Fetched at runtime and never redistributed.
 _Avoid_: enrichment, sync, scrape
 
 **Cover Art**:
-The capsule, header, and library images the Steam storefront serves for a Game. game-cat fetches Cover Art at runtime and never redistributes it.
+The capsule, header, and library images the Steam storefront serves for a Game. steam-cat fetches Cover Art at runtime and never redistributes it.
 _Avoid_: image, thumbnail, artwork
 
 **Refresh**:
-A run that reads Steam or external Metadata sources and updates game-cat's stored data. Scopes are `library`, `ownership`, `metadata`, and `all`; the metadata phase runs in Fetch or Full Refresh mode.
+A run that reads Steam or external Metadata sources and updates steam-cat's stored data. Scopes are `library`, `ownership`, `metadata`, and `all`; the metadata phase runs in Fetch or Full Refresh mode.
 _Avoid_: sync, sync job
 
 **Fetch**:
@@ -197,7 +197,7 @@ v1 run contract rather than a separate desktop server.
 _Avoid_: desktop server, second app
 
 **Wrapper profile**:
-The wrapper-only Electron `userData` directory `<appData>/game-cat-desktop` holding wrapper
+The wrapper-only Electron `userData` directory `<appData>/steam-cat-desktop` holding wrapper
 preferences and browser profile state. It is never the v1 data directory or `config.json` location.
 _Avoid_: data directory, Electron data directory
 

@@ -96,8 +96,8 @@ async function patchConfig(server: RunningServer, body: unknown): Promise<Respon
 
 describe("replaceable secret store", () => {
   it("AC-P10 stores the key outside config.json and never returns it", async () => {
-    const dataDir = temp("game-cat-secret-store");
-    const home = mkdtempSync(join(tmpdir(), "game-cat-home-"));
+    const dataDir = temp("steam-cat-secret-store");
+    const home = mkdtempSync(join(tmpdir(), "steam-cat-home-"));
     const store = new MemorySecretStore();
     const server = await start({
       ...baseOptions(dataDir, home),
@@ -127,8 +127,8 @@ describe("replaceable secret store", () => {
   });
 
   it("AC-P10 starts Refresh with the key from the store without changing the API", async () => {
-    const dataDir = temp("game-cat-secret-refresh");
-    const home = mkdtempSync(join(tmpdir(), "game-cat-home-"));
+    const dataDir = temp("steam-cat-secret-refresh");
+    const home = mkdtempSync(join(tmpdir(), "steam-cat-home-"));
     const store = new MemorySecretStore("keychain-secret");
     const ownership = new RecordingOwnershipSource();
     const server = await start({

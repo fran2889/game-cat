@@ -66,13 +66,13 @@ afterEach(async () => {
 });
 
 function makeClientDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-client-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-client-"));
   mkdirSync(join(dir, "assets"), { recursive: true });
   writeFileSync(
     join(dir, "index.html"),
     '<!doctype html><html><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>',
   );
-  writeFileSync(join(dir, "assets", "app.js"), "console.log('game-cat');\n");
+  writeFileSync(join(dir, "assets", "app.js"), "console.log('steam-cat');\n");
   return dir;
 }
 

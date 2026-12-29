@@ -35,7 +35,7 @@ test("desktop shell opens the Library from a Steam fixture and quits cleanly", a
       args: [DESKTOP_APP_DIR, "--data-dir", fixture.dataDir],
       env: desktopEnv(fixture.steam.root, {
         XDG_CONFIG_HOME: fixture.profileDir,
-        GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
+        STEAM_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
       }),
     });
 
@@ -164,7 +164,7 @@ test("desktop shell opens the Library from a Steam fixture and quits cleanly", a
     await expect(detail.getByText("10 h 12 m")).toBeVisible();
     await expect(detail.getByText("612 minutes")).toBeVisible();
 
-    const lockPath = join(fixture.dataDir, "game-cat.lock");
+    const lockPath = join(fixture.dataDir, "steam-cat.lock");
     expect(existsSync(lockPath)).toBe(true);
     const lock = JSON.parse(readFileSync(lockPath, "utf8")) as { pid: number };
     expect(lock.pid).toBeGreaterThan(0);
@@ -181,11 +181,11 @@ test("desktop shell opens the Library from a Steam fixture and quits cleanly", a
     expect(await waitForPidExit(lock.pid)).toBe(true);
     expect(existsSync(lockPath)).toBe(false);
 
-    const log = readFileSync(join(fixture.dataDir, "logs", "game-cat.log"), "utf8");
+    const log = readFileSync(join(fixture.dataDir, "logs", "steam-cat.log"), "utf8");
     expect(log).toContain("shutdown complete");
     expect(log).not.toContain("desktop-e2e-key");
     expect(log).not.toContain("account-under-test");
-    expect(existsSync(join(fixture.dataDir, "game-cat.sqlite"))).toBe(true);
+    expect(existsSync(join(fixture.dataDir, "steam-cat.sqlite"))).toBe(true);
     // Every non-loopback request (Library cover art only) was aborted at the
     // Electron context boundary; no metadata or update host was contacted.
     expect(externalRequests.length).toBeGreaterThan(0);
@@ -217,8 +217,8 @@ test("a structured startup failure exits non-zero without opening a window", asy
         {
           env: desktopEnv(fixture.steam.root, {
             XDG_CONFIG_HOME: fixture.profileDir,
-            GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
-            GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
+            STEAM_CAT_DESKTOP_TEST_NO_DIALOG: "1",
+            STEAM_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
           }),
           stdio: ["ignore", "pipe", "pipe"],
         },
@@ -236,7 +236,7 @@ test("a structured startup failure exits non-zero without opening a window", asy
     expect(result.code).not.toBe(0);
     expect(result.output).toContain("CONFIG_INVALID");
     expect(result.output).toContain("unknownKey");
-    expect(existsSync(join(invalidDataDir, "game-cat.lock"))).toBe(false);
+    expect(existsSync(join(invalidDataDir, "steam-cat.lock"))).toBe(false);
     expect(existsSync(join(ROOT, "desktop", "build", "app", "package.json"))).toBe(true);
   } finally {
     fixture.dispose();

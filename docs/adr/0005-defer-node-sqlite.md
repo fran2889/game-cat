@@ -2,9 +2,9 @@
 
 ## Status
 
-Accepted (2026-11-16). Records [#69](https://github.com/fran2889/game-cat/issues/69), a child of
-[#50](https://github.com/fran2889/game-cat/issues/50). Leaves [spec §1.5](../specs/game-cat-v1.md#15-architecture)
-and the [§11 open-risk table](../specs/game-cat-v1.md#11-open-risks) unchanged.
+Accepted (2026-11-16). Records [#69](https://github.com/fran2889/steam-cat/issues/69), a child of
+[#50](https://github.com/fran2889/steam-cat/issues/50). Leaves [spec §1.5](../specs/steam-cat-v1.md#15-architecture)
+and the [§11 open-risk table](../specs/steam-cat-v1.md#11-open-risks) unchanged.
 
 ## Context
 
@@ -12,15 +12,15 @@ and the [§11 open-risk table](../specs/game-cat-v1.md#11-open-risks) unchanged.
 `better-sqlite3`; replacing it with Node's built-in `node:sqlite` was carved out as a separate,
 optional decision. The prize is real: the built-in module removes the last native addon from the
 install, the Git-install `prepare` path, and the packaging chain, and it retires the
-[§11 "Native SQLite prebuilds" risk](../specs/game-cat-v1.md#11-open-risks) instead of gating every
+[§11 "Native SQLite prebuilds" risk](../specs/steam-cat-v1.md#11-open-risks) instead of gating every
 release on it.
 
 The project uses a small part of the driver API. Across `src/` there are 54 `.prepare()` call
 sites, 11 `.transaction()` call sites, 5 `.pragma()` calls, and the migration runner's `exec()`
 calls; there is no `.pluck()`, `.raw()`, `.iterate()`, `.columns()`, `safeIntegers`, named
 parameter, `BLOB` column, or inspection of SQLite error codes. The schema relies on `foreign_keys = ON` and `ON DELETE CASCADE`,
-the connection settings are [§3.1](../specs/game-cat-v1.md#31-connection-settings), and the
-[§3.2 migration runner](../specs/game-cat-v1.md#32-migration-table-and-runner) depends on
+the connection settings are [§3.1](../specs/steam-cat-v1.md#31-connection-settings), and the
+[§3.2 migration runner](../specs/steam-cat-v1.md#32-migration-table-and-runner) depends on
 `BEGIN IMMEDIATE`, `PRAGMA user_version`, and a pre-migration `VACUUM INTO` copy that includes
 committed WAL content.
 
@@ -90,7 +90,7 @@ projection is an estimate, not a reference-runner measurement.
 ## Decision
 
 Do not adopt `node:sqlite` for v1. Keep `better-sqlite3` through the libraries refactor and the v1
-release, and keep the existing [§11](../specs/game-cat-v1.md#11-open-risks) prebuild gate as the
+release, and keep the existing [§11](../specs/steam-cat-v1.md#11-open-risks) prebuild gate as the
 mitigation for the install risk. Revisit this decision as a packaging change after the SQL strand
 lands, and only when a trigger below fires.
 
@@ -100,10 +100,10 @@ plumbing":
 
 1. **Stability.** The module is a release candidate in Node 24.22/26 and experimental in Node 24.0.
    Adopting it would have to raise `engines.node` to a 24.x patch line and amend
-   [§8.2](../specs/game-cat-v1.md#82-install-and-start) — a user-visible prerequisite change, not a
+   [§8.2](../specs/steam-cat-v1.md#82-install-and-start) — a user-visible prerequisite change, not a
    refactor.
 2. **The hot read path regresses 1.5-1.9x.** The preview and Smart Collection budgets are v1
-   acceptance criteria ([§10.5](../specs/game-cat-v1.md#105-performance-tests)); spending most of the
+   acceptance criteria ([§10.5](../specs/steam-cat-v1.md#105-performance-tests)); spending most of the
    preview headroom to remove a grandfathered dependency is a poor trade in the same release that
    introduces a query builder.
 3. **Kysely has no first-party driver.** The SQL strand is explicitly Kysely over the existing
@@ -115,7 +115,7 @@ plumbing":
 Reopen when any of these is true:
 
 - a supported Linux, macOS, or Windows target loses its `better-sqlite3` prebuilt binary — the
-  [§11](../specs/game-cat-v1.md#11-open-risks) release blocker is the case where a slower driver is
+  [§11](../specs/steam-cat-v1.md#11-open-risks) release blocker is the case where a slower driver is
   the lesser evil;
 - `node:sqlite` reaches stability 2 in the Node line the project supports, so the floor does not move;
 - Kysely ships a first-party `node:sqlite` dialect, removing cost 3.
@@ -157,7 +157,7 @@ Verified on Node 24.22.3 and 26.13.1 unless noted:
 ## Consequences
 
 - No dependency is added or removed; `better-sqlite3` and `@types/better-sqlite3` stay.
-- The [§11](../specs/game-cat-v1.md#11-open-risks) native-prebuild and Git-install risks remain
+- The [§11](../specs/steam-cat-v1.md#11-open-risks) native-prebuild and Git-install risks remain
   release gates. `better-sqlite3` 13.2.0 installs 27 MB, including eight platform prebuilds, and still
   declares an install script, so a missing prebuild falls back to `node-gyp` and a C/C++ toolchain in
   both `npm ci` and the Git install's dependency step. `node:sqlite` would remove that step but not
@@ -169,8 +169,8 @@ Verified on Node 24.22.3 and 26.13.1 unless noted:
 ### Follow-up outline, if this is revisited and accepted
 
 1. **Raise the floor.** Pick the Node 24.x patch line where the module is a release candidate, update
-   `engines`, [§8.2](../specs/game-cat-v1.md#82-install-and-start), the CI matrix, and `@types/node`;
-   amend [§1.5](../specs/game-cat-v1.md#15-architecture) and [§3.1](../specs/game-cat-v1.md#31-connection-settings).
+   `engines`, [§8.2](../specs/steam-cat-v1.md#82-install-and-start), the CI matrix, and `@types/node`;
+   amend [§1.5](../specs/steam-cat-v1.md#15-architecture) and [§3.1](../specs/steam-cat-v1.md#31-connection-settings).
 2. **Characterise first.** Run the unchanged Vitest, contract, and package suites against the new
    driver before deleting `better-sqlite3`, and pin the transaction and pragma helper behaviour with
    tests, including a failing migration that must roll back and leave its backup.
@@ -183,4 +183,4 @@ Verified on Node 24.22.3 and 26.13.1 unless noted:
    Smart Collection budgets to pass with headroom; if preview fails, do not proceed.
 6. **Prove the install win.** Run the package smoke test and a Git install on Linux, macOS, and
    Windows without a C/C++ toolchain, then remove the native-prebuild row from
-   [§11](../specs/game-cat-v1.md#11-open-risks) and the prebuild item from the release checklist.
+   [§11](../specs/steam-cat-v1.md#11-open-risks) and the prebuild item from the release checklist.

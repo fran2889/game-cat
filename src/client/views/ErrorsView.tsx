@@ -86,7 +86,7 @@ export function ErrorsView() {
           <Title order={2} id="errors-heading">
             Refresh errors
           </Title>
-          <Text>Cannot reach game-cat. Is the server still running?</Text>
+          <Text>Cannot reach steam-cat. Is the server still running?</Text>
         </Stack>
       </Box>
     );

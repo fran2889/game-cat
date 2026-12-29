@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-const apiPort = process.env.GAME_CAT_PORT ?? "4780";
+const apiPort = process.env.STEAM_CAT_PORT ?? "4780";
 
 export default defineConfig({
   root: "src/client",

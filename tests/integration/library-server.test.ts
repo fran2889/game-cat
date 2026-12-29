@@ -37,12 +37,12 @@ describe("local scan through the real server", () => {
     steam.writeLocalConfig({ "620": { playtime: 612, lastPlayed: 1712200000 } });
 
     const server = await createServer({
-      dataDir: tempDir("game-cat-scan-server-"),
+      dataDir: tempDir("steam-cat-scan-server-"),
       steamRoot: steam.root,
       port: 0,
       openBrowser: false,
       env: {} as NodeJS.ProcessEnv,
-      homedir: tempDir("game-cat-scan-home-"),
+      homedir: tempDir("steam-cat-scan-home-"),
       platform: "linux",
       clientDir: null,
       logLevel: "error",

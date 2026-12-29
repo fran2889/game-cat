@@ -19,7 +19,7 @@ const singleAccount = `"users"
 `;
 
 function steamRoot(loginusers?: string): string {
-  const root = mkdtempSync(join(tmpdir(), "game-cat-steam-"));
+  const root = mkdtempSync(join(tmpdir(), "steam-cat-steam-"));
   if (loginusers !== undefined) {
     mkdirSync(join(root, "config"), { recursive: true });
     writeFileSync(join(root, "config", "loginusers.vdf"), loginusers);
@@ -52,7 +52,7 @@ describe("VDF parser", () => {
 
 describe("Steam discovery", () => {
   it("AC-C14 reports not_found when Steam is absent", () => {
-    const home = mkdtempSync(join(tmpdir(), "game-cat-home-"));
+    const home = mkdtempSync(join(tmpdir(), "steam-cat-home-"));
     const result = discoverSteam({
       steamRoot: null,
       steamId64: null,
@@ -170,7 +170,7 @@ describe("Steam discovery", () => {
   });
 
   it("discovers the default Linux Steam root when none is configured", () => {
-    const home = mkdtempSync(join(tmpdir(), "game-cat-home-"));
+    const home = mkdtempSync(join(tmpdir(), "steam-cat-home-"));
     const defaultRoot = join(home, ".local", "share", "Steam");
     mkdirSync(join(defaultRoot, "config"), { recursive: true });
     writeFileSync(join(defaultRoot, "config", "loginusers.vdf"), singleAccount);
@@ -187,7 +187,7 @@ describe("Steam discovery", () => {
   });
 
   it("does not silently fall back when a configured root is missing", () => {
-    const home = mkdtempSync(join(tmpdir(), "game-cat-home-"));
+    const home = mkdtempSync(join(tmpdir(), "steam-cat-home-"));
     const foundRoot = join(home, ".local", "share", "Steam");
     mkdirSync(join(foundRoot, "config"), { recursive: true });
     writeFileSync(join(foundRoot, "config", "loginusers.vdf"), singleAccount);
@@ -210,7 +210,7 @@ describe("Steam discovery", () => {
       steamId64: null,
       platform: process.platform,
       env: {},
-      homedir: mkdtempSync(join(tmpdir(), "game-cat-home-")),
+      homedir: mkdtempSync(join(tmpdir(), "steam-cat-home-")),
     });
     expect(result.state).toBe("not_found");
     expect(result.account).toBeNull();
@@ -226,7 +226,7 @@ describe("Steam discovery", () => {
       steamId64: null,
       platform: process.platform,
       env: {},
-      homedir: mkdtempSync(join(tmpdir(), "game-cat-home-")),
+      homedir: mkdtempSync(join(tmpdir(), "steam-cat-home-")),
     });
     expect(result.state).not.toBe("not_found");
     expect(result.root).toBe(root);

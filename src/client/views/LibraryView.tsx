@@ -290,7 +290,7 @@ function DisconnectedBanner({ message, onRetry }: { message: string; onRetry(): 
       color="red"
       variant="light"
       role="alert"
-      title="Cannot reach game-cat. Is the server still running?"
+      title="Cannot reach steam-cat. Is the server still running?"
     >
       <Group gap="sm" wrap="wrap" justify="space-between">
         <Text size="sm">{message}</Text>

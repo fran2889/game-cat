@@ -1,6 +1,6 @@
 # Performance budgets
 
-The v1 performance budgets in [the specification](specs/game-cat-v1.md) are enforced by a
+The v1 performance budgets in [the specification](specs/steam-cat-v1.md) are enforced by a
 repeatable harness:
 
 ```sh

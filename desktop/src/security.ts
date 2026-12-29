@@ -42,8 +42,8 @@ export function isAllowedExternalUrl(raw: string): boolean {
   return false;
 }
 
-/** True only for the exact loopback origin of this running game-cat server. */
-export function isGameCatUrl(raw: string, origin: string): boolean {
+/** True only for the exact loopback origin of this running steam-cat server. */
+export function isSteamCatUrl(raw: string, origin: string): boolean {
   let url: URL;
   try {
     url = new URL(raw);
@@ -95,7 +95,7 @@ interface SecurityContents {
 }
 
 /**
- * Keep the window on the game-cat loopback origin. Allowlisted Steam/HLTB
+ * Keep the window on the steam-cat loopback origin. Allowlisted Steam/HLTB
  * destinations are handed to the OS external-open boundary; everything else,
  * including new windows and webviews, is denied.
  */
@@ -112,7 +112,7 @@ export function attachWindowSecurity(contents: unknown, options: WindowSecurityO
   };
 
   const guardNavigation = (event: { preventDefault(): void }, target: string): void => {
-    if (isGameCatUrl(target, options.origin)) {
+    if (isSteamCatUrl(target, options.origin)) {
       return;
     }
     event.preventDefault();
@@ -127,8 +127,8 @@ export function attachWindowSecurity(contents: unknown, options: WindowSecurityO
   });
   target.on("will-frame-navigate", (details) => {
     // Main-frame navigation is handled by will-navigate. Subframes may only
-    // stay on the game-cat origin; they never open external destinations.
-    if (details.isMainFrame === true || isGameCatUrl(details.url, options.origin)) {
+    // stay on the steam-cat origin; they never open external destinations.
+    if (details.isMainFrame === true || isSteamCatUrl(details.url, options.origin)) {
       return;
     }
     details.preventDefault();

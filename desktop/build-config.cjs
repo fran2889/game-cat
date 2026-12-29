@@ -15,7 +15,7 @@ const electronDist = join(desktopDir, "node_modules", "electron", "dist");
 const resourcesDir = join(desktopDir, "resources");
 
 const ELECTRON_VERSION = "45.7.0";
-const DEFAULT_UPDATE_FEED_URL = "https://github.com/fran2889/game-cat/releases/latest/download";
+const DEFAULT_UPDATE_FEED_URL = "https://github.com/fran2889/steam-cat/releases/latest/download";
 
 const SUPPORTED_ARCHITECTURES = Object.freeze({
   linux: Object.freeze(["x64"]),
@@ -126,19 +126,19 @@ function parsePackageArgs(argv, { hostPlatform = process.platform, hostArch = pr
 }
 
 function resolveUpdateFeedUrl(env = process.env) {
-  const override = readEnv(env, "GAME_CAT_UPDATE_FEED_URL");
+  const override = readEnv(env, "STEAM_CAT_UPDATE_FEED_URL");
   const raw = override ?? DEFAULT_UPDATE_FEED_URL;
   let parsed;
   try {
     parsed = new URL(raw);
   } catch {
-    throw new Error("GAME_CAT_UPDATE_FEED_URL must be a valid https URL");
+    throw new Error("STEAM_CAT_UPDATE_FEED_URL must be a valid https URL");
   }
   if (parsed.protocol !== "https:") {
-    throw new Error("GAME_CAT_UPDATE_FEED_URL must use https");
+    throw new Error("STEAM_CAT_UPDATE_FEED_URL must use https");
   }
   if (parsed.username !== "" || parsed.password !== "") {
-    throw new Error("GAME_CAT_UPDATE_FEED_URL must not contain credentials");
+    throw new Error("STEAM_CAT_UPDATE_FEED_URL must not contain credentials");
   }
   return raw.replace(/\/+$/, "");
 }
@@ -228,7 +228,7 @@ function createDesktopConfig(env = process.env) {
   const winConfig = {
     target: [...DEFAULT_TARGETS.win],
     artifactName: "${productName}-${version}-win-${arch}-unsigned.${ext}",
-    executableName: "game-cat",
+    executableName: "steam-cat",
     signExecutable: false,
     verifyUpdateCodeSignature: false,
     forceCodeSigning: false,
@@ -244,7 +244,7 @@ function createDesktopConfig(env = process.env) {
     "THIRD-PARTY-NOTICES.txt",
     "node_modules/**/*",
     "!node_modules/.cache/**/*",
-    "!.game-cat-*",
+    "!.steam-cat-*",
   ];
   const extraResources = [
     { from: join(stageDir, "LICENSE"), to: "LICENSE" },
@@ -256,8 +256,8 @@ function createDesktopConfig(env = process.env) {
   ];
 
   const config = {
-    appId: "io.github.fran2889.game-cat",
-    productName: "game-cat",
+    appId: "io.github.fran2889.steam-cat",
+    productName: "steam-cat",
     copyright: "Copyright (C) 2026 Fran",
     electronVersion: ELECTRON_VERSION,
     // The stage's better-sqlite3 is already rebuilt for Electron's ABI by
@@ -283,13 +283,13 @@ function createDesktopConfig(env = process.env) {
     linux: {
       target: [...DEFAULT_TARGETS.linux],
       artifactName: "${productName}-${version}-linux-${arch}-unsigned.${ext}",
-      executableName: "game-cat",
+      executableName: "steam-cat",
       category: "Utility",
       synopsis: "A local, read-first view of a Steam library",
       description:
-        "game-cat is a local, read-first view of a Steam library with Smart Collections and metadata.",
+        "steam-cat is a local, read-first view of a Steam library with Smart Collections and metadata.",
       maintainer: "Fran <fran2889@users.noreply.github.com>",
-      vendor: "game-cat",
+      vendor: "steam-cat",
     },
     deb: {
       priority: "optional",
@@ -303,7 +303,7 @@ function createDesktopConfig(env = process.env) {
     },
   };
   // electron-builder 26.18.0's config schema predates updateManifest; keep the
-  // signing metadata available to game-cat's own packager/scripts without
+  // signing metadata available to steam-cat's own packager/scripts without
   // tripping the pinned builder's strict schema validation.
   Object.defineProperty(config, "updateManifest", {
     value: updateSigning.configured

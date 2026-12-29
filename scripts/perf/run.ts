@@ -308,9 +308,9 @@ async function measureStartup(dataDir: string, tempRoot: string): Promise<Timing
         cwd: ROOT,
         env: {
           ...process.env,
-          GAME_CAT_STEAM_ROOT: join(tempRoot, "empty-steam-root"),
-          GAME_CAT_OPEN_BROWSER: "false",
-          GAME_CAT_LOG_LEVEL: "error",
+          STEAM_CAT_STEAM_ROOT: join(tempRoot, "empty-steam-root"),
+          STEAM_CAT_OPEN_BROWSER: "false",
+          STEAM_CAT_LOG_LEVEL: "error",
         },
         stdio: ["ignore", "ignore", "pipe"],
       },
@@ -412,7 +412,7 @@ function hostDescription(): string {
 
 async function main(): Promise<void> {
   requireBuild();
-  const tempRoot = mkdtempSync(join(tmpdir(), "game-cat-perf-"));
+  const tempRoot = mkdtempSync(join(tmpdir(), "steam-cat-perf-"));
   const servers: RunningServer[] = [];
   let browser: Browser | null = null;
   try {
@@ -421,7 +421,7 @@ async function main(): Promise<void> {
     const games1300 = generatePerfGames(PERF_1300.games, PERF_1300.seed, PERF_1300.baseAppId);
     const collections1300 = generatePerfSmartCollections(20);
 
-    console.log("game-cat performance budgets (spec §10.5)");
+    console.log("steam-cat performance budgets (spec §10.5)");
     console.log(`host: ${hostDescription()}`);
     console.log(
       `reference: 4 vCPU, 8 GB RAM, local SSD, Node 24; this result is informational off that runner`,

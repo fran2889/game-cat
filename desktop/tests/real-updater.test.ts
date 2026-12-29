@@ -82,7 +82,7 @@ afterEach(async () => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-real-updater-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-real-updater-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -202,7 +202,7 @@ async function waitFor<T>(
 describe("production ElectronUpdateProvider with the real electron-updater classes", () => {
   it("checks, verifies, downloads, and prompts using the real updater and a loopback feed", async () => {
     const keys = makeKeyPair();
-    const artifactName = "game-cat-2.0.0-linux-x64.AppImage";
+    const artifactName = "steam-cat-2.0.0-linux-x64.AppImage";
     const artifact = Buffer.from("real-updater-loopback-artifact");
     const sha512 = createHash("sha512").update(artifact).digest("base64");
     const manifest = signUpdateManifestInfo(
@@ -238,7 +238,7 @@ describe("production ElectronUpdateProvider with the real electron-updater class
       [
         "provider: generic",
         `url: ${feed.baseUrl}`,
-        "updaterCacheDirName: game-cat-real-updater-test",
+        "updaterCacheDirName: steam-cat-real-updater-test",
         "",
       ].join("\n"),
       { mode: 0o600 },
@@ -253,7 +253,7 @@ describe("production ElectronUpdateProvider with the real electron-updater class
 
     const fakeApp = {
       version: "1.0.0",
-      name: "game-cat",
+      name: "steam-cat",
       isPackaged: true,
       appUpdateConfigPath: updaterConfigPath,
       userDataPath,

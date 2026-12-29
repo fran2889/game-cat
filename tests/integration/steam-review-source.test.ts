@@ -34,7 +34,7 @@ interface Harness {
 }
 
 function harness(appId = APP_ID): Harness {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-reviews-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-reviews-"));
   dirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
   databases.push(db);

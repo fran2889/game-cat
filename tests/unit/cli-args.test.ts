@@ -11,8 +11,8 @@ describe("CLI arguments", () => {
   });
 
   it.each([
-    [["--data-dir=/tmp/game-cat"], { dataDir: "/tmp/game-cat" }],
-    [["--data-dir", "/tmp/game-cat"], { dataDir: "/tmp/game-cat" }],
+    [["--data-dir=/tmp/steam-cat"], { dataDir: "/tmp/steam-cat" }],
+    [["--data-dir", "/tmp/steam-cat"], { dataDir: "/tmp/steam-cat" }],
     [["--port=0"], { port: "0" }],
     [["--port", "0"], { port: "0" }],
     [["--log-level=debug"], { logLevel: "debug" }],
@@ -25,14 +25,14 @@ describe("CLI arguments", () => {
   it("parses the documented flags together in both value forms", () => {
     const parsed = parseCliArgs([
       "--data-dir",
-      "/tmp/game-cat",
+      "/tmp/steam-cat",
       "--port=0",
       "--no-open",
       "--log-level",
       "debug",
     ]);
     expect(parsed.options).toEqual({
-      dataDir: "/tmp/game-cat",
+      dataDir: "/tmp/steam-cat",
       port: "0",
       openBrowser: false,
       logLevel: "debug",
@@ -80,8 +80,8 @@ describe("CLI arguments", () => {
     ]) {
       expect(USAGE).toContain(flag);
     }
-    expect(USAGE).toContain("Usage: game-cat [options]");
+    expect(USAGE).toContain("Usage: steam-cat [options]");
     expect(USAGE).toContain("Environment:");
-    expect(USAGE).toContain("GAME_CAT_DATA_DIR");
+    expect(USAGE).toContain("STEAM_CAT_DATA_DIR");
   });
 });

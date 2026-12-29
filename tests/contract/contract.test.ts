@@ -67,7 +67,7 @@ function alwaysEvaluated(schema: object): string[] {
   return names;
 }
 
-const spec = readFileSync(new URL("../../docs/specs/game-cat-v1.md", import.meta.url), "utf8");
+const spec = readFileSync(new URL("../../docs/specs/steam-cat-v1.md", import.meta.url), "utf8");
 
 /** The Nth fenced JSON block after an exact Markdown heading. */
 function specExample(heading: string, occurrence = 0): unknown {

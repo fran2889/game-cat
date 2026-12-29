@@ -1,7 +1,7 @@
-# game-cat v1: build-ready specification
+# steam-cat v1: build-ready specification
 
 Status: authoritative v1 contract, merged in
-[#8](https://github.com/fran2889/game-cat/issues/8). This document supersedes and replaces the former
+[#8](https://github.com/fran2889/steam-cat/issues/8). This document supersedes and replaces the former
 data model and API, rule grammar, and run contract drafts; those were folded into this document and
 removed, so this is the single normative v1 specification.
 
@@ -12,20 +12,20 @@ unknowns are recorded only in [§11](#11-open-risks); none blocks implementation
 
 This document assembles the resolved tickets and links their evidence rather than duplicating it.
 
-| Input                                    | Link                                                                                                                                                                                                                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Parent map and scope                     | [#1](https://github.com/fran2889/game-cat/issues/1)                                                                                                                                                                                                    |
-| Data model and HTTP API decisions        | [#3](https://github.com/fran2889/game-cat/issues/3)                                                                                                                                                                                                    |
-| Rule grammar and evaluator decisions     | [#4](https://github.com/fran2889/game-cat/issues/4)                                                                                                                                                                                                    |
-| Steam metadata contract                  | [#5](https://github.com/fran2889/game-cat/issues/5) and [research note](https://github.com/fran2889/game-cat/blob/research/metadata-sources/docs/research/metadata-sources.md)                                                                         |
-| Steam local library files and discovery  | [#2](https://github.com/fran2889/game-cat/issues/2) and [research note](https://github.com/fran2889/game-cat/blob/research/steam-local-library/docs/research/steam-local-library.md)                                                                   |
-| Dynamic Steam Collections (`filterSpec`) | [#14](https://github.com/fran2889/game-cat/issues/14) and [research note](https://github.com/fran2889/game-cat/blob/research/steam-filterspec/docs/research/steam-filterspec.md)                                                                       |
-| HLTB v2 source                           | [#9](https://github.com/fran2889/game-cat/issues/9) and [research note](https://github.com/fran2889/game-cat/blob/research/hltb-source/docs/research/hltb-source.md)                                                                                   |
-| UI prototype and accepted decisions      | [#6](https://github.com/fran2889/game-cat/issues/6), [prototype](https://github.com/fran2889/game-cat/blob/prototype/v1-ui/docs/prototype/v1-ui.html), and [notes](https://github.com/fran2889/game-cat/blob/prototype/v1-ui/docs/prototype/README.md) |
-| Run and distribution decisions           | [#7](https://github.com/fran2889/game-cat/issues/7)                                                                                                                                                                                                    |
-| Library ownership decision               | [ADR 0001](../adr/0001-steam-web-api-for-library-ownership.md)                                                                                                                                                                                         |
-| License                                  | [ADR 0002](../adr/0002-license.md)                                                                                                                                                                                                                     |
-| Vocabulary                               | [GLOSSARY.md](../../GLOSSARY.md)                                                                                                                                                                                                                       |
+| Input                                    | Link                                                                                                                                                                                                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parent map and scope                     | [#1](https://github.com/fran2889/steam-cat/issues/1)                                                                                                                                                                                                      |
+| Data model and HTTP API decisions        | [#3](https://github.com/fran2889/steam-cat/issues/3)                                                                                                                                                                                                      |
+| Rule grammar and evaluator decisions     | [#4](https://github.com/fran2889/steam-cat/issues/4)                                                                                                                                                                                                      |
+| Steam metadata contract                  | [#5](https://github.com/fran2889/steam-cat/issues/5) and [research note](https://github.com/fran2889/steam-cat/blob/research/metadata-sources/docs/research/metadata-sources.md)                                                                          |
+| Steam local library files and discovery  | [#2](https://github.com/fran2889/steam-cat/issues/2) and [research note](https://github.com/fran2889/steam-cat/blob/research/steam-local-library/docs/research/steam-local-library.md)                                                                    |
+| Dynamic Steam Collections (`filterSpec`) | [#14](https://github.com/fran2889/steam-cat/issues/14) and [research note](https://github.com/fran2889/steam-cat/blob/research/steam-filterspec/docs/research/steam-filterspec.md)                                                                        |
+| HLTB v2 source                           | [#9](https://github.com/fran2889/steam-cat/issues/9) and [research note](https://github.com/fran2889/steam-cat/blob/research/hltb-source/docs/research/hltb-source.md)                                                                                    |
+| UI prototype and accepted decisions      | [#6](https://github.com/fran2889/steam-cat/issues/6), [prototype](https://github.com/fran2889/steam-cat/blob/prototype/v1-ui/docs/prototype/v1-ui.html), and [notes](https://github.com/fran2889/steam-cat/blob/prototype/v1-ui/docs/prototype/README.md) |
+| Run and distribution decisions           | [#7](https://github.com/fran2889/steam-cat/issues/7)                                                                                                                                                                                                      |
+| Library ownership decision               | [ADR 0001](../adr/0001-steam-web-api-for-library-ownership.md)                                                                                                                                                                                            |
+| License                                  | [ADR 0002](../adr/0002-license.md)                                                                                                                                                                                                                        |
+| Vocabulary                               | [GLOSSARY.md](../../GLOSSARY.md)                                                                                                                                                                                                                          |
 
 The research branches are throwaway. If a branch is deleted, the pinned issue comment remains the
 stable summary. The prototype branch is also throwaway and is not merged; it is the UI reference,
@@ -49,7 +49,7 @@ not production code.
 
 ### 1.1 Product statement
 
-game-cat v1 is a locally run web application for one Steam Account. It combines the full owned Game
+steam-cat v1 is a locally run web application for one Steam Account. It combines the full owned Game
 roster from the Steam Web API with installed state, playtime, and Steam Collections from local Steam
 files; caches Tags, storefront Metadata, and Steam review summaries; and evaluates saved Smart
 Collections over the resulting Library. It is read-only with respect to Steam.
@@ -74,7 +74,7 @@ Refresh keeps local and external data current without blocking the UI.
 8. Preview matches while editing; autosave after the first explicit save; recover from save failures.
 9. Refresh in Fetch mode (fill gaps) or Full Refresh mode (re-request selected Games), with per-source
    status, progress, deduplication, interruption recovery, and a Refresh-errors view.
-10. Expose the documented HTTP API, persist all game-cat domain state in one SQLite database per data
+10. Expose the documented HTTP API, persist all steam-cat domain state in one SQLite database per data
     directory, and keep configuration and the API key in `config.json` or the environment.
 11. Provide the startup, configuration, logging, lifecycle, and v4 wrapper seams in
     [§8](#8-run-contract).
@@ -85,7 +85,7 @@ The following are explicitly out of scope for v1.
 
 - Writing Steam Collections, Steam files, or anything inside the Steam tree. That is v3.
 - HLTB Time and any HLTB integration. That is v2, specified in
-  [game-cat-v2-hltb.md](game-cat-v2-hltb.md).
+  [steam-cat-v2-hltb.md](steam-cat-v2-hltb.md).
 - Non-Steam platforms, launchers, or shortcuts.
 - Multiple Steam Accounts in one data directory and multi-account merging. One Account per data
   directory; Family Sharing is not resolved into a second roster.
@@ -117,7 +117,7 @@ The following are explicitly out of scope for v1.
 | Tags                                | SteamSpy `appdetails`                                                                                        | Tag names with per-Game vote counts.                                                                                                                                                            |
 | Canonical Metadata                  | Steam storefront `appdetails`                                                                                | Name, type, developers, publishers, genres, categories, release data, Metacritic, platforms.                                                                                                    |
 | Review summary                      | Steam `IUserReviewsService/GetAppReviews`                                                                    | Score, tier, and counts. A third Metadata source.                                                                                                                                               |
-| game-cat state                      | SQLite                                                                                                       | Smart Collections, Rules, refresh history, source health, Account binding.                                                                                                                      |
+| steam-cat state                     | SQLite                                                                                                       | Smart Collections, Rules, refresh history, source health, Account binding.                                                                                                                      |
 | Configuration and secret            | `config.json` or environment                                                                                 | The Steam Web API key never enters SQLite, API responses, logs, or backups.                                                                                                                     |
 
 ### 1.5 Architecture
@@ -141,7 +141,7 @@ The following are explicitly out of scope for v1.
   `StorefrontSource`, `ReviewSource`, `SteamLocalReader`) so tests can replace them without changing
   the Refresh logic. The adapter boundaries are also the v2/v3 seams.
 - The production build has no runtime network dependency except the documented Steam, SteamSpy, and
-  Steam CDN endpoints. All game-cat state is local.
+  Steam CDN endpoints. All steam-cat state is local.
 
 ### 1.6 Build order
 
@@ -164,7 +164,7 @@ These were left open by earlier tickets. They are normative for v1.
 | Topic                     | Decision                                                                                                                                                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Library layout default    | Grid. The user can switch to table from the toolbar or table header controls.                                                                                                                                                                                                              |
-| Layout persistence        | The choice is stored in browser `localStorage` per view kind (`library`, `installed`, `steam`) under `game-cat.layout.v1.<viewKind>`. It is a client preference, not server state. The Smart Collection editor preview is always grid, and `/smart/*` has no layout switch.                |
+| Layout persistence        | The choice is stored in browser `localStorage` per view kind (`library`, `installed`, `steam`) under `steam-cat.layout.v1.<viewKind>`. It is a client preference, not server state. The Smart Collection editor preview is always grid, and `/smart/*` has no layout switch.               |
 | Selection scope           | Selection is per view kind (`library`, `installed`, `smart`, `steam`). Each view keeps its own set for the session; switching views never merges sets.                                                                                                                                     |
 | Large Library rendering   | Server-side pagination at 60 Games per page. The client does not virtualize or render the full Library. Page controls replace infinite scrolling.                                                                                                                                          |
 | Autosave                  | A new Smart Collection is created by an explicit Save. After that, name and Rule edits autosave 600 ms after the last change. One save is in flight at a time; newer edits coalesce into the next save. No undo in v1.                                                                     |
@@ -190,7 +190,7 @@ These were left open by earlier tickets. They are normative for v1.
 A **Game** is an entry in the user's Steam Library, identified by its Steam App ID. A Game exists
 whether or not it is installed.
 
-The **Library** is the set of Games game-cat knows about for the selected Account. `games` contains
+The **Library** is the set of Games steam-cat knows about for the selected Account. `games` contains
 one row for every App ID seen in any of:
 
 1. the `GetOwnedGames` response;
@@ -199,7 +199,7 @@ one row for every App ID seen in any of:
 4. a Steam Collection's static membership.
 
 The union is deliberate. A full ownership roster is the primary roster, but local files can reveal
-Games the API omits: delisted Games, family-shared installs, or an API outage. game-cat must not drop a
+Games the API omits: delisted Games, family-shared installs, or an API outage. steam-cat must not drop a
 Game because one source is missing.
 
 **Ownership** is one property of a Library Game, not the definition of the Library.
@@ -211,7 +211,7 @@ Game because one source is missing.
 | `unknown`          | No conclusive ownership refresh has completed yet and the only evidence is Steam Collection membership. After the first conclusive ownership refresh, a Collection-only row absent from the response becomes `local_only`.                                                        |
 
 If the Web API is unavailable, `local_only` and `unknown` Games remain browsable, and
-`GET /api/status` says why the roster may be incomplete. game-cat never claims a full Library when a
+`GET /api/status` says why the roster may be incomplete. steam-cat never claims a full Library when a
 conclusive ownership refresh has not completed.
 
 `source_mask` records evidence: `1` = `GetOwnedGames`, `2` = appmanifest, `4` = `localconfig`,
@@ -220,7 +220,7 @@ conclusive ownership refresh has not completed.
 ### 2.2 Account
 
 One Steam Account is bound to one data directory. The Account is the Steam account whose local Steam
-files and owned-Games roster game-cat reads.
+files and owned-Games roster steam-cat reads.
 
 - The selected Account comes from `config.steamId64`, the single local account, the unique
   `MostRecent` account, or the newest `Timestamp` with a visible warning and the picker, in that
@@ -284,7 +284,7 @@ Metadata is associated with the `metadata` Refresh scope. "Enrichment" is retire
 ### 2.4 Steam Collections
 
 A **Steam Collection** is a grouping persisted by Steam itself, cached in Steam's cloud-storage JSON.
-game-cat reads Steam Collections in v1 but never writes them.
+steam-cat reads Steam Collections in v1 but never writes them.
 
 - `id` is Steam's own key suffix: `favorite`, `hidden`, `uc-…`, `from-tag-…`, or `type-…`.
 - `kind` is derived from the ID: `favorite`, `hidden`, `uc-*` → `user`, `from-tag-*` → `tag`,
@@ -295,7 +295,7 @@ game-cat reads Steam Collections in v1 but never writes them.
   IDs, groups are ANDed, and non-empty `strSearchText` adds a name/App ID substring constraint. The
   persisted contract is `(filter matches ∪ added) \ removed`, where `added` holds manual pins and
   `removed` holds manual exclusions.
-- game-cat computes a dynamic Collection's **Best-Effort Membership** at read time:
+- steam-cat computes a dynamic Collection's **Best-Effort Membership** at read time:
   - Apply every supported criterion using Steam's group combinator. Ignore unsupported options; a
     group's remaining supported options still use that group's AND/OR combinator. Never skip a group
     merely because one of its options is unsupported.
@@ -321,7 +321,7 @@ game-cat reads Steam Collections in v1 but never writes them.
 
 ### 2.5 Smart Collections and Rules
 
-A **Smart Collection** is a named, persisted set of Rules owned by game-cat. Membership is computed by
+A **Smart Collection** is a named, persisted set of Rules owned by steam-cat. Membership is computed by
 evaluating the Rules against the current Library; it is never stored Game by Game.
 
 - `id` is an opaque UUIDv4 string generated by the server.
@@ -338,7 +338,7 @@ evaluating the Rules against the current Library; it is never stored Game by Gam
 
 ### 2.6 Refresh
 
-A **Refresh** is a run that reads Steam or external Metadata sources and updates game-cat's stored
+A **Refresh** is a run that reads Steam or external Metadata sources and updates steam-cat's stored
 data. A run has a scope and, for Metadata, a mode.
 
 | Scope       | Mode    | Behavior                                                                         |
@@ -491,8 +491,8 @@ erDiagram
 
 ### 3.1 Connection settings
 
-The process opens one SQLite database per game-cat data directory at
-`<data-dir>/game-cat.sqlite`. The path, file permissions, and backup location are defined in
+The process opens one SQLite database per steam-cat data directory at
+`<data-dir>/steam-cat.sqlite`. The path, file permissions, and backup location are defined in
 [§8.3](#83-data-directory-and-configuration). The schema assumes a single local file.
 
 At every connection:
@@ -536,7 +536,7 @@ The startup migration sequence is:
 5. Read `MAX(version)`. If it is greater than the app's highest bundled migration, refuse to start
    with `DB_SCHEMA_TOO_NEW` and name both versions. Do not modify the file.
 6. If migrations are pending, make a consistent pre-migration copy with
-   `VACUUM INTO 'game-cat.pre-v<target>-<epoch>.sqlite'` (or SQLite's backup API), then apply each
+   `VACUUM INTO 'steam-cat.pre-v<target>-<epoch>.sqlite'` (or SQLite's backup API), then apply each
    migration in its own `BEGIN IMMEDIATE` transaction, insert its `schema_migrations` row, and update
    `PRAGMA user_version`. A fresh database has nothing to back up; skip the copy.
 7. On any migration error, roll back that migration, leave the previous version intact, and refuse to
@@ -677,7 +677,7 @@ CREATE TABLE steam_collection_games (
     PRIMARY KEY (steam_collection_id, app_id)
 );
 
--- game-cat-owned Smart Collections.
+-- steam-cat-owned Smart Collections.
 CREATE TABLE smart_collections (
     id         TEXT PRIMARY KEY,
     name       TEXT NOT NULL,
@@ -850,7 +850,7 @@ the database is unbound and the first account-scoped Refresh claims it. `bound_a
   `v_games` exposes the raw local fields for diagnostics and future Fields; no v1 endpoint returns
   them.
 - `source_mask` is the evidence bit set from [§2.1](#21-game-library-and-ownership).
-- `first_seen_at` and `last_seen_at` are game-cat audit timestamps, not Steam timestamps.
+- `first_seen_at` and `last_seen_at` are steam-cat audit timestamps, not Steam timestamps.
 
 #### `steamspy_appdetails`
 
@@ -1095,7 +1095,7 @@ per-Game `metadata` object.
 votes descending, then name ascending; `GameDetail.tags` contains the full set. `metadata` exposes the
 per-Game source statuses so a client can find Games that need a targeted Refresh. `reviewScore`,
 `reviewTier`, and `reviewCount` are nullable. `hltb` is the v2 HLTB Time
-([v2 spec](game-cat-v2-hltb.md)) or `null` when the Game has none; a v1-only database returns
+([v2 spec](steam-cat-v2-hltb.md)) or `null` when the Game has none; a v1-only database returns
 `null` for every Game.
 
 #### `GameDetail`
@@ -1410,7 +1410,7 @@ errors (`RefreshRun.error` and `Status.ownership.error`) use the same shape but 
 - `library.lastScanStatus`: `never`, `ok`, `partial`, or `failed`. `never` maps to
   `steam_local.status = "unknown"` before the first scan; `failed` maps to `steam_local.status =
 "error"`; `partial` maps to `partial`.
-- `hltb` is the v2 HLTB coverage ([v2 spec](game-cat-v2-hltb.md)). A database with no HLTB rows
+- `hltb` is the v2 HLTB coverage ([v2 spec](steam-cat-v2-hltb.md)). A database with no HLTB rows
   reports zeros, a zero-row dataset, and `source.status = "unknown"`; a lookup run is `null`.
 - `metadata` count objects classify every Game; a Game with no row counts as `missing` for that
   source. `lastSuccessAt` is the latest successful completion across the three Metadata sources, or
@@ -1442,7 +1442,7 @@ upstream body and is not an `ErrorDetail`. The `/errors` view lists one row per 
 
 ```json
 {
-  "dataDir": "/home/<user>/.local/share/game-cat",
+  "dataDir": "/home/<user>/.local/share/steam-cat",
   "steamRoot": "/home/<user>/.local/share/Steam",
   "steamId64": "76561198000000000",
   "port": 4780,
@@ -1765,8 +1765,8 @@ returns `{ data: Config, meta: { restartRequired } }` with the same `Config` sha
 - `restartRequired` is `true` when `port` changes; the listening socket does not move until the next
   start. `logLevel` applies immediately. `openBrowser` applies to the next start. `steamRoot` and
   `steamId64` apply to the next discovery and run; an in-flight run keeps its snapshot.
-- Writing `steamApiKey` when `GAME_CAT_STEAM_API_KEY` is set returns `422 VALIDATION_ERROR` with
-  `fieldErrors.steamApiKey = "managed by GAME_CAT_STEAM_API_KEY"`; the file value would be
+- Writing `steamApiKey` when `STEAM_CAT_STEAM_API_KEY` is set returns `422 VALIDATION_ERROR` with
+  `fieldErrors.steamApiKey = "managed by STEAM_CAT_STEAM_API_KEY"`; the file value would be
   ineffective.
 - Changing `steamId64` when the database is bound to a different Account returns `409 ACCOUNT_BOUND`
   with `details.boundSteamId64`. The write is rejected; the UI explains that switching Accounts
@@ -2345,7 +2345,7 @@ matches are ascending `appId`.
 ### 6.1 Sources and request contract
 
 Metadata is fetched per Game from three sources. The endpoints, field inventories, and live findings
-are in the [Steam metadata research note](https://github.com/fran2889/game-cat/blob/research/metadata-sources/docs/research/metadata-sources.md).
+are in the [Steam metadata research note](https://github.com/fran2889/steam-cat/blob/research/metadata-sources/docs/research/metadata-sources.md).
 The review contract is in [§6.7](#67-steam-review-response-handling). This section states the
 normative behavior.
 
@@ -2367,9 +2367,9 @@ normative behavior.
   ownership runs in its own earlier phase and is not part of Metadata pacing.
 - One request per App per source is the contract. Do not batch canonical storefront Metadata or design
   a Tag bootstrap around SteamSpy's bulk `all` feed; the
-  [Steam metadata research note](https://github.com/fran2889/game-cat/blob/research/metadata-sources/docs/research/metadata-sources.md)
+  [Steam metadata research note](https://github.com/fran2889/steam-cat/blob/research/metadata-sources/docs/research/metadata-sources.md)
   documents why neither works.
-- Use a descriptive User-Agent such as `game-cat/<version> (local Steam library app)`. Do not
+- Use a descriptive User-Agent such as `steam-cat/<version> (local Steam library app)`. Do not
   impersonate a browser.
 - No new credentials exist for Metadata. The Steam Web API key is only for `GetOwnedGames`.
 
@@ -2594,7 +2594,7 @@ guard and the run record.
 4. Derive `installed`: `(StateFlags & 4) == 4`, the install directory exists under
    `<library>/steamapps/common/<installdir>`, and `InstalledDepots` is non-empty. Do not test exact
    equality or treat a mid-update manifest as installed; the
-   [local-library note](https://github.com/fran2889/game-cat/blob/research/steam-local-library/docs/research/steam-local-library.md)
+   [local-library note](https://github.com/fran2889/steam-cat/blob/research/steam-local-library/docs/research/steam-local-library.md)
    defines the bitmask cases. If a manifest exists but the test fails, set `installed = 0` and re-read
    on the next scan.
    When every library was read completely and no library has a manifest for a Game, set `installed = 0`
@@ -2726,14 +2726,14 @@ The onboarding flow is:
    multiple Accounts exist. Never display `AccountName`. The choice persists through
    `PATCH /api/config` with `steamId64`.
 3. **Steam Web API key.** Required. The field is write-only. A link opens
-   `https://steamcommunity.com/dev/apikey`. If the key is managed by `GAME_CAT_STEAM_API_KEY`, the
+   `https://steamcommunity.com/dev/apikey`. If the key is managed by `STEAM_CAT_STEAM_API_KEY`, the
    field is disabled with an explanation. Saving does not verify the key upstream; the first Fetch
    does.
 4. **Scan.** The primary action saves the key with `PATCH /api/config` and then sends
    `POST /api/refresh` with `{ "scope": "all", "mode": "fetch" }`. The client starts the run
    explicitly; the config write does not start it as a side effect.
 
-The onboarding footer states that game-cat reads local Steam files and never writes to Steam. Closing
+The onboarding footer states that steam-cat reads local Steam files and never writes to Steam. Closing
 the browser before saving the key returns to onboarding on the next start. Closing it after starting
 the first Fetch is safe; the run continues server-side and the Library shows progress on return.
 
@@ -2751,7 +2751,7 @@ that the Steam profile may be private; do not claim the Library is complete.
 #### Layout and pagination
 
 - Grid is the default. The toolbar switch toggles grid and table. The choice is persisted in
-  `localStorage` per view kind under `game-cat.layout.v1.<viewKind>`, where `viewKind` is `library`,
+  `localStorage` per view kind under `steam-cat.layout.v1.<viewKind>`, where `viewKind` is `library`,
   `installed`, or `steam`. The Smart Collection editor preview is always grid, and `/smart/*` has no
   layout switch, so creating a collection from a table Library never changes the preview.
 - The client requests `GET /api/games` (or the equivalent Smart Collection/preview endpoint) with
@@ -3032,7 +3032,7 @@ fetch timestamps, and counts.
 | Fetch partial               | Banner with the run error or `Fetch finished with some work incomplete.`                                   | View refresh errors, Retry              |
 | Fetch failed                | Banner with the run error                                                                                  | View refresh errors, Retry              |
 | Save failed                 | `Save failed` in the rail header; edits retained                                                           | Retry, Keep editing                     |
-| Server disconnected         | `Cannot reach game-cat. Is the server still running?` with the last known data where possible              | Retry connection                        |
+| Server disconnected         | `Cannot reach steam-cat. Is the server still running?` with the last known data where possible             | Retry connection                        |
 | Unknown route or Game       | `Not found` with a link back to the Library                                                                | Back to Library                         |
 | Metadata missing            | Game detail shows `No tags yet`, `Not available on the store`, or `Reviews unavailable`                    | Fetch, Refresh selected                 |
 
@@ -3052,7 +3052,7 @@ fetch timestamps, and counts.
 
 ### 7.10 Visual reference
 
-The [prototype](https://github.com/fran2889/game-cat/blob/prototype/v1-ui/docs/prototype/v1-ui.html)
+The [prototype](https://github.com/fran2889/steam-cat/blob/prototype/v1-ui/docs/prototype/v1-ui.html)
 is the functional and visual reference for layout, flows, and states: a persistent sidebar, a top bar,
 cover grid, table, editor aside, and detail dialog. When Mantine lands, component-level appearance —
 surfaces, colour tokens, spacing, and branding — follows Mantine and is not contractual. Visual
@@ -3062,33 +3062,33 @@ identity beyond a functional interface is not a v1 acceptance criterion.
 
 ### 8.1 Decisions
 
-The decisions below were settled on [#7](https://github.com/fran2889/game-cat/issues/7).
+The decisions below were settled on [#7](https://github.com/fran2889/steam-cat/issues/7).
 
 | Topic             | Decision                                                                                                                                                                                                                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Install           | `npm install -g github:fran2889/game-cat#<tag-or-commit>`, then `game-cat`. A source checkout is the contributor path. No npm registry publish, installers, or Docker in v1.                                                                                                                                        |
+| Install           | `npm install -g github:fran2889/steam-cat#<tag-or-commit>`, then `steam-cat`. A source checkout is the contributor path. No npm registry publish, installers, or Docker in v1.                                                                                                                                      |
 | Runtime           | Node `24.x` and npm with the committed lockfile. v1 declares `.nvmrc` 24; app CI tests Node 24.x. The CLI refuses to start on an older Node.                                                                                                                                                                        |
-| Data directory    | OS-standard per-user directory, overridable with `--data-dir` or `GAME_CAT_DATA_DIR`. The database is fixed at `<data-dir>/game-cat.sqlite`; there is no separate `--db` path.                                                                                                                                      |
+| Data directory    | OS-standard per-user directory, overridable with `--data-dir` or `STEAM_CAT_DATA_DIR`. The database is fixed at `<data-dir>/steam-cat.sqlite`; there is no separate `--db` path.                                                                                                                                    |
 | Configuration     | `<data-dir>/config.json`, JSON, mode 0600 on POSIX, validated at startup. Precedence is CLI, then environment, then config file, then defaults.                                                                                                                                                                     |
-| Steam Web API key | Stored in `config.json` or supplied by `GAME_CAT_STEAM_API_KEY`. It never enters SQLite, API responses, or logs. The browser onboarding writes it.                                                                                                                                                                  |
+| Steam Web API key | Stored in `config.json` or supplied by `STEAM_CAT_STEAM_API_KEY`. It never enters SQLite, API responses, or logs. The browser onboarding writes it.                                                                                                                                                                 |
 | Bind and port     | `127.0.0.1:4780` by default. Loopback only; no LAN mode and no authentication. A busy port exits non-zero; it never falls back to another port. `--port 0` is supported for the v4 wrapper.                                                                                                                         |
 | Single instance   | An exclusive lock per data directory. A second process exits `ALREADY_RUNNING` and never touches the database.                                                                                                                                                                                                      |
 | First run         | The server starts first, then the browser shows onboarding. Steam root and Account are discovered; the user picks an Account if ambiguous. The API key is required before the first Fetch.                                                                                                                          |
 | Run scopes        | `library`, `ownership`, `metadata`, `all`. `all` is library, then ownership, then metadata.                                                                                                                                                                                                                         |
 | Run modes         | `metadata` runs in **Fetch** or **Full Refresh** mode. `all` runs only Fetch. Fetch selects only sources with no usable current data (never attempted, `error`, or `stale`); it skips `ok`, `unavailable`, and settled misses. Full Refresh re-requests all three sources for an explicit `appIds` selection.       |
 | Triggers          | An automatic `all` + Fetch on startup, and the same run from the primary UI action. Full Refresh is only available for selected Games. No scheduler, periodic job, or automatic Full Refresh.                                                                                                                       |
-| Logging           | Pino. Human-readable on a TTY, JSON otherwise, plus a rotating `<data-dir>/logs/game-cat.log` (10 MB, 3 files). The key and `AccountName` are always redacted.                                                                                                                                                      |
+| Logging           | Pino. Human-readable on a TTY, JSON otherwise, plus a rotating `<data-dir>/logs/steam-cat.log` (10 MB, 3 files). The key and `AccountName` are always redacted.                                                                                                                                                     |
 | Lifecycle         | Foreground process. Closing the terminal stops it. SIGINT, SIGTERM, and SIGHUP trigger a graceful shutdown; no daemon, service, or auto-start in v1.                                                                                                                                                                |
 | v4 wrapper        | The server is startable as a library, with option and environment overrides, `port: 0`, a readiness signal, a graceful stop, an injectable log sink, and a replaceable secret store. The wrapper may change packaging, windowing, keychain storage, and update delivery, not this contract's data or run semantics. |
 
 ### 8.2 Install and start
 
 ```sh
-npm install -g github:fran2889/game-cat#v0.1.0
-game-cat
+npm install -g github:fran2889/steam-cat#v0.1.0
+steam-cat
 ```
 
-- The git install runs the package's `prepare` build (server and frontend) and installs the `game-cat`
+- The git install runs the package's `prepare` build (server and frontend) and installs the `steam-cat`
   binary. It requires Git, Node 24.x, and npm.
 - Product phases (`v1`, `v2`, `v3`, `v4`) are milestone names, not SemVer majors. The v1 phase ships
   as package version `0.1.0`. Backwards-compatible feature milestones bump the minor version, fixes
@@ -3099,7 +3099,7 @@ game-cat
   the data contract.
 - The first start creates the data directory, applies migrations, prints the URL, opens the browser,
   and shows onboarding or starts the automatic Fetch.
-- `game-cat --help` lists the flags; `game-cat --version` prints the app version and bundled database
+- `steam-cat --help` lists the flags; `steam-cat --version` prints the app version and bundled database
   schema version.
 - v1 ships a publish-ready package (a `bin` entry, a `files` whitelist, and a `prepare` build), but
   publishing to the npm registry is not part of v1. A future publish changes only the install command.
@@ -3108,26 +3108,26 @@ game-cat
 Contributor path:
 
 ```sh
-git clone https://github.com/fran2889/game-cat.git
-cd game-cat
+git clone https://github.com/fran2889/steam-cat.git
+cd steam-cat
 npm ci
 npm run dev
 ```
 
 `npm run dev` runs the API and Vite together. Vite listens on 5173 and proxies `/api` to the API on 4780. The browser UI is `http://127.0.0.1:5173/`; the API URL is not opened directly in dev.
 `npm run build && npm start` runs the production-shaped single process. Contributors should use a
-separate data directory, for example `GAME_CAT_DATA_DIR="$PWD/.data" npm run dev`.
+separate data directory, for example `STEAM_CAT_DATA_DIR="$PWD/.data" npm run dev`.
 
 Runtime prerequisites:
 
-| Requirement   | Value                                                                                                                               |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Node          | 24.x (v1 declares `engines.node: "24.x"`). The CLI checks `process.versions.node` and exits `NODE_VERSION` below major 24.          |
-| npm           | The npm shipped with Node 24, using the committed `package-lock.json`. No pnpm or yarn.                                             |
-| Git           | Required for the supported GitHub install. Not required after installation.                                                         |
-| Steam API key | A Steam Web API key, required before the first Fetch. Stored in `config.json` or `GAME_CAT_STEAM_API_KEY`; never in SQLite or logs. |
-| Disk          | A writable local data directory. Network shares are unsupported because SQLite WAL needs shared-memory semantics.                   |
-| Network       | Required for the first Fetch and for Full Refresh. Cached data remains browsable offline.                                           |
+| Requirement   | Value                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Node          | 24.x (v1 declares `engines.node: "24.x"`). The CLI checks `process.versions.node` and exits `NODE_VERSION` below major 24.           |
+| npm           | The npm shipped with Node 24, using the committed `package-lock.json`. No pnpm or yarn.                                              |
+| Git           | Required for the supported GitHub install. Not required after installation.                                                          |
+| Steam API key | A Steam Web API key, required before the first Fetch. Stored in `config.json` or `STEAM_CAT_STEAM_API_KEY`; never in SQLite or logs. |
+| Disk          | A writable local data directory. Network shares are unsupported because SQLite WAL needs shared-memory semantics.                    |
+| Network       | Required for the first Fetch and for Full Refresh. Cached data remains browsable offline.                                            |
 
 The app CI runs Node 24.x. Native modules in the app must publish prebuilt binaries for
 supported platforms; otherwise the install needs a C/C++ toolchain.
@@ -3136,13 +3136,13 @@ supported platforms; otherwise the install needs a C/C++ toolchain.
 
 #### Location
 
-| Platform | Default                                                            |
-| -------- | ------------------------------------------------------------------ |
-| Linux    | `$XDG_DATA_HOME/game-cat`, or `~/.local/share/game-cat` when unset |
-| macOS    | `~/Library/Application Support/game-cat`                           |
-| Windows  | `%LOCALAPPDATA%\game-cat`                                          |
+| Platform | Default                                                              |
+| -------- | -------------------------------------------------------------------- |
+| Linux    | `$XDG_DATA_HOME/steam-cat`, or `~/.local/share/steam-cat` when unset |
+| macOS    | `~/Library/Application Support/steam-cat`                            |
+| Windows  | `%LOCALAPPDATA%\steam-cat`                                           |
 
-- `--data-dir <path>` overrides the default for one process; `GAME_CAT_DATA_DIR` overrides it for an
+- `--data-dir <path>` overrides the default for one process; `STEAM_CAT_DATA_DIR` overrides it for an
   environment. The CLI wins over the environment.
 - The path is resolved to an absolute path. `~` is expanded. A relative path is resolved against the
   current working directory and logged in absolute form at startup.
@@ -3159,21 +3159,21 @@ supported platforms; otherwise the install needs a C/C++ toolchain.
 ```text
 <data-dir>/
   config.json
-  game-cat.sqlite
-  game-cat.sqlite-wal
-  game-cat.sqlite-shm
-  game-cat.lock
+  steam-cat.sqlite
+  steam-cat.sqlite-wal
+  steam-cat.sqlite-shm
+  steam-cat.lock
   backups/
-    game-cat.pre-v2-<epoch>.sqlite
+    steam-cat.pre-v2-<epoch>.sqlite
   logs/
-    game-cat.log
-    game-cat.log.1
-    game-cat.log.2
+    steam-cat.log
+    steam-cat.log.1
+    steam-cat.log.2
 ```
 
-`game-cat.sqlite` is the only database. `-wal` and `-shm` are SQLite's files; do not delete them while
+`steam-cat.sqlite` is the only database. `-wal` and `-shm` are SQLite's files; do not delete them while
 the process runs. `backups/` holds pre-migration copies; the migration runner keeps the last three.
-`logs/` holds the rotating log. `game-cat.lock` is the single-instance lock; its content is
+`logs/` holds the rotating log. `steam-cat.lock` is the single-instance lock; its content is
 diagnostic and the OS lock is authoritative. The config file is the only place a secret may be stored.
 
 #### Permissions
@@ -3225,15 +3225,15 @@ are uniform.
 
 #### Precedence
 
-| Setting      | CLI           | Environment              | Config file   | Default                                            |
-| ------------ | ------------- | ------------------------ | ------------- | -------------------------------------------------- |
-| Data dir     | `--data-dir`  | `GAME_CAT_DATA_DIR`      | —             | OS-standard path                                   |
-| Steam key    | —             | `GAME_CAT_STEAM_API_KEY` | `steamApiKey` | unset                                              |
-| Steam root   | —             | `GAME_CAT_STEAM_ROOT`    | `steamRoot`   | auto-discovery                                     |
-| Account      | —             | `GAME_CAT_STEAM_ID64`    | `steamId64`   | auto ([§8.6](#86-first-run-and-account-selection)) |
-| Port         | `--port`      | `GAME_CAT_PORT`          | `port`        | `4780`                                             |
-| Open browser | `--no-open`   | `GAME_CAT_OPEN_BROWSER`  | `openBrowser` | `true`                                             |
-| Log level    | `--log-level` | `GAME_CAT_LOG_LEVEL`     | `logLevel`    | `info`                                             |
+| Setting      | CLI           | Environment               | Config file   | Default                                            |
+| ------------ | ------------- | ------------------------- | ------------- | -------------------------------------------------- |
+| Data dir     | `--data-dir`  | `STEAM_CAT_DATA_DIR`      | —             | OS-standard path                                   |
+| Steam key    | —             | `STEAM_CAT_STEAM_API_KEY` | `steamApiKey` | unset                                              |
+| Steam root   | —             | `STEAM_CAT_STEAM_ROOT`    | `steamRoot`   | auto-discovery                                     |
+| Account      | —             | `STEAM_CAT_STEAM_ID64`    | `steamId64`   | auto ([§8.6](#86-first-run-and-account-selection)) |
+| Port         | `--port`      | `STEAM_CAT_PORT`          | `port`        | `4780`                                             |
+| Open browser | `--no-open`   | `STEAM_CAT_OPEN_BROWSER`  | `openBrowser` | `true`                                             |
+| Log level    | `--log-level` | `STEAM_CAT_LOG_LEVEL`     | `logLevel`    | `info`                                             |
 
 - Boolean environment values accept `1`, `true`, `0`, and `false`, case-insensitively. Anything else
   is `CONFIG_INVALID`.
@@ -3244,7 +3244,7 @@ are uniform.
 
 #### Secrets
 
-- The Steam Web API key lives only in `config.json` (POSIX 0600) or `GAME_CAT_STEAM_API_KEY`. It is
+- The Steam Web API key lives only in `config.json` (POSIX 0600) or `STEAM_CAT_STEAM_API_KEY`. It is
   never written to SQLite, `refresh_runs`, logs, API responses, error details, stack traces, or backup
   files.
 - Upstream URLs containing `key=` are redacted in logs. The access log omits query strings by default
@@ -3259,7 +3259,7 @@ are uniform.
 
 - The server binds `127.0.0.1` only. It never binds `0.0.0.0`, `::`, or a LAN interface in v1. There is
   no LAN or mobile-access mode, and there is no authentication.
-- The default port is 4780. `--port`, `GAME_CAT_PORT`, and `config.port` override it. The value must be
+- The default port is 4780. `--port`, `STEAM_CAT_PORT`, and `config.port` override it. The value must be
   an integer in `0..65535`.
 - `--port 0` asks the OS for a free port. The resolved URL is printed, returned by the programmatic
   start API, and exposed as `listeningUrl` in `GET /api/config`.
@@ -3272,7 +3272,7 @@ are uniform.
 - No TLS. Loopback is the trust boundary. Do not enable a proxy `trust proxy` setting or honor
   `X-Forwarded-*` headers.
 - Single instance: before opening the database, the process takes an exclusive OS lock on
-  `<data-dir>/game-cat.lock`. The lock file contains the PID and start time for diagnostics. The OS
+  `<data-dir>/steam-cat.lock`. The lock file contains the PID and start time for diagnostics. The OS
   lock, not the file content, decides ownership; a crash releases it automatically. If the lock is
   held, the process exits `ALREADY_RUNNING` with the owning PID and the data directory. It does not
   open the database, migrate, or delete the lock. If the file exists but no lock is held, it is stale;
@@ -3447,11 +3447,11 @@ This section defines the run record, triggers, and recovery.
 
 ### 8.8 Logging
 
-- The logger is pino. The default level is `info`; `--log-level`, `GAME_CAT_LOG_LEVEL`, and `logLevel`
+- The logger is pino. The default level is `info`; `--log-level`, `STEAM_CAT_LOG_LEVEL`, and `logLevel`
   override it. `debug` adds per-Game upstream calls; `trace` is for local development.
-- Every start writes to stderr and to `<data-dir>/logs/game-cat.log`. On a TTY, stderr is
+- Every start writes to stderr and to `<data-dir>/logs/steam-cat.log`. On a TTY, stderr is
   human-readable; otherwise it is JSON lines. The file is always JSON lines.
-- The file rotates at 10 MB, keeping `game-cat.log`, `.1`, and `.2` (three files total). Rotation is
+- The file rotates at 10 MB, keeping `steam-cat.log`, `.1`, and `.2` (three files total). Rotation is
   in-process; no external logrotate is required. If the file cannot be opened, the app logs to stderr
   and continues.
 - The startup line includes the app version, bundled schema version, Node version, data directory,
@@ -3469,7 +3469,7 @@ This section defines the run record, triggers, and recovery.
 
 ### 8.9 Process lifecycle
 
-- `game-cat` runs in the foreground. It does not daemonize, fork into the background, or install a
+- `steam-cat` runs in the foreground. It does not daemonize, fork into the background, or install a
   service. Closing the terminal stops the server; the browser tab then shows a disconnected state.
 - On POSIX, SIGINT, SIGTERM, and SIGHUP begin a graceful shutdown; on Windows, Ctrl+C and the
   console-close event do the same. The sequence is:
@@ -3747,7 +3747,7 @@ issues, PRs, and test names.
       missing ownership key, empty Library, and running Refresh.
 - [ ] `AC-A17` `GET /api/config` returns the documented shape and never the key; `PATCH /api/config`
       returns `{ data: Config, meta: { restartRequired } }` and applies the documented timing.
-- [ ] `AC-A18` Writing a key while `GAME_CAT_STEAM_API_KEY` is set returns `422` with
+- [ ] `AC-A18` Writing a key while `STEAM_CAT_STEAM_API_KEY` is set returns `422` with
       `fieldErrors.steamApiKey` and does not write the file.
 - [ ] `AC-A19` Changing `steamId64` after binding returns `409 ACCOUNT_BOUND` with
       `details.boundSteamId64` and writes nothing.
@@ -3776,11 +3776,11 @@ issues, PRs, and test names.
 
 - [ ] `AC-C1` Starting on Node 22 exits non-zero with `NODE_VERSION` before reading config or opening
       the database.
-- [ ] `AC-C2` The first start creates `config.json`, `game-cat.sqlite`, `game-cat.lock`, `backups/`,
+- [ ] `AC-C2` The first start creates `config.json`, `steam-cat.sqlite`, `steam-cat.lock`, `backups/`,
       and `logs/` with the documented layout.
 - [ ] `AC-C3` On POSIX, the data directory is 0700 and `config.json`, the database, WAL, SHM, backups,
       and logs are 0600; an insecure file key that cannot be tightened exits `CONFIG_PERMISSIONS`.
-- [ ] `AC-C4` `--data-dir` and `GAME_CAT_DATA_DIR` override the default; no file is created in the
+- [ ] `AC-C4` `--data-dir` and `STEAM_CAT_DATA_DIR` override the default; no file is created in the
       default directory.
 - [ ] `AC-C5` A data directory inside the Steam root exits `DATA_DIR_IN_STEAM` before the data
       directory is created.
@@ -4028,7 +4028,7 @@ Run on a real Linux install first, then record macOS and Windows results. The re
 release candidate, including the items that could only be verified with synthetic fixtures and the ones
 that remain **not verified**, are in [docs/release/v1-checklist.md](../release/v1-checklist.md).
 
-- [ ] Install from a pinned Git tag on Node 24 and launch with `game-cat`.
+- [ ] Install from a pinned Git tag on Node 24 and launch with `steam-cat`.
 - [ ] Verify the data directory, permissions, lock, logs, backups, and config file.
 - [ ] Discover a real Steam root with a second library folder; scan manifests, playtime, and
       Collections.
@@ -4084,7 +4084,7 @@ No item below blocks implementation. Each has a mitigation or a release gate.
 | Port 4780 collision                       | A busy port is an explicit error, not an automatic fallback.                                                                                                                            | Print the override and exit `PORT_IN_USE`. Users choose another port; the v4 wrapper uses `port: 0`.                                                                                                                                                               |
 | Browser auto-open failure                 | Headless and remote sessions cannot open a browser.                                                                                                                                     | Always print the URL; a failed open is non-fatal and logged.                                                                                                                                                                                                       |
 | Cover Art availability                    | Cover URLs are derived from the Steam CDN and can fail offline.                                                                                                                         | Use a tinted initials fallback. Never bundle or redistribute Cover Art.                                                                                                                                                                                            |
-| Dynamic Steam Collections                 | `filterSpec` option IDs drift and some criteria have no data in game-cat.                                                                                                               | Evaluate Best-Effort Membership at read time, ignore unsupported options, disclose unapplied criteria, and never present the result as exact. Add a new source only if a real Collection requires it.                                                              |
+| Dynamic Steam Collections                 | `filterSpec` option IDs drift and some criteria have no data in steam-cat.                                                                                                              | Evaluate Best-Effort Membership at read time, ignore unsupported options, disclose unapplied criteria, and never present the result as exact. Add a new source only if a real Collection requires it.                                                              |
 | Family Sharing                            | Manifests from another Account can appear as local evidence; v1 has one roster and does not resolve Family Sharing.                                                                     | Document that `LastOwner` is not filtered and that one Account is bound per data directory. Revisit in #1.                                                                                                                                                         |
 | Non-game Library entries                  | DLC, demos, tools, and soundtracks are shown by default and can add noise.                                                                                                              | `storefrontType` is a Rule Field and the table/detail show the type. Revisit a default type filter only with data.                                                                                                                                                 |
 | First-run key requirement                 | A user without a key cannot browse the local Library until onboarding.                                                                                                                  | Accepted v1 decision. The onboarding explains why and links to the key page; the local scan starts immediately after the key save.                                                                                                                                 |

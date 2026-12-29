@@ -1,7 +1,7 @@
 # HLTB snapshot provenance and licence
 
 `resources/hltb-dataset.tsv` is a transformed snapshot of How Long To Beat estimates. It is bundled
-with game-cat so the app can fill HLTB Time without contacting the site.
+with steam-cat so the app can fill HLTB Time without contacting the site.
 
 ## Source
 
@@ -16,7 +16,7 @@ with game-cat so the app can fill HLTB Time without contacting the site.
 | Version        | `2026-03-27-v2` (date + transform version)                                                                                                                |
 
 The upstream community snapshot is the dataset used by the
-[#9 research note](https://github.com/fran2889/game-cat/issues/9) (166,754 rows, `source_url` and
+[#9 research note](https://github.com/fran2889/steam-cat/issues/9) (166,754 rows, `source_url` and
 `crawled_at` columns). The Kaggle dataset is published under the MIT licence by its uploader.
 
 ## Transform
@@ -41,7 +41,7 @@ later estimate rather than reordering it. Rows with no usable estimate or no tit
 ## Licence position
 
 - The Kaggle source dataset is published under the MIT licence by B4n4n4 P0wer.
-- The game-cat code is GPL-3.0-only. The MIT licence covers the data snapshot, not the application
+- The steam-cat code is GPL-3.0-only. The MIT licence covers the data snapshot, not the application
   code, which stays GPL-3.0-only.
 - The transform keeps only factual estimates, title keys, years, IDs, and kinds; do not add raw HLTB
   names or descriptions.
@@ -63,4 +63,4 @@ when the meta version changes.
 
 Every surface that shows an HLTB Time names How Long To Beat and links
 `https://howlongtobeat.com/game/<id>` when an ID is known. The link is a normal user navigation;
-game-cat does not proxy HLTB.
+steam-cat does not proxy HLTB.

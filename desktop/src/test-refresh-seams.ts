@@ -7,8 +7,8 @@ import type { SteamOwnershipSource } from "../../src/server/steam/ownership.ts";
  * Production leaves both environment variables unset and uses the real
  * Metadata and ownership adapters.
  */
-export const HANG_METADATA_ENV = "GAME_CAT_DESKTOP_TEST_HANG_METADATA";
-export const OFFLINE_REFRESH_ENV = "GAME_CAT_DESKTOP_TEST_OFFLINE_REFRESH";
+export const HANG_METADATA_ENV = "STEAM_CAT_DESKTOP_TEST_HANG_METADATA";
+export const OFFLINE_REFRESH_ENV = "STEAM_CAT_DESKTOP_TEST_OFFLINE_REFRESH";
 
 /**
  * Deterministic offline Metadata source: one Game completes with a settled

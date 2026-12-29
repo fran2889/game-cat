@@ -48,7 +48,7 @@ export class SteamFixture {
   readonly libraries: string[] = [];
 
   constructor() {
-    this.base = mkdtempSync(join(tmpdir(), "game-cat-steam-"));
+    this.base = mkdtempSync(join(tmpdir(), "steam-cat-steam-"));
     this.root = join(this.base, "Steam");
     mkdirSync(join(this.root, "steamapps"), { recursive: true });
     mkdirSync(join(this.root, "config"), { recursive: true });

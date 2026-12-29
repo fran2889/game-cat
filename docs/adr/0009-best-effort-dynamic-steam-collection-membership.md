@@ -3,7 +3,7 @@
 ## Status
 
 Accepted (2026-12-14). Changes the v1 contract in
-[spec §2.4](../specs/game-cat-v1.md#24-steam-collections).
+[spec §2.4](../specs/steam-cat-v1.md#24-steam-collections).
 
 ## Context
 
@@ -13,9 +13,9 @@ because evaluating it exactly was a v1 non-goal. Users expect clicking a dynamic
 its Games like a static Collection.
 
 The research note on `research/steam-filterspec` shows that `filterSpec` is a flat set of fixed
-criterion groups with per-group AND/OR over Steam option IDs. It cannot be treated as an exact game-cat
+criterion groups with per-group AND/OR over Steam option IDs. It cannot be treated as an exact steam-cat
 Rule expression, option IDs drift across Steam client releases, and some criteria depend on data
-game-cat does not hold (friends' libraries, partner subscriptions, Deck compatibility).
+steam-cat does not hold (friends' libraries, partner subscriptions, Deck compatibility).
 Adding new upstream sources for every gap would expand the integration surface and rate budget for a
 read-only view. Keeping the Collection opaque avoids wrong membership but fails the user's expectation
 of browsing its items.
@@ -23,7 +23,7 @@ of browsing its items.
 ## Decision
 
 Adopt **Best-Effort Membership** as defined in [GLOSSARY.md](../../GLOSSARY.md) and implement the
-normative contract in [spec §2.4](../specs/game-cat-v1.md#24-steam-collections). Dynamic membership
+normative contract in [spec §2.4](../specs/steam-cat-v1.md#24-steam-collections). Dynamic membership
 is computed at read time by one shared evaluator over the existing Library projection and raw
 payloads, with static option-ID maps only where stored data already supports the criterion. Criteria
 that cannot be evaluated remain visible as unapplied gaps, and no new upstream source is added merely

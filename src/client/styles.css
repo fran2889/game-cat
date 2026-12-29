@@ -1,5 +1,5 @@
 /*
- * game-cat shell layout.
+ * steam-cat shell layout.
  *
  * Mantine owns component appearance: surfaces, colour, spacing, typography,
  * radius, and focus rings all come from its theme variables. This file keeps
@@ -18,7 +18,7 @@
  *
  * Theme variables live in `theme.generated.css`, derived from `theme.ts` at
  * build time. Nothing here restates the theme. The prototype's stronger
- * border is available as `--game-cat-border-strong`.
+ * border is available as `--steam-cat-border-strong`.
  */
 
 /* The jump target and the skip link are bespoke because Mantine has no
@@ -226,7 +226,7 @@ main {
 
 /* The prototype lifts the card 1px and strengthens the border on hover. */
 .game-card:hover {
-  border-color: var(--game-cat-border-strong);
+  border-color: var(--steam-cat-border-strong);
   transform: translateY(-1px);
 }
 
@@ -235,11 +235,11 @@ main {
  * once. The 32px right inset replaces the prototype's 9px so the select
  * checkbox never covers text. */
 .card-body {
-  --game-cat-card-body-min-height: 74px;
+  --steam-cat-card-body-min-height: 74px;
 
   padding: 8px 32px 9px 9px;
   /* The loaded card's body height; the skeleton reserves the same slot. */
-  min-height: var(--game-cat-card-body-min-height);
+  min-height: var(--steam-cat-card-body-min-height);
 }
 
 .card-body > h3 {

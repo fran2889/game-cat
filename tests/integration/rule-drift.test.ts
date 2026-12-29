@@ -41,7 +41,7 @@ let db: AppDatabase;
 let app: ReturnType<typeof createHttpApp>;
 
 beforeAll(() => {
-  dataDir = mkdtempSync(join(tmpdir(), "game-cat-rule-drift-"));
+  dataDir = mkdtempSync(join(tmpdir(), "steam-cat-rule-drift-"));
   db = openAppDatabase({ dataDir, steamWebApiConfigured: false });
   app = createHttpApp({
     port: PORT,

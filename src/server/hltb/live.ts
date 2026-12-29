@@ -157,7 +157,7 @@ export class HltbLiveSource {
       options.sleep ??
       ((milliseconds) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
     this.nowMs = options.nowMs ?? (() => Date.now());
-    this.userAgent = options.userAgent ?? `game-cat/${APP_VERSION} (local Steam library app)`;
+    this.userAgent = options.userAgent ?? `steam-cat/${APP_VERSION} (local Steam library app)`;
   }
 
   private async pace(): Promise<void> {

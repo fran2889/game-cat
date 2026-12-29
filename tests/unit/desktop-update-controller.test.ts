@@ -367,10 +367,10 @@ describe("desktop update controller", () => {
   });
 
   it("builds a generic feed GET request descriptor with no user data, headers, or body", () => {
-    const request = createGenericUpdateRequest("https://updates.example.test/game-cat");
+    const request = createGenericUpdateRequest("https://updates.example.test/steam-cat");
     expect(request).toEqual({
       method: "GET",
-      url: "https://updates.example.test/game-cat",
+      url: "https://updates.example.test/steam-cat",
       headers: { accept: "*/*" },
       body: null,
     });

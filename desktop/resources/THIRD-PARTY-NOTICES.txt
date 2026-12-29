@@ -1,6 +1,6 @@
-game-cat desktop - third-party notices
+steam-cat desktop - third-party notices
 
-game-cat is licensed under GPL-3.0-only (see LICENSE and GPL-NOTICE.txt).
+steam-cat is licensed under GPL-3.0-only (see LICENSE and GPL-NOTICE.txt).
 This build bundles the following third-party software and data:
 
 Electron 45.7.0
@@ -11,7 +11,7 @@ Electron 45.7.0
 
 electron-updater @ELECTRON_UPDATER_VERSION@ (bundled into the desktop main process)
   License: MIT. Used only for generic update-feed checks and artifact download;
-  game-cat verifies signed update manifests before downloading and asks before
+  steam-cat verifies signed update manifests before downloading and asks before
   installing.
 
 Bundled electron-updater runtime dependencies (transitive packages compiled into

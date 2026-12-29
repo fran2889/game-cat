@@ -8,7 +8,7 @@ import { loadMigrations, type Migration } from "./migrations.ts";
 import { firstSync, queryFor } from "./query.ts";
 
 export interface OpenDatabaseOptions {
-  /** The data directory; the database lives at `<data-dir>/game-cat.sqlite`. */
+  /** The data directory; the database lives at `<data-dir>/steam-cat.sqlite`. */
   dataDir: string;
   /** A key and a SteamID64 are both required for ownership requests. */
   steamWebApiConfigured: boolean;
@@ -38,7 +38,7 @@ export interface AppDatabase {
 export type OpenDatabase = (options: OpenDatabaseOptions) => AppDatabase;
 
 export function databasePath(dataDir: string): string {
-  return join(dataDir, "game-cat.sqlite");
+  return join(dataDir, "steam-cat.sqlite");
 }
 
 export function backupsPath(dataDir: string): string {
@@ -46,7 +46,7 @@ export function backupsPath(dataDir: string): string {
 }
 
 /**
- * Open `<data-dir>/game-cat.sqlite`, run the bundled migrations, seed the five
+ * Open `<data-dir>/steam-cat.sqlite`, run the bundled migrations, seed the five
  * source rows, and enforce the Account guard from §3.2. Every failure closes
  * the connection and throws a `StartupError`.
  */
