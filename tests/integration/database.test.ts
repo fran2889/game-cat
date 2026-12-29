@@ -31,7 +31,7 @@ afterEach(async () => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-bootstrap-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-bootstrap-"));
   dirs.push(dir);
   return dir;
 }
@@ -124,7 +124,7 @@ describe("database startup integration", () => {
     const server = await createServer(serverOptions(dataDir));
     servers.push(server);
 
-    expect(existsSync(join(dataDir, "game-cat.sqlite"))).toBe(true);
+    expect(existsSync(join(dataDir, "steam-cat.sqlite"))).toBe(true);
     const response = await fetch(`${server.url}api/status`);
     expect(response.status).toBe(200);
     const body = (await response.json()) as { data: { app: { dbSchemaVersion: number } } };
@@ -134,7 +134,7 @@ describe("database startup integration", () => {
   it("AC-C12 DB_UNRECOGNIZED stops startup, releases the lock, and leaves the file alone", async () => {
     const dataDir = tempDir();
     mkdirSync(dataDir, { recursive: true });
-    const path = join(dataDir, "game-cat.sqlite");
+    const path = join(dataDir, "steam-cat.sqlite");
     const raw = new BetterSqlite3(path);
     raw.prepare("CREATE TABLE not_ours (id INTEGER PRIMARY KEY)").run();
     raw.close();
@@ -142,7 +142,7 @@ describe("database startup integration", () => {
 
     const error = await expectCode(createServer(serverOptions(dataDir)), "DB_UNRECOGNIZED");
     expect(error.message).toContain("schema_migrations");
-    expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(false);
+    expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(false);
     expect(readFileSync(path).equals(before)).toBe(true);
   });
 
@@ -152,7 +152,7 @@ describe("database startup integration", () => {
     db.close();
     handles.pop();
 
-    const path = join(dataDir, "game-cat.sqlite");
+    const path = join(dataDir, "steam-cat.sqlite");
     const raw = new BetterSqlite3(path);
     raw
       .prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)")
@@ -163,7 +163,7 @@ describe("database startup integration", () => {
 
     const error = await expectCode(createServer(serverOptions(dataDir)), "DB_SCHEMA_TOO_NEW");
     expect(error.message).toContain("9");
-    expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(false);
+    expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(false);
     expect(readFileSync(path).equals(before)).toBe(true);
   });
 
@@ -190,11 +190,11 @@ describe("database startup integration", () => {
       "DB_MIGRATION_FAILED",
     );
     expect(error.details).toMatchObject({ version: 3, name: "broken" });
-    expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(false);
+    expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(false);
 
     expect(
       readdirSync(join(dataDir, "backups")).filter((name) =>
-        /^game-cat\.pre-v3-\d+\.sqlite$/.test(name),
+        /^steam-cat\.pre-v3-\d+\.sqlite$/.test(name),
       ),
     ).toHaveLength(1);
   });
@@ -207,7 +207,7 @@ describe("database startup integration", () => {
       .run("76561198000000001", 1_700_000_000);
     db.close();
     handles.pop();
-    const path = join(dataDir, "game-cat.sqlite");
+    const path = join(dataDir, "steam-cat.sqlite");
     const before = readFileSync(path);
 
     const error = await expectCode(
@@ -261,7 +261,7 @@ describe("database startup integration", () => {
     });
     servers.push(server);
 
-    expect(paths).toEqual([join(dataDir, "game-cat.sqlite")]);
+    expect(paths).toEqual([join(dataDir, "steam-cat.sqlite")]);
     const body = (await (await fetch(`${server.url}api/status`)).json()) as {
       data: { app: { dbSchemaVersion: number } };
     };

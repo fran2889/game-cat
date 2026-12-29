@@ -1,6 +1,6 @@
 import type { GameOrder, GameSort, ViewKind } from "../shared/types.ts";
 
-export const LAYOUT_STORAGE_PREFIX = "game-cat.layout.v1.";
+export const LAYOUT_STORAGE_PREFIX = "steam-cat.layout.v1.";
 
 export type Layout = "grid" | "table";
 

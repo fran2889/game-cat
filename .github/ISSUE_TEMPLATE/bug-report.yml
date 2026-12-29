@@ -6,13 +6,13 @@ body:
     attributes:
       value: |
         Before submitting, check the
-        [troubleshooting section](https://github.com/fran2889/game-cat#troubleshooting)
+        [troubleshooting section](https://github.com/fran2889/steam-cat#troubleshooting)
         first.
 
         Confirm you are on the
-        [latest release](https://github.com/fran2889/game-cat/releases/latest)
+        [latest release](https://github.com/fran2889/steam-cat/releases/latest)
         and that this is not a
-        [known issue](https://github.com/fran2889/game-cat/issues).
+        [known issue](https://github.com/fran2889/steam-cat/issues).
   - type: textarea
     id: description
     attributes:
@@ -41,14 +41,14 @@ body:
     id: version
     attributes:
       label: Version
-      description: The version shown at the bottom of the sidebar, or the output of `game-cat --version`.
+      description: The version shown at the bottom of the sidebar, or the output of `steam-cat --version`.
       placeholder: "0.2.0"
     validations:
       required: true
   - type: dropdown
     id: target
     attributes:
-      label: How do you run game-cat?
+      label: How do you run steam-cat?
       description: Select all that apply.
       multiple: true
       options:
@@ -68,7 +68,7 @@ body:
     id: logs
     attributes:
       label: Logs or Console Errors
-      description: Include `<data-dir>/logs/game-cat.log` output or browser console errors.
+      description: Include `<data-dir>/logs/steam-cat.log` output or browser console errors.
       render: shell
   - type: upload
     id: attachments

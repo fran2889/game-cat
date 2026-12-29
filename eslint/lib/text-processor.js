@@ -8,7 +8,7 @@ const PREFIX = "// ";
 
 export const textProcessor = {
   meta: {
-    name: "game-cat-text",
+    name: "steam-cat-text",
     version: "1.0.0",
   },
   preprocess(text) {

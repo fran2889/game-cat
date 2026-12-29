@@ -121,7 +121,7 @@ CREATE TABLE steam_collection_games (
     PRIMARY KEY (steam_collection_id, app_id)
 );
 
--- game-cat-owned Smart Collections.
+-- steam-cat-owned Smart Collections.
 CREATE TABLE smart_collections (
     id         TEXT PRIMARY KEY,
     name       TEXT NOT NULL,

@@ -68,7 +68,7 @@ interface TestContext {
 }
 
 function harness(): TestContext {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-membership-db-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-membership-db-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
   databases.push(db);

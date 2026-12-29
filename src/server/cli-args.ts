@@ -27,21 +27,21 @@ interface RawCliOptions {
 function createProgram(): Command {
   return (
     new Command()
-      .name("game-cat")
+      .name("steam-cat")
       // `--help` and `--version` are ordinary options below so a structural
       // mistake is always a usage error, matching the frozen CLI surface.
       .helpOption(false)
       .allowExcessArguments(false)
       .exitOverride()
       .configureOutput({ writeOut: () => {}, writeErr: () => {} })
-      .addHelpText("before", "game-cat - a local, read-first view of a Steam library\n")
+      .addHelpText("before", "steam-cat - a local, read-first view of a Steam library\n")
       .addHelpText(
         "after",
         "\nEnvironment:\n" +
-          "  GAME_CAT_DATA_DIR, GAME_CAT_PORT, GAME_CAT_OPEN_BROWSER, GAME_CAT_LOG_LEVEL,\n" +
-          "  GAME_CAT_STEAM_ROOT, GAME_CAT_STEAM_ID64, GAME_CAT_STEAM_API_KEY\n",
+          "  STEAM_CAT_DATA_DIR, STEAM_CAT_PORT, STEAM_CAT_OPEN_BROWSER, STEAM_CAT_LOG_LEVEL,\n" +
+          "  STEAM_CAT_STEAM_ROOT, STEAM_CAT_STEAM_ID64, STEAM_CAT_STEAM_API_KEY\n",
       )
-      .option("--data-dir <path>", "Data directory (overrides GAME_CAT_DATA_DIR)")
+      .option("--data-dir <path>", "Data directory (overrides STEAM_CAT_DATA_DIR)")
       .option("--port <number>", "Loopback port, 0-65535; 0 asks the OS (default 4780)")
       .option("--no-open", "Do not open the browser")
       .option("--log-level <level>", "trace, debug, info, warn, error, or fatal (default info)")

@@ -2,16 +2,16 @@
 
 ## Status
 
-Accepted (2026-11-21). Records [#88](https://github.com/fran2889/game-cat/issues/88). Amends
+Accepted (2026-11-21). Records [#88](https://github.com/fran2889/steam-cat/issues/88). Amends
 [ADR 0004](0004-libraries-over-boilerplate.md)'s dependency list and
-[spec §1.5](../specs/game-cat-v1.md#15-architecture).
+[spec §1.5](../specs/steam-cat-v1.md#15-architecture).
 
 ## Context
 
 [ADR 0004](0004-libraries-over-boilerplate.md) says a library must delete more code than the
 dependency surface it adds, and enumerates the runtime dependencies added by the
 libraries-over-boilerplate effort. That test targets hand-written plumbing. The shell-chrome ticket
-([#88](https://github.com/fran2889/game-cat/issues/88)) is presentation: it replaces the sidebar and
+([#88](https://github.com/fran2889/steam-cat/issues/88)) is presentation: it replaces the sidebar and
 top-bar text/emoji glyphs with the prototype's icon set, and the prototype uses
 `@tabler/icons-react` throughout.
 
@@ -31,7 +31,7 @@ than another hand-written SVG.
 
 ## Consequences
 
-- The runtime dependency list in [spec §1.5](../specs/game-cat-v1.md#15-architecture) and
+- The runtime dependency list in [spec §1.5](../specs/steam-cat-v1.md#15-architecture) and
   [ADR 0004](0004-libraries-over-boilerplate.md)'s consequences grows by one package.
 - The icons tree-shake through named imports; only the icons the shell imports enter the bundle.
 - ADR 0004's delete-more-code test is unchanged for plumbing. A future presentation library still

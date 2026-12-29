@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-update-prefs-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-update-prefs-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -34,9 +34,9 @@ function tempDir(): string {
 describe("desktop update mode detection", () => {
   const installed = {
     isPackaged: true,
-    appPath: "/opt/game-cat/resources/app.asar",
-    resourcesPath: "/opt/game-cat/resources",
-    execPath: "/opt/game-cat/game-cat",
+    appPath: "/opt/steam-cat/resources/app.asar",
+    resourcesPath: "/opt/steam-cat/resources",
+    execPath: "/opt/steam-cat/steam-cat",
     disableForTests: false,
     fakeProviderRequested: false,
   };
@@ -47,7 +47,7 @@ describe("desktop update mode detection", () => {
 
   it("disables development builds and the desktop stage", () => {
     expect(
-      resolveUpdateMode({ ...installed, isPackaged: false, appPath: "/opt/game-cat/app" }),
+      resolveUpdateMode({ ...installed, isPackaged: false, appPath: "/opt/steam-cat/app" }),
     ).toMatchObject({ mode: "disabled", reason: "development-build" });
     expect(
       resolveUpdateMode({
@@ -60,9 +60,9 @@ describe("desktop update mode detection", () => {
   });
 
   it.each([
-    "/repo/desktop/build/artifacts/linux-unpacked/game-cat",
-    "/repo/desktop/build/artifacts/mac-arm64/game-cat.app/Contents/MacOS/game-cat",
-    "/repo/desktop/build/artifacts/win-unpacked/game-cat.exe",
+    "/repo/desktop/build/artifacts/linux-unpacked/steam-cat",
+    "/repo/desktop/build/artifacts/mac-arm64/steam-cat.app/Contents/MacOS/steam-cat",
+    "/repo/desktop/build/artifacts/win-unpacked/steam-cat.exe",
   ])("disables unpacked packaging output %s even when Electron reports packaged", (execPath) => {
     expect(
       resolveUpdateMode({
@@ -97,22 +97,22 @@ describe("desktop update mode detection", () => {
 
 describe("desktop update feed URL validation", () => {
   it("accepts HTTPS generic feed base URLs and normalizes trailing slashes", () => {
-    expect(validateUpdateFeedUrl("https://updates.example.test/game-cat/")).toEqual({
+    expect(validateUpdateFeedUrl("https://updates.example.test/steam-cat/")).toEqual({
       ok: true,
-      url: "https://updates.example.test/game-cat",
+      url: "https://updates.example.test/steam-cat",
     });
-    expect(validateUpdateFeedUrl("https://updates.example.test/game-cat")).toEqual({
+    expect(validateUpdateFeedUrl("https://updates.example.test/steam-cat")).toEqual({
       ok: true,
-      url: "https://updates.example.test/game-cat",
+      url: "https://updates.example.test/steam-cat",
     });
   });
 
   it.each([
-    ["plain HTTP", "http://updates.example.test/game-cat", /https/i],
-    ["loopback HTTP", "http://127.0.0.1:8080/game-cat", /https/i],
+    ["plain HTTP", "http://updates.example.test/steam-cat", /https/i],
+    ["loopback HTTP", "http://127.0.0.1:8080/steam-cat", /https/i],
     ["file scheme", "file:///tmp/feed", /https/i],
     ["invalid URL", "not a url", /valid/i],
-    ["credentials", "https://user:pass@updates.example.test/game-cat", /credentials/i],
+    ["credentials", "https://user:pass@updates.example.test/steam-cat", /credentials/i],
   ])("rejects %s", (_label, raw, message) => {
     const result = validateUpdateFeedUrl(raw);
     expect(result.ok).toBe(false);

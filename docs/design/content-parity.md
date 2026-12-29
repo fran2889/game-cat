@@ -1,10 +1,10 @@
 # Content parity
 
-Issue [#90](https://github.com/fran2889/game-cat/issues/90) follows
-[#76](https://github.com/fran2889/game-cat/issues/76), which owns the Drawer container, the top-bar
+Issue [#90](https://github.com/fran2889/steam-cat/issues/90) follows
+[#76](https://github.com/fran2889/steam-cat/issues/76), which owns the Drawer container, the top-bar
 geometry, and the table density. This note records what sits inside those surfaces, what the mockup
 asked for, and every place the app deliberately keeps a different behaviour. The v1 specification
-leaves component appearance to Mantine ([§7.10](../specs/game-cat-v1.md#710-visual-reference)), so
+leaves component appearance to Mantine ([§7.10](../specs/steam-cat-v1.md#710-visual-reference)), so
 these are design decisions, not contract changes.
 
 ## Detail panel

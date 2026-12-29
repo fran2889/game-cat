@@ -17,7 +17,7 @@ async function launchDesktop(
     args: [DESKTOP_APP_DIR, "--data-dir", fixture.dataDir],
     env: desktopEnv(fixture.steam.root, {
       XDG_CONFIG_HOME: fixture.profileDir,
-      GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
+      STEAM_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
       ...extraEnv,
     }),
   });
@@ -68,7 +68,7 @@ test("onboarding completes inside the desktop window offline and opens the Libra
   let app: ElectronApplication | undefined;
   try {
     const launched = await launchDesktop(fixture, {
-      GAME_CAT_DESKTOP_TEST_OFFLINE_REFRESH: "1",
+      STEAM_CAT_DESKTOP_TEST_OFFLINE_REFRESH: "1",
     });
     app = launched.app;
     const page = await app.firstWindow();

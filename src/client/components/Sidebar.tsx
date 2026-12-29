@@ -80,7 +80,7 @@ export function Sidebar({ status, open, onClose, onRetryStatus }: SidebarProps) 
           <IconCat size={20} aria-hidden="true" />
         </ThemeIcon>
         <Text fw={700} size="lg">
-          game-cat
+          steam-cat
         </Text>
         {status !== null && (
           <Badge variant="default" size="xs" radius="xl" tt="none" ml="auto">

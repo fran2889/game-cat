@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted (2026-11-16). Records [#50](https://github.com/fran2889/game-cat/issues/50). Amends
-[spec §1.5](../specs/game-cat-v1.md#15-architecture).
+Accepted (2026-11-16). Records [#50](https://github.com/fran2889/steam-cat/issues/50). Amends
+[spec §1.5](../specs/steam-cat-v1.md#15-architecture).
 
 ## Context
 
@@ -18,13 +18,13 @@ ADR — was being maintained as product code: `parseInteger` appeared five times
 appeared seven times, and the client re-encoded the server's rule validation in a separate module that
 could drift.
 
-[Spec §1.5](../specs/game-cat-v1.md#15-architecture) pinned the stack, so a policy decision was needed
+[Spec §1.5](../specs/steam-cat-v1.md#15-architecture) pinned the stack, so a policy decision was needed
 before any ticket could be cut.
 
 ## Decision
 
 Adopt established libraries for **generic plumbing** and keep **domain logic** hand-written. The
-boundary is the test: if a library would own behaviour the [spec](../specs/game-cat-v1.md) describes
+boundary is the test: if a library would own behaviour the [spec](../specs/steam-cat-v1.md) describes
 as product behaviour, it is out.
 
 Constraints agreed for the whole effort:
@@ -39,7 +39,7 @@ Constraints agreed for the whole effort:
   than the dependency surface it adds.
 - **One ticket at a time**, each merged to `main` green before the next starts, and each pinning the
   behaviour it replaces with tests before the swap.
-- **Gates.** The testing decisions in [#50](https://github.com/fran2889/game-cat/issues/50) stand: one
+- **Gates.** The testing decisions in [#50](https://github.com/fran2889/steam-cat/issues/50) stand: one
   HTTP seam (`createServer()` plus `inject`), an unchanged shared contract suite, characterisation
   tests before each swap, the §10.5 budgets after the SQL strand, and Playwright plus axe for the UI
   strand. No new seam is introduced.
@@ -65,8 +65,8 @@ Per area:
   evidence, not code to build on, and is not merged.
 - **Small replacements.** `commander` for argument parsing and ESLint rules replacing the two custom
   audit scripts. Log rotation stays hand-written: `pino-roll` renames the active file (it writes
-  `game-cat.1.log` and no stable `game-cat.log`), and `rotating-file-stream` v4 does not reproduce the
-  documented `game-cat.log`, `.1`, `.2` set either. The filenames are part of the frozen contract, so
+  `steam-cat.1.log` and no stable `steam-cat.log`), and `rotating-file-stream` v4 does not reproduce the
+  documented `steam-cat.log`, `.1`, `.2` set either. The filenames are part of the frozen contract, so
   the 121-line rotator is the smaller risk.
 
 ## Considered Options
@@ -97,11 +97,11 @@ Per area:
 - Five pure-JS runtime dependencies are added over the effort (`kysely`, `@tanstack/react-query`,
   `@mantine/core`, `@mantine/hooks`, `commander`), and a sixth (`@mantine/form`) if the UI strand
   lands, plus ESLint as a development dependency. No native additions.
-- With [#63](https://github.com/fran2889/game-cat/issues/63), `npm run check` includes ESLint and
+- With [#63](https://github.com/fran2889/steam-cat/issues/63), `npm run check` includes ESLint and
   the two custom audit scripts are lint configuration; `audit:tests` and `audit:secrets` keep their
   current rules. `README.md` and `AGENTS.md` describe that pipeline.
 - The UI strand changes appearance, unlike the server strands.
-  [§7.10](../specs/game-cat-v1.md#710-visual-reference) keeps the prototype's layout, flows, and
+  [§7.10](../specs/steam-cat-v1.md#710-visual-reference) keeps the prototype's layout, flows, and
   states as the reference, not its component styling. The Playwright suite, the axe accessibility
   assertions, and the contract tests are the gate; the frozen contract is the API, not the pixels.
 - The Refresh module's size is addressed by cohesion, not by a dependency. If a durable queue is ever

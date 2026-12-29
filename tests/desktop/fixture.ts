@@ -59,10 +59,10 @@ export function makeDesktopFixture(options: DesktopFixtureOptions = {}): Desktop
     sizeOnDisk: 1_000_000,
   });
 
-  const dataDir = mkdtempSync(join(tmpdir(), "game-cat-desktop-data-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "steam-cat-desktop-data-"));
   const config = options.apiKey === false ? {} : { steamApiKey: "desktop-e2e-key" };
   writeFileSync(join(dataDir, "config.json"), `${JSON.stringify(config)}\n`, { mode: 0o600 });
-  const profileDir = mkdtempSync(join(tmpdir(), "game-cat-desktop-profile-"));
+  const profileDir = mkdtempSync(join(tmpdir(), "steam-cat-desktop-profile-"));
 
   return {
     steam,
@@ -130,15 +130,15 @@ export function desktopEnv(
 ): Record<string, string> {
   const base: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && !key.startsWith("GAME_CAT_") && key !== "ELECTRON_RUN_AS_NODE") {
+    if (value !== undefined && !key.startsWith("STEAM_CAT_") && key !== "ELECTRON_RUN_AS_NODE") {
       base[key] = value;
     }
   }
   return {
     ...base,
-    GAME_CAT_STEAM_ROOT: steamRoot,
+    STEAM_CAT_STEAM_ROOT: steamRoot,
     // Desktop smoke and lifecycle runs are offline: no startup all+Fetch work.
-    GAME_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH: "1",
+    STEAM_CAT_DESKTOP_TEST_DISABLE_STARTUP_REFRESH: "1",
     ...extra,
   };
 }

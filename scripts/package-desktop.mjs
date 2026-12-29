@@ -107,6 +107,6 @@ for (const artifact of artifacts) {
 }
 if (options.platform === "linux") {
   console.log(
-    `[desktop-package] unpacked smoke target: ${join(artifactsDir, "linux-unpacked", "game-cat")}`,
+    `[desktop-package] unpacked smoke target: ${join(artifactsDir, "linux-unpacked", "steam-cat")}`,
   );
 }

@@ -1,9 +1,9 @@
 # Detail drawer
 
-Issue [#76](https://github.com/fran2889/game-cat/issues/76) (T5a) moves the Game detail from a
+Issue [#76](https://github.com/fran2889/steam-cat/issues/76) (T5a) moves the Game detail from a
 right-side `Modal` with custom positioning CSS to the prototype's `Drawer position="right"
 size={470}`. The v1 specification leaves component appearance to Mantine:
-[§7.10](../specs/game-cat-v1.md#710-visual-reference) says surfaces, colour tokens, spacing, and
+[§7.10](../specs/steam-cat-v1.md#710-visual-reference) says surfaces, colour tokens, spacing, and
 branding are not contractual. This note records the container decisions so a future change is
 deliberate rather than accidental.
 

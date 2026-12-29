@@ -35,7 +35,7 @@ describe("layout persistence", () => {
     expect(parseLayout("")).toBe("grid");
   });
 
-  it("persists the layout per view kind under game-cat.layout.v1.<viewKind>", () => {
+  it("persists the layout per view kind under steam-cat.layout.v1.<viewKind>", () => {
     const storage = new MemoryStorage();
     expect(layoutStorageKey("library")).toBe(`${LAYOUT_STORAGE_PREFIX}library`);
     expect(readLayout("library", storage)).toBe("grid");
@@ -43,8 +43,8 @@ describe("layout persistence", () => {
     writeLayout("library", "table", storage);
     writeLayout("steam", "table", storage);
 
-    expect(storage.values.get("game-cat.layout.v1.library")).toBe("table");
-    expect(storage.values.get("game-cat.layout.v1.steam")).toBe("table");
+    expect(storage.values.get("steam-cat.layout.v1.library")).toBe("table");
+    expect(storage.values.get("steam-cat.layout.v1.steam")).toBe("table");
     expect(readLayout("library", storage)).toBe("table");
     expect(readLayout("installed", storage)).toBe("grid");
   });
@@ -62,7 +62,7 @@ describe("layout persistence", () => {
     expect(() => writeLayout("library", "table", broken)).not.toThrow();
 
     const storage = new MemoryStorage();
-    storage.setItem("game-cat.layout.v1.library", "stale-value");
+    storage.setItem("steam-cat.layout.v1.library", "stale-value");
     expect(readLayout("library", storage)).toBe("grid");
   });
 });

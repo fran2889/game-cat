@@ -1,6 +1,6 @@
-# Contributing to game-cat
+# Contributing to steam-cat
 
-Thank you for your interest in contributing to game-cat! This is the primary
+Thank you for your interest in contributing to steam-cat! This is the primary
 contributor guide.
 
 ## Issue and PR titles and bodies
@@ -74,5 +74,5 @@ in the requested details.
 
 ## License
 
-By contributing to game-cat, you agree that your contributions will be licensed
+By contributing to steam-cat, you agree that your contributions will be licensed
 under GPL-3.0-only.

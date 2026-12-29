@@ -29,7 +29,7 @@ function fixture(): SteamFixture {
 }
 
 function database(): AppDatabase {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-scan-db-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-scan-db-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
   databases.push(db);

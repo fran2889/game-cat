@@ -1,9 +1,9 @@
 {
-  "name": "game-cat-desktop",
+  "name": "steam-cat-desktop",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Electron desktop shell for game-cat",
+  "description": "Electron desktop shell for steam-cat",
   "scripts": {
     "start": "electron build/app",
     "build": "node ../scripts/build-desktop.mjs",

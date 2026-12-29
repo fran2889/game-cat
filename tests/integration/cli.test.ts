@@ -22,7 +22,7 @@ afterEach(() => {
 function cleanEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (key.startsWith("GAME_CAT_")) {
+    if (key.startsWith("STEAM_CAT_")) {
       delete env[key];
     }
   }
@@ -136,16 +136,16 @@ describe("CLI", () => {
     const result = await runCli(args);
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(message);
-    expect(result.stderr).toContain("Usage: game-cat");
+    expect(result.stderr).toContain("Usage: steam-cat");
   });
 
   it("exits CONFIG_INVALID before listening", async () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "game-cat-cli-config-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "steam-cat-cli-config-"));
     writeFileSync(join(dataDir, "config.json"), "{", { mode: 0o600 });
     const result = await runCli(["--data-dir", dataDir, "--port", "0", "--no-open"]);
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("CONFIG_INVALID");
-    expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(false);
+    expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(false);
   });
 
   it.each([
@@ -168,25 +168,25 @@ describe("CLI", () => {
   ])(
     "starts with %s values, prints the loopback URL, and shuts down cleanly on SIGTERM",
     async (_name, argsFor) => {
-      const dataDir = mkdtempSync(join(tmpdir(), "game-cat-cli-"));
+      const dataDir = mkdtempSync(join(tmpdir(), "steam-cat-cli-"));
       const started = startCli(argsFor(dataDir));
 
       const url = await started.url;
       const response = await fetch(`${url}api/status`);
       expect(response.status).toBe(200);
-      expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(true);
+      expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(true);
 
       started.child.kill("SIGTERM");
       const code = await started.exit;
       expect(code).toBe(0);
-      expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(false);
+      expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(false);
     },
   );
 
   it.each(["SIGINT", "SIGHUP"] as const)(
     "AC-P4 %s also exits 0 and releases the lock",
     async (signal) => {
-      const dataDir = mkdtempSync(join(tmpdir(), "game-cat-cli-signal-"));
+      const dataDir = mkdtempSync(join(tmpdir(), "steam-cat-cli-signal-"));
       const started = startCli([
         "--data-dir",
         dataDir,
@@ -201,7 +201,7 @@ describe("CLI", () => {
       started.child.kill(signal);
       const code = await started.exit;
       expect(code).toBe(0);
-      expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(false);
+      expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(false);
     },
   );
 });

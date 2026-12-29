@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 /** Keep this many pre-migration backups (§3.2 step 8). */
 export const KEEP_BACKUPS = 3;
 
-const BACKUP_PATTERN = /^game-cat\.pre-v(\d+)-(\d+)\.sqlite$/;
+const BACKUP_PATTERN = /^steam-cat\.pre-v(\d+)-(\d+)\.sqlite$/;
 
 export interface MigrateOptions {
   db: BetterSqlite3.Database;
@@ -91,7 +91,7 @@ export function runMigrations(options: MigrateOptions): MigrateResult {
     throw new StartupError(
       "DB_SCHEMA_TOO_NEW",
       `${databasePath} has schema version ${currentVersion}, but this app bundles ` +
-        `schema version ${targetVersion}. Update game-cat instead of downgrading the database.`,
+        `schema version ${targetVersion}. Update steam-cat instead of downgrading the database.`,
       { details: { databasePath, databaseVersion: currentVersion, bundledVersion: targetVersion } },
     );
   }
@@ -160,10 +160,10 @@ function applyMigration(
 
 function nextBackupPath(backupDir: string, targetVersion: number, epoch: number): string {
   let candidate = epoch;
-  let path = join(backupDir, `game-cat.pre-v${targetVersion}-${candidate}.sqlite`);
+  let path = join(backupDir, `steam-cat.pre-v${targetVersion}-${candidate}.sqlite`);
   while (existsSync(path)) {
     candidate += 1;
-    path = join(backupDir, `game-cat.pre-v${targetVersion}-${candidate}.sqlite`);
+    path = join(backupDir, `steam-cat.pre-v${targetVersion}-${candidate}.sqlite`);
   }
   return path;
 }

@@ -31,7 +31,7 @@ interface Harness {
 }
 
 function harness(): Harness {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-rules-preview-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-rules-preview-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
   databases.push(db);

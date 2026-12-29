@@ -34,7 +34,7 @@ afterEach(async () => {
 });
 
 function harness() {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-rule-values-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-rule-values-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
   databases.push(db);

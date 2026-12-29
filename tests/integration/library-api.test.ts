@@ -68,7 +68,7 @@ interface Harness {
 }
 
 function harness(steam = fixture()): Harness {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-api-db-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-api-db-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
   databases.push(db);

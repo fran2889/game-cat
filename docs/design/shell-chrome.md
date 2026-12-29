@@ -1,8 +1,8 @@
 # Shell chrome and icon set
 
-Issue [#88](https://github.com/fran2889/game-cat/issues/88) aligns the sidebar and top bar with the
+Issue [#88](https://github.com/fran2889/steam-cat/issues/88) aligns the sidebar and top bar with the
 prototype's icon and chrome language. The v1 specification leaves component appearance to Mantine:
-[§7.10](../specs/game-cat-v1.md#710-visual-reference) says surfaces, colour tokens, spacing, and
+[§7.10](../specs/steam-cat-v1.md#710-visual-reference) says surfaces, colour tokens, spacing, and
 branding are not contractual. This note records the values chosen here so a future change is
 deliberate rather than accidental. The end-to-end tests assert the icon presence, the computed
 metrics, and the accessible names.
@@ -36,14 +36,14 @@ The section heading is title case in the source and uppercased by the component,
 prototype. The brand is a 34px amber cat mark, an `lg` (18px) wordmark, the version badge, and a 12px
 gap; the badge uses normal text as well.
 
-The active-row treatment from [#81](https://github.com/fran2889/game-cat/issues/81) is unchanged:
+The active-row treatment from [#81](https://github.com/fran2889/steam-cat/issues/81) is unchanged:
 Mantine owns the surface and hover, and `styles.css` owns the inset accent edge and shadow.
 
 ## Top bar
 
 The search, sort, Installed, layout, and New collection controls use the same icon package.
 
-[#76](https://github.com/fran2889/game-cat/issues/76) (T5b) aligned the bar's geometry with the
+[#76](https://github.com/fran2889/steam-cat/issues/76) (T5b) aligned the bar's geometry with the
 prototype:
 
 | Property       | Value                                              |
@@ -75,7 +75,7 @@ cap, the sort control's label fit, and the segmented switch's checked state.
 - **The brand gap is pinned in the shell test.** Group writes its gap through the CSSOM, which CSP
   does not govern; `tests/e2e/shell-chrome.spec.ts` asserts the computed 12px under the real security
   header.
-- **The sort control sizes to its labels.** [#76](https://github.com/fran2889/game-cat/issues/76)
+- **The sort control sizes to its labels.** [#76](https://github.com/fran2889/steam-cat/issues/76)
   fixes the control at 110px, which suits the prototype's shorter label set. This app also sorts by
   "Release year" and "Metacritic", and both clipped at that width. The control now takes its widest
   option's width and keeps it. To keep the 1280px header on one 80px row, the tools sit 8px apart

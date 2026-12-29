@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-db-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-db-"));
   dirs.push(dir);
   return dir;
 }
@@ -107,7 +107,7 @@ describe("migration 0001", () => {
     expect(rows[1]?.name).toBe("hltb");
     expect(rows[0]?.applied_at).toBeGreaterThan(1_600_000_000);
     expect(Number.isInteger(rows[0]?.applied_at)).toBe(true);
-    expect(existsSync(join(dataDir, "game-cat.sqlite"))).toBe(true);
+    expect(existsSync(join(dataDir, "steam-cat.sqlite"))).toBe(true);
   });
 
   it("AC-S2 creates every table, index, and v_games and sets the connection pragmas", () => {
@@ -444,7 +444,7 @@ describe("migration 0001", () => {
 describe("migration runner", () => {
   it("AC-S3 refuses a database newer than the bundle without changing the file", () => {
     const dataDir = tempDir();
-    const path = join(dataDir, "game-cat.sqlite");
+    const path = join(dataDir, "steam-cat.sqlite");
     const first = database(dataDir);
     first.close();
     open.pop();
@@ -495,7 +495,7 @@ describe("migration runner", () => {
     expect(error.message).toContain("3");
     expect(error.details).toMatchObject({ version: 3, name: "broken" });
 
-    const data = raw(join(dataDir, "game-cat.sqlite"));
+    const data = raw(join(dataDir, "steam-cat.sqlite"));
     expect(data.prepare("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({ v: 2 });
     expect(data.pragma("user_version", { simple: true })).toBe(2);
     expect(data.prepare("SELECT COUNT(*) AS n FROM games").get()).toEqual({ n: 1 });
@@ -505,7 +505,7 @@ describe("migration runner", () => {
     data.close();
 
     const backups = readdirSync(join(dataDir, "backups")).filter((name) =>
-      /^game-cat\.pre-v3-\d+\.sqlite$/.test(name),
+      /^steam-cat\.pre-v3-\d+\.sqlite$/.test(name),
     );
     expect(backups).toHaveLength(1);
     const backup = raw(join(dataDir, "backups", backups[0]!));
@@ -525,21 +525,21 @@ describe("migration runner", () => {
     const backupsDir = join(dataDir, "backups");
     mkdirSync(backupsDir, { recursive: true });
     for (const epoch of [100, 101, 102, 103, 104]) {
-      writeFileSync(join(backupsDir, `game-cat.pre-v1-${epoch}.sqlite`), "old");
+      writeFileSync(join(backupsDir, `steam-cat.pre-v1-${epoch}.sqlite`), "old");
     }
 
     database(dataDir);
 
     expect(readdirSync(backupsDir).sort()).toEqual([
-      "game-cat.pre-v1-102.sqlite",
-      "game-cat.pre-v1-103.sqlite",
-      "game-cat.pre-v1-104.sqlite",
+      "steam-cat.pre-v1-102.sqlite",
+      "steam-cat.pre-v1-103.sqlite",
+      "steam-cat.pre-v1-104.sqlite",
     ]);
   });
 
   it("refuses an unknown schema with user tables and leaves it untouched", () => {
     const dataDir = tempDir();
-    const path = join(dataDir, "game-cat.sqlite");
+    const path = join(dataDir, "steam-cat.sqlite");
     const unknown = raw(path);
     unknown.prepare("CREATE TABLE someone_elses_data (id INTEGER PRIMARY KEY)").run();
     unknown.close();

@@ -56,7 +56,7 @@ const amber: MantineColorsTuple = [
  * | 9     | surface-4  | #2a303d | selected rows and deep chrome      |
  *
  * The prototype's stronger border (#3b4352) has no Mantine dark-shade alias;
- * it is emitted separately as `--game-cat-border-strong`.
+ * it is emitted separately as `--steam-cat-border-strong`.
  */
 const dark: MantineColorsTuple = [
   "#e8eaf0",
@@ -117,8 +117,8 @@ export function renderThemeCss(): string {
     {
       variables: {
         ...changedVariables(current.variables, defaults.variables),
-        "--game-cat-border-strong": BORDER_STRONG,
-        "--game-cat-installed-badge-text": INSTALLED_BADGE_TEXT,
+        "--steam-cat-border-strong": BORDER_STRONG,
+        "--steam-cat-installed-badge-text": INSTALLED_BADGE_TEXT,
       },
       light: changedVariables(current.light, defaults.light),
       dark: changedVariables(current.dark, defaults.dark),

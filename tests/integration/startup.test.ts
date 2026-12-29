@@ -25,7 +25,7 @@ function temp(prefix: string): string {
 }
 
 function tempHome(): string {
-  return mkdtempSync(join(tmpdir(), "game-cat-home-"));
+  return mkdtempSync(join(tmpdir(), "steam-cat-home-"));
 }
 
 function baseOptions(dataDir: string, home = tempHome()) {
@@ -61,7 +61,7 @@ async function expectCode(promise: Promise<unknown>, code: string): Promise<Star
 
 describe("programmatic startup", () => {
   it("AC-P8 listens on an OS-assigned port and serves /api/status", async () => {
-    const dataDir = temp("game-cat-start");
+    const dataDir = temp("steam-cat-start");
     const server = await start(baseOptions(dataDir));
 
     expect(server.port).toBeGreaterThan(0);
@@ -76,27 +76,27 @@ describe("programmatic startup", () => {
   });
 
   it("AC-C2/C3 creates the documented layout before listening", async () => {
-    const dataDir = temp("game-cat-layout");
+    const dataDir = temp("steam-cat-layout");
     await start(baseOptions(dataDir));
 
     expect(existsSync(dataDir)).toBe(true);
     expect(existsSync(join(dataDir, "config.json"))).toBe(true);
     expect(existsSync(join(dataDir, "backups"))).toBe(true);
     expect(existsSync(join(dataDir, "logs"))).toBe(true);
-    expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(true);
-    expect(existsSync(join(dataDir, "logs", "game-cat.log"))).toBe(true);
+    expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(true);
+    expect(existsSync(join(dataDir, "logs", "steam-cat.log"))).toBe(true);
     // #22 owns the database and migration runner.
-    expect(existsSync(join(dataDir, "game-cat.sqlite"))).toBe(true);
+    expect(existsSync(join(dataDir, "steam-cat.sqlite"))).toBe(true);
 
     if (process.platform !== "win32") {
       expect(statSync(dataDir).mode & 0o777).toBe(0o700);
       expect(statSync(join(dataDir, "config.json")).mode & 0o777).toBe(0o600);
-      expect(statSync(join(dataDir, "logs", "game-cat.log")).mode & 0o777).toBe(0o600);
+      expect(statSync(join(dataDir, "logs", "steam-cat.log")).mode & 0o777).toBe(0o600);
     }
   });
 
   it("AC-C11 --port 0 reports the actual OS-assigned port", async () => {
-    const server = await start({ ...baseOptions(temp("game-cat-port0")), port: "0" });
+    const server = await start({ ...baseOptions(temp("steam-cat-port0")), port: "0" });
     expect(server.port).toBeGreaterThan(1023);
     const response = await fetch(`${server.url}api/status`);
     expect(response.status).toBe(200);
@@ -107,7 +107,7 @@ describe("programmatic startup", () => {
     await new Promise<void>((resolve) => occupied.listen(0, "127.0.0.1", resolve));
     const address = occupied.address();
     const busyPort = typeof address === "object" && address !== null ? address.port : 0;
-    const dataDir = temp("game-cat-busy");
+    const dataDir = temp("steam-cat-busy");
 
     try {
       const error = await expectCode(
@@ -115,7 +115,7 @@ describe("programmatic startup", () => {
         "PORT_IN_USE",
       );
       expect(error.message).toContain(String(busyPort));
-      expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(false);
+      expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(false);
     } finally {
       await new Promise<void>((resolve) => occupied.close(() => resolve()));
     }
@@ -125,50 +125,50 @@ describe("programmatic startup", () => {
   });
 
   it("AC-C12 rejects a second server on the same data directory", async () => {
-    const dataDir = temp("game-cat-single");
+    const dataDir = temp("steam-cat-single");
     const first = await start(baseOptions(dataDir));
     const error = await expectCode(createServer(baseOptions(dataDir)), "ALREADY_RUNNING");
     expect(error.details?.pid).toBe(process.pid);
-    expect(readLockFile(join(dataDir, "game-cat.lock"))?.pid).toBe(process.pid);
+    expect(readLockFile(join(dataDir, "steam-cat.lock"))?.pid).toBe(process.pid);
     expect((await fetch(`${first.url}api/status`)).status).toBe(200);
   });
 
   it("AC-C13 runs two data directories independently", async () => {
-    const first = await start(baseOptions(temp("game-cat-a")));
-    const second = await start(baseOptions(temp("game-cat-b")));
+    const first = await start(baseOptions(temp("steam-cat-a")));
+    const second = await start(baseOptions(temp("steam-cat-b")));
     expect(first.port).not.toBe(second.port);
     expect((await fetch(`${first.url}api/status`)).status).toBe(200);
     expect((await fetch(`${second.url}api/status`)).status).toBe(200);
   });
 
   it("recovers a stale lock on startup", async () => {
-    const dataDir = temp("game-cat-stale");
+    const dataDir = temp("steam-cat-stale");
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     writeFileSync(
-      join(dataDir, "game-cat.lock"),
+      join(dataDir, "steam-cat.lock"),
       JSON.stringify({
         pid: 2_147_483_647,
         startedAt: "2020-01-01T00:00:00.000Z",
         startTime: "2020-01-01T00:00:00.000Z",
-        app: "game-cat",
+        app: "steam-cat",
       }),
       { mode: 0o600 },
     );
 
     const server = await start(baseOptions(dataDir));
-    expect(readLockFile(join(dataDir, "game-cat.lock"))?.pid).toBe(process.pid);
+    expect(readLockFile(join(dataDir, "steam-cat.lock"))?.pid).toBe(process.pid);
     expect((await fetch(`${server.url}api/status`)).status).toBe(200);
   });
 
   it("close() is idempotent, releases the lock, and allows a restart", async () => {
-    const dataDir = temp("game-cat-close");
+    const dataDir = temp("steam-cat-close");
     const server = await start(baseOptions(dataDir));
     const url = server.url;
 
     await server.close();
     await server.close();
     expect(server.database.raw.open).toBe(false);
-    expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(false);
+    expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(false);
     await expect(fetch(`${url}api/status`)).rejects.toThrow();
 
     const restarted = await start(baseOptions(dataDir));
@@ -176,7 +176,7 @@ describe("programmatic startup", () => {
   });
 
   it("close() does not wait for an idle keep-alive HTTP connection", async () => {
-    const server = await start(baseOptions(temp("game-cat-keepalive")));
+    const server = await start(baseOptions(temp("steam-cat-keepalive")));
     const agent = new HttpAgent({ keepAlive: true, maxSockets: 1 });
     try {
       await new Promise<void>((resolve, reject) => {
@@ -201,7 +201,7 @@ describe("programmatic startup", () => {
       SIGTERM: process.listenerCount("SIGTERM"),
       SIGHUP: process.listenerCount("SIGHUP"),
     };
-    const server = await startServer(baseOptions(temp("game-cat-signals")));
+    const server = await startServer(baseOptions(temp("steam-cat-signals")));
     running.push(server);
     expect(process.listenerCount("SIGINT")).toBe(before.SIGINT + 1);
     expect(process.listenerCount("SIGTERM")).toBe(before.SIGTERM + 1);
@@ -219,7 +219,7 @@ describe("programmatic startup", () => {
 
 describe("startup guards", () => {
   it("AC-C1 refuses an old Node before creating anything", async () => {
-    const dataDir = temp("game-cat-node");
+    const dataDir = temp("steam-cat-node");
     const error = await expectCode(
       createServer({ ...baseOptions(dataDir), nodeVersion: "22.11.0" }),
       "NODE_VERSION",
@@ -229,21 +229,21 @@ describe("startup guards", () => {
   });
 
   it("AC-C6 exits CONFIG_INVALID before the lock or log file exists", async () => {
-    const dataDir = temp("game-cat-bad-config");
+    const dataDir = temp("steam-cat-bad-config");
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     writeFileSync(join(dataDir, "config.json"), '{"porrt": 1234}', { mode: 0o600 });
 
     await expectCode(createServer(baseOptions(dataDir)), "CONFIG_INVALID");
-    expect(existsSync(join(dataDir, "game-cat.lock"))).toBe(false);
+    expect(existsSync(join(dataDir, "steam-cat.lock"))).toBe(false);
     expect(existsSync(join(dataDir, "logs"))).toBe(false);
-    expect(existsSync(join(dataDir, "game-cat.sqlite"))).toBe(false);
+    expect(existsSync(join(dataDir, "steam-cat.sqlite"))).toBe(false);
   });
 
   it("AC-C5 refuses a data directory inside the Steam root before creating it", async () => {
     const home = tempHome();
     const steamRoot = join(home, "Steam");
     mkdirSync(join(steamRoot, "config"), { recursive: true });
-    const dataDir = join(steamRoot, "game-cat-data");
+    const dataDir = join(steamRoot, "steam-cat-data");
 
     const error = await expectCode(
       createServer({
@@ -259,7 +259,7 @@ describe("startup guards", () => {
   it("does not write into the Steam tree when the configured root is missing", async () => {
     const home = tempHome();
     const steamRoot = join(home, "MissingSteam");
-    const dataDir = join(home, "game-cat-data");
+    const dataDir = join(home, "steam-cat-data");
 
     await start({ ...baseOptions(dataDir, home), steamRoot });
     expect(existsSync(steamRoot)).toBe(false);
@@ -274,7 +274,7 @@ describe("startup logging", () => {
       output += chunk.toString();
     });
 
-    const dataDir = temp("game-cat-logline");
+    const dataDir = temp("steam-cat-logline");
     await start({
       ...baseOptions(dataDir),
       logLevel: "info",
@@ -292,12 +292,12 @@ describe("startup logging", () => {
     expect(ready?.url).toContain("http://127.0.0.1:");
     expect(ready?.nodeVersion).toBe(process.versions.node);
     expect(ready?.schemaVersion).toBe(2);
-    expect(ready?.logFile).toBe(join(dataDir, "logs", "game-cat.log"));
+    expect(ready?.logFile).toBe(join(dataDir, "logs", "steam-cat.log"));
     expect(output).not.toContain("SUPER_SECRET_STEAM_KEY");
   });
 
   it("continues when the log file cannot be opened", async () => {
-    const dataDir = temp("game-cat-logfail");
+    const dataDir = temp("steam-cat-logfail");
     const server = await start({
       ...baseOptions(dataDir),
       logFilePath: dataDir, // a directory: opening it as a file fails

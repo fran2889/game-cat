@@ -196,7 +196,7 @@ describe("Affected and pending Games", () => {
   it("counts only stale and error as affected, and never-attempted missing as pending", async () => {
     const requests: URLSearchParams[] = [];
     vi.stubGlobal("fetch", async (input: string | URL | Request): Promise<Response> => {
-      const url = new URL(String(input), "http://game-cat.test");
+      const url = new URL(String(input), "http://steam-cat.test");
       requests.push(url.searchParams);
       const status = url.searchParams.get("tagsStatus");
       const fetched = url.searchParams.get("tagsFetched");
@@ -243,7 +243,7 @@ describe("Affected and pending Games", () => {
   it("pages every affected Game into the selection", async () => {
     const requests: URLSearchParams[] = [];
     vi.stubGlobal("fetch", async (input: string | URL | Request): Promise<Response> => {
-      const url = new URL(String(input), "http://game-cat.test");
+      const url = new URL(String(input), "http://steam-cat.test");
       requests.push(url.searchParams);
       const status = url.searchParams.get("tagsStatus");
       const page = Number(url.searchParams.get("page"));

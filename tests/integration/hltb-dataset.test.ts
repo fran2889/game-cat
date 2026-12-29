@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-hltb-dataset-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-hltb-dataset-"));
   dirs.push(dir);
   return dir;
 }

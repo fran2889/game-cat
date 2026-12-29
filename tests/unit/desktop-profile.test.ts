@@ -18,8 +18,8 @@ describe("desktop wrapper profile path", () => {
       homedir: "/home/tester",
       env: { XDG_DATA_HOME: "/home/tester/data", XDG_CONFIG_HOME: "/home/tester/config" },
       appData: "/home/tester/config",
-      expectedProfile: "/home/tester/config/game-cat-desktop",
-      expectedV1: "/home/tester/data/game-cat",
+      expectedProfile: "/home/tester/config/steam-cat-desktop",
+      expectedV1: "/home/tester/data/steam-cat",
     },
     {
       label: "macOS",
@@ -27,8 +27,8 @@ describe("desktop wrapper profile path", () => {
       homedir: "/Users/tester",
       env: {},
       appData: "/Users/tester/Library/Application Support",
-      expectedProfile: "/Users/tester/Library/Application Support/game-cat-desktop",
-      expectedV1: "/Users/tester/Library/Application Support/game-cat",
+      expectedProfile: "/Users/tester/Library/Application Support/steam-cat-desktop",
+      expectedV1: "/Users/tester/Library/Application Support/steam-cat",
     },
     {
       label: "Windows",
@@ -39,8 +39,8 @@ describe("desktop wrapper profile path", () => {
         LOCALAPPDATA: "C:\\Users\\tester\\AppData\\Local",
       },
       appData: "C:\\Users\\tester\\AppData\\Roaming",
-      expectedProfile: "C:\\Users\\tester\\AppData\\Roaming\\game-cat-desktop",
-      expectedV1: "C:\\Users\\tester\\AppData\\Local\\game-cat",
+      expectedProfile: "C:\\Users\\tester\\AppData\\Roaming\\steam-cat-desktop",
+      expectedV1: "C:\\Users\\tester\\AppData\\Local\\steam-cat",
     },
   ];
 
@@ -57,7 +57,7 @@ describe("desktop wrapper profile path", () => {
 
   it("uses the canonical v1 Windows default fallback without LOCALAPPDATA", () => {
     expect(defaultDataDir("win32", {}, "C:\\Users\\tester")).toBe(
-      "C:\\Users\\tester\\AppData\\Local\\game-cat",
+      "C:\\Users\\tester\\AppData\\Local\\steam-cat",
     );
   });
 });

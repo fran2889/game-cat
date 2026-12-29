@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 function database(): AppDatabase {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-storefront-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-storefront-"));
   dataDirs.push(dir);
   const db = openAppDatabase({ dataDir: dir, steamWebApiConfigured: false });
   databases.push(db);
@@ -150,7 +150,7 @@ describe("StorefrontSource request and success persistence", () => {
         "&filters=basic,developers,publishers,genres,categories,release_date,metacritic,platforms",
     );
     const headers = new Headers(requests[0]!.init?.headers);
-    expect(headers.get("user-agent")).toMatch(/^game-cat\/\S+ \(local Steam library app\)$/);
+    expect(headers.get("user-agent")).toMatch(/^steam-cat\/\S+ \(local Steam library app\)$/);
     expect(headers.get("user-agent")).not.toMatch(/Mozilla|Chrome|Safari/);
 
     const stored = row(db, 620)!;

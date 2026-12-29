@@ -152,7 +152,7 @@ interface Harness {
 }
 
 function harness(options: HarnessOptions = {}): Harness {
-  const dir = mkdtempSync(join(tmpdir(), "game-cat-refresh-"));
+  const dir = mkdtempSync(join(tmpdir(), "steam-cat-refresh-"));
   dataDirs.push(dir);
   const steamId64 = options.steamId64 === undefined ? TEST_STEAM_ID64 : options.steamId64;
   const steamApiKey = options.steamApiKey === undefined ? "SECRET_KEY" : options.steamApiKey;
@@ -1404,7 +1404,7 @@ describe("Startup Refresh trigger", () => {
       port: 0,
       openBrowser: false,
       env: {} as NodeJS.ProcessEnv,
-      homedir: mkdtempSync(join(tmpdir(), "game-cat-refresh-home-")),
+      homedir: mkdtempSync(join(tmpdir(), "steam-cat-refresh-home-")),
       platform: "linux" as NodeJS.Platform,
       clientDir: null,
       logLevel: "error",
@@ -1420,7 +1420,7 @@ describe("Startup Refresh trigger", () => {
   }
 
   it("starts nothing without a Web API key", async () => {
-    const server = await createServer(serverOptions(temp("game-cat-refresh-nokey")));
+    const server = await createServer(serverOptions(temp("steam-cat-refresh-nokey")));
     servers.push(server);
     await new Promise((resolve) => setTimeout(resolve, 25));
     const row = server.database.raw.prepare("SELECT COUNT(*) AS count FROM refresh_runs").get() as {
@@ -1431,7 +1431,7 @@ describe("Startup Refresh trigger", () => {
 
   it("honours the startupRefresh test seam", async () => {
     const server = await createServer(
-      serverOptions(temp("game-cat-refresh-seam"), {
+      serverOptions(temp("steam-cat-refresh-seam"), {
         steamApiKey: "SECRET_KEY",
         startupRefresh: false,
       }),
@@ -1446,7 +1446,7 @@ describe("Startup Refresh trigger", () => {
 
   it("starts one all + Fetch after listening when a key is configured", async () => {
     const server = await createServer(
-      serverOptions(temp("game-cat-refresh-startup"), { steamApiKey: "SECRET_KEY" }),
+      serverOptions(temp("steam-cat-refresh-startup"), { steamApiKey: "SECRET_KEY" }),
     );
     servers.push(server);
     const readRun = () =>

@@ -15,7 +15,7 @@ export function assertNodeVersion(version: string = process.versions.node): void
   if (!Number.isInteger(major) || major < MIN_NODE_MAJOR) {
     throw new StartupError(
       "NODE_VERSION",
-      `game-cat requires Node ${MIN_NODE_MAJOR} or newer; found ${version}. ` +
+      `steam-cat requires Node ${MIN_NODE_MAJOR} or newer; found ${version}. ` +
         `Install Node ${MIN_NODE_MAJOR}+ and try again.`,
       { details: { found: version, required: `>=${MIN_NODE_MAJOR}` } },
     );

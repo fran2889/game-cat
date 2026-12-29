@@ -1,4 +1,4 @@
-# game-cat documentation standards
+# steam-cat documentation standards
 
 Review rules for specs, ADRs, and glossary changes. Mechanical checks live in `npm run check`;
 this file covers the judgements a linter cannot make.

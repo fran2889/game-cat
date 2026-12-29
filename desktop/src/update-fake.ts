@@ -37,7 +37,7 @@ const FAKE_KINDS: readonly FakeUpdateKind[] = [
   "unverified-artifact",
 ];
 
-const DEFAULT_FAKE_FEED_URL = "https://updates.example.invalid/game-cat";
+const DEFAULT_FAKE_FEED_URL = "https://updates.example.invalid/steam-cat";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

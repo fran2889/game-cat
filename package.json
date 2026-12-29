@@ -1,22 +1,22 @@
 {
-  "name": "game-cat",
+  "name": "steam-cat",
   "version": "0.1.0",
   "license": "GPL-3.0-only",
   "type": "module",
   "description": "A local, read-first view of a Steam library",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fran2889/game-cat.git"
+    "url": "git+https://github.com/fran2889/steam-cat.git"
   },
-  "homepage": "https://github.com/fran2889/game-cat",
+  "homepage": "https://github.com/fran2889/steam-cat",
   "bugs": {
-    "url": "https://github.com/fran2889/game-cat/issues"
+    "url": "https://github.com/fran2889/steam-cat/issues"
   },
   "engines": {
     "node": "24.x"
   },
   "bin": {
-    "game-cat": "dist/server/cli.js"
+    "steam-cat": "dist/server/cli.js"
   },
   "main": "./dist/server/index.js",
   "exports": {

@@ -12,7 +12,7 @@ test("AC-U1 with no key every route redirects to onboarding", async ({ page }) =
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByRole("heading", { name: "Connect your Steam library" })).toBeVisible();
     await expect(
-      page.getByText("game-cat reads local Steam files and never writes to Steam."),
+      page.getByText("steam-cat reads local Steam files and never writes to Steam."),
     ).toBeVisible();
 
     await page.goto(`${app.url}installed`);

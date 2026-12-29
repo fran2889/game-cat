@@ -48,7 +48,7 @@ test("the built app serves the generated theme with no runtime style tags or CSP
       border: style.getPropertyValue("--mantine-color-default-border").trim(),
       dimmed: style.getPropertyValue("--mantine-color-dimmed").trim(),
       anchor: style.getPropertyValue("--mantine-color-anchor").trim(),
-      borderStrong: style.getPropertyValue("--game-cat-border-strong").trim(),
+      borderStrong: style.getPropertyValue("--steam-cat-border-strong").trim(),
     };
   });
   expect(variables).toEqual({

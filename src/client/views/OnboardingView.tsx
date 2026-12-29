@@ -201,7 +201,7 @@ export function OnboardingView() {
         >
           <Group gap="sm" justify="space-between" wrap="wrap">
             <Text size="sm">
-              game-cat selected the most recently used Account. Confirm the right one below before
+              steam-cat selected the most recently used Account. Confirm the right one below before
               scanning; the picker stays available here and in Settings.
             </Text>
             <Button component="a" href="#steam-account" variant="default">
@@ -230,7 +230,7 @@ export function OnboardingView() {
           <Stack gap="sm">
             <Text size="sm">
               If this Account owns Games, its Steam profile may be private. Local evidence is kept;
-              game-cat cannot claim the Library is complete.
+              steam-cat cannot claim the Library is complete.
             </Text>
             <Group gap="xs" wrap="wrap">
               <Button variant="default" onClick={() => void retry()}>
@@ -270,7 +270,7 @@ export function OnboardingView() {
                 </Text>
               ) : (
                 <Text size="sm" c="gray.5">
-                  game-cat found your local Steam installation. Change the path if needed.
+                  steam-cat found your local Steam installation. Change the path if needed.
                 </Text>
               )}
 
@@ -388,8 +388,8 @@ export function OnboardingView() {
                 Steam Web API key
               </Title>
               <Text size="sm" c="gray.5">
-                Required for the owned-games roster. game-cat never verifies the key until the first
-                Fetch, and never sends the key to the browser after it is saved.
+                Required for the owned-games roster. steam-cat never verifies the key until the
+                first Fetch, and never sends the key to the browser after it is saved.
               </Text>
               <Stack gap="xs">
                 <PasswordInput
@@ -412,7 +412,7 @@ export function OnboardingView() {
                 </Group>
                 {envManaged ? (
                   <Text size="xs" c="gray.5">
-                    Managed by GAME_CAT_STEAM_API_KEY. Change the environment variable and restart
+                    Managed by STEAM_CAT_STEAM_API_KEY. Change the environment variable and restart
                     to replace the key.
                   </Text>
                 ) : keyConfigured ? (
@@ -453,7 +453,7 @@ export function OnboardingView() {
 
       <Paper className="onboarding-foot" component="footer" p="sm" radius="md" withBorder>
         <Text size="sm" c="gray.5" ta="center">
-          game-cat reads local Steam files and never writes to Steam.
+          steam-cat reads local Steam files and never writes to Steam.
         </Text>
       </Paper>
     </Stack>

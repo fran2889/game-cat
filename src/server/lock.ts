@@ -3,7 +3,7 @@ import { APP_VERSION } from "../shared/app.ts";
 import { StartupError } from "./errors.ts";
 
 /**
- * The diagnostic body of `<data-dir>/game-cat.lock`. The content is never the
+ * The diagnostic body of `<data-dir>/steam-cat.lock`. The content is never the
  * authority; it exists so a human and the v4 wrapper can name the owning PID.
  */
 export interface LockFileInfo {
@@ -59,7 +59,7 @@ export function acquireLock(options: AcquireLockOptions): LockHandle {
     startedAt: now.toISOString(),
     startTime: new Date(now.getTime() - process.uptime() * 1000).toISOString(),
     ...(procStartTicks === null ? {} : { procStartTicks }),
-    app: "game-cat",
+    app: "steam-cat",
     version: APP_VERSION,
   };
   const body = `${JSON.stringify(info)}\n`;
@@ -82,7 +82,7 @@ export function acquireLock(options: AcquireLockOptions): LockHandle {
       if (existing !== null && isLockHeld(existing)) {
         throw new StartupError(
           "ALREADY_RUNNING",
-          `Another game-cat process (PID ${existing.pid}) is already using ${options.dataDir}.`,
+          `Another steam-cat process (PID ${existing.pid}) is already using ${options.dataDir}.`,
           {
             details: {
               pid: existing.pid,
@@ -202,7 +202,7 @@ function parseLockFile(text: string | null): LockFileInfo | null {
       ...(typeof parsed.procStartTicks === "string"
         ? { procStartTicks: parsed.procStartTicks }
         : {}),
-      app: typeof parsed.app === "string" ? parsed.app : "game-cat",
+      app: typeof parsed.app === "string" ? parsed.app : "steam-cat",
       version: typeof parsed.version === "string" ? parsed.version : "unknown",
     };
   } catch {

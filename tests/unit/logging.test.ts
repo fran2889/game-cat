@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createLogger, redactUrl } from "../../src/server/logging/logger.ts";
 
 function tempDir(): string {
-  return mkdtempSync(join(tmpdir(), "game-cat-log-"));
+  return mkdtempSync(join(tmpdir(), "steam-cat-log-"));
 }
 
 function readLines(path: string): Array<Record<string, unknown>> {
@@ -17,9 +17,9 @@ function readLines(path: string): Array<Record<string, unknown>> {
 }
 
 describe("logging", () => {
-  it("writes JSON lines to <data-dir>/logs/game-cat.log", async () => {
+  it("writes JSON lines to <data-dir>/logs/steam-cat.log", async () => {
     const dir = tempDir();
-    const filePath = join(dir, "logs", "game-cat.log");
+    const filePath = join(dir, "logs", "steam-cat.log");
     const appLogger = createLogger({ level: "info", filePath, stderr: false });
     appLogger.logger.info({ requestId: "rid-1" }, "started");
     await appLogger.close();
@@ -35,7 +35,7 @@ describe("logging", () => {
 
   it("redacts the Steam key and AccountName from every log line", async () => {
     const dir = tempDir();
-    const filePath = join(dir, "game-cat.log");
+    const filePath = join(dir, "steam-cat.log");
     const appLogger = createLogger({ level: "info", filePath, stderr: false });
     appLogger.logger.info(
       {
@@ -127,7 +127,7 @@ describe("logging", () => {
 
   it("rotates the log file at the configured size, keeping three files", async () => {
     const dir = tempDir();
-    const filePath = join(dir, "game-cat.log");
+    const filePath = join(dir, "steam-cat.log");
     const appLogger = createLogger({
       level: "info",
       filePath,
@@ -140,10 +140,10 @@ describe("logging", () => {
     }
     await appLogger.close();
 
-    const files = readdirSync(dir).filter((name) => name.startsWith("game-cat.log"));
+    const files = readdirSync(dir).filter((name) => name.startsWith("steam-cat.log"));
     expect(files.length).toBeLessThanOrEqual(3);
-    expect(files).toContain("game-cat.log");
-    expect(files).toContain("game-cat.log.1");
+    expect(files).toContain("steam-cat.log");
+    expect(files).toContain("steam-cat.log.1");
     for (const file of files) {
       for (const line of readFileSync(join(dir, file), "utf8").split("\n")) {
         if (line.trim() !== "") {

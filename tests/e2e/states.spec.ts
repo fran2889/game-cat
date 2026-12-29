@@ -226,7 +226,7 @@ test("a disconnected server shows the retry banner", async ({ page }) => {
       .getByRole("link", { name: /Installed/ })
       .click();
     await expect(
-      page.getByText("Cannot reach game-cat. Is the server still running?").first(),
+      page.getByText("Cannot reach steam-cat. Is the server still running?").first(),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Retry connection" })).toBeVisible();
   } finally {

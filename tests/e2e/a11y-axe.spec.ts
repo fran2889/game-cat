@@ -110,7 +110,7 @@ test.describe("390 px layouts", () => {
     await expect(page.locator("#sidebar")).not.toHaveClass(/is-open/);
 
     await page.addInitScript(() => {
-      window.localStorage.setItem("game-cat.layout.v1.library", "table");
+      window.localStorage.setItem("steam-cat.layout.v1.library", "table");
     });
     await page.reload();
     await expect(page.locator(".game-table")).toBeVisible();

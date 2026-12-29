@@ -143,7 +143,7 @@ async function launchDesktop(
     args: [DESKTOP_APP_DIR, "--data-dir", fixture.dataDir],
     env: desktopEnv(fixture.steam.root, {
       XDG_CONFIG_HOME: fixture.profileDir,
-      GAME_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
+      STEAM_CAT_DESKTOP_TEST_EXTERNAL_OPEN_LOG: fixture.externalOpenLog,
       ...extraEnv,
     }),
   });
@@ -185,8 +185,8 @@ test("explicit update test disable overrides the fake provider and makes no chec
   let app: ElectronApplication | undefined;
   try {
     app = await launchDesktop(fixture, {
-      GAME_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig,
-      GAME_CAT_DESKTOP_TEST_DISABLE_UPDATE: "1",
+      STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig,
+      STEAM_CAT_DESKTOP_TEST_DISABLE_UPDATE: "1",
     });
     await blockExternal(app);
     const page = await app.firstWindow();
@@ -222,14 +222,14 @@ test("a downloaded signed update prompts; Later leaves the server, lock, and con
     kind: "downloaded",
     version: "9.9.9",
     dialogChoice: "later",
-    feedUrl: "https://updates.example.test/game-cat",
+    feedUrl: "https://updates.example.test/steam-cat",
     recorder,
   });
   const configPath = join(fixture.dataDir, "config.json");
   const configBefore = readFileSync(configPath, "utf8");
   let app: ElectronApplication | undefined;
   try {
-    app = await launchDesktop(fixture, { GAME_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig });
+    app = await launchDesktop(fixture, { STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig });
     await blockExternal(app);
     const page = await app.firstWindow();
     await page.waitForLoadState("domcontentloaded");
@@ -257,7 +257,7 @@ test("a downloaded signed update prompts; Later leaves the server, lock, and con
       automatic: true,
       request: {
         method: "GET",
-        url: "https://updates.example.test/game-cat",
+        url: "https://updates.example.test/steam-cat",
         headers: { accept: "*/*" },
         body: null,
       },
@@ -270,7 +270,7 @@ test("a downloaded signed update prompts; Later leaves the server, lock, and con
     assertNoForbiddenUpdateData(records);
 
     expect((await fetch(`${origin}/api/status`)).status).toBe(200);
-    const lockPath = join(fixture.dataDir, "game-cat.lock");
+    const lockPath = join(fixture.dataDir, "steam-cat.lock");
     expect(existsSync(lockPath)).toBe(true);
     expect(readFileSync(configPath, "utf8")).toBe(configBefore);
 
@@ -302,7 +302,7 @@ test("offline update failure is logged safely without blocking the app", async (
   const configBefore = readFileSync(configPath, "utf8");
   let app: ElectronApplication | undefined;
   try {
-    app = await launchDesktop(fixture, { GAME_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig });
+    app = await launchDesktop(fixture, { STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig });
     await blockExternal(app);
     const page = await app.firstWindow();
     await page.waitForLoadState("domcontentloaded");
@@ -351,7 +351,7 @@ test("unsigned manifests and unverified artifacts are refused without prompting"
       recorder: unsignedManifestRecorder,
     });
     app = await launchDesktop(fixture, {
-      GAME_CAT_DESKTOP_TEST_UPDATE_FAKE: unsignedConfig,
+      STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE: unsignedConfig,
     });
     await blockExternal(app);
     await (await app.firstWindow()).waitForLoadState("domcontentloaded");
@@ -384,7 +384,7 @@ test("unsigned manifests and unverified artifacts are refused without prompting"
       recorder: unverifiedArtifactRecorder,
     });
     app = await launchDesktop(fixture, {
-      GAME_CAT_DESKTOP_TEST_UPDATE_FAKE: unverifiedConfig,
+      STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE: unverifiedConfig,
     });
     await blockExternal(app);
     const page = await app.firstWindow();
@@ -429,7 +429,7 @@ test("automatic update preference persists in Electron userData, is respected at
   let app: ElectronApplication | undefined;
   let preferencesPath = "";
   try {
-    app = await launchDesktop(fixture, { GAME_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig1 });
+    app = await launchDesktop(fixture, { STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig1 });
     await blockExternal(app);
     await (await app.firstWindow()).waitForLoadState("domcontentloaded");
     await waitFor(
@@ -439,7 +439,7 @@ test("automatic update preference persists in Electron userData, is respected at
     );
 
     const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData"));
-    expect(resolve(userData)).toBe(join(resolve(fixture.profileDir), "game-cat-desktop"));
+    expect(resolve(userData)).toBe(join(resolve(fixture.profileDir), "steam-cat-desktop"));
     expect(resolve(userData).startsWith(resolve(fixture.profileDir))).toBe(true);
     expect(resolve(userData).startsWith(resolve(fixture.dataDir))).toBe(false);
     preferencesPath = join(userData, "preferences.json");
@@ -479,7 +479,7 @@ test("automatic update preference persists in Electron userData, is respected at
       kind: "not-available",
       recorder: recorder2,
     });
-    app = await launchDesktop(fixture, { GAME_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig2 });
+    app = await launchDesktop(fixture, { STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig2 });
     await blockExternal(app);
     await (await app.firstWindow()).waitForLoadState("domcontentloaded");
     await new Promise((resolveWait) => setTimeout(resolveWait, 400));
@@ -543,8 +543,8 @@ test("a failed update install closes the app cleanly instead of leaving a dead s
   let app: ElectronApplication | undefined;
   try {
     app = await launchDesktop(fixture, {
-      GAME_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig,
-      GAME_CAT_DESKTOP_TEST_NO_DIALOG: "1",
+      STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig,
+      STEAM_CAT_DESKTOP_TEST_NO_DIALOG: "1",
     });
     const exit = mainExit(app);
     await blockExternal(app);
@@ -552,7 +552,7 @@ test("a failed update install closes the app cleanly instead of leaving a dead s
     expect(await withTimeout(exit, 20_000, "desktop exit after failed update install")).toBe(0);
     app = undefined;
 
-    expect(existsSync(join(fixture.dataDir, "game-cat.lock"))).toBe(false);
+    expect(existsSync(join(fixture.dataDir, "steam-cat.lock"))).toBe(false);
     const records = readRecorder(recorder);
     expect(records.some((record) => record.type === "quit-and-install")).toBe(true);
     expect(
@@ -586,8 +586,8 @@ test("Restart now gracefully interrupts an active Refresh and shuts down the ser
   let app: ElectronApplication | undefined;
   try {
     app = await launchDesktop(fixture, {
-      GAME_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig,
-      GAME_CAT_DESKTOP_TEST_HANG_METADATA: markerPath,
+      STEAM_CAT_DESKTOP_TEST_UPDATE_FAKE: fakeConfig,
+      STEAM_CAT_DESKTOP_TEST_HANG_METADATA: markerPath,
     });
     await blockExternal(app);
     const page = await app.firstWindow();
@@ -621,7 +621,7 @@ test("Restart now gracefully interrupts an active Refresh and shuts down the ser
       body: JSON.stringify({ scope: "metadata", mode: "fetch" }),
     });
     await waitFor(() => existsSync(markerPath), 15_000, "hanging metadata marker");
-    const lockPath = join(fixture.dataDir, "game-cat.lock");
+    const lockPath = join(fixture.dataDir, "steam-cat.lock");
     const lock = JSON.parse(readFileSync(lockPath, "utf8")) as { pid: number };
     expect(lock.pid).toBeGreaterThan(0);
     expect(lock.pid).not.toBe(app.process().pid);
@@ -632,10 +632,10 @@ test("Restart now gracefully interrupts an active Refresh and shuts down the ser
 
     expect(await waitForPidExit(lock.pid)).toBe(true);
     expect(existsSync(lockPath)).toBe(false);
-    expect(existsSync(join(fixture.dataDir, "game-cat.sqlite-wal"))).toBe(false);
-    expect(existsSync(join(fixture.dataDir, "game-cat.sqlite-shm"))).toBe(false);
+    expect(existsSync(join(fixture.dataDir, "steam-cat.sqlite-wal"))).toBe(false);
+    expect(existsSync(join(fixture.dataDir, "steam-cat.sqlite-shm"))).toBe(false);
 
-    const database = new BetterSqlite3(join(fixture.dataDir, "game-cat.sqlite"), {
+    const database = new BetterSqlite3(join(fixture.dataDir, "steam-cat.sqlite"), {
       readonly: true,
     });
     try {
@@ -650,7 +650,7 @@ test("Restart now gracefully interrupts an active Refresh and shuts down the ser
     } finally {
       database.close();
     }
-    expect(readFileSync(join(fixture.dataDir, "logs", "game-cat.log"), "utf8")).toContain(
+    expect(readFileSync(join(fixture.dataDir, "logs", "steam-cat.log"), "utf8")).toContain(
       "shutdown complete",
     );
 

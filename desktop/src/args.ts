@@ -1,5 +1,5 @@
 export interface DesktopArgs {
-  /** Absent when the server should resolve GAME_CAT_DATA_DIR or the v1 default. */
+  /** Absent when the server should resolve STEAM_CAT_DATA_DIR or the v1 default. */
   dataDir?: string;
 }
 
