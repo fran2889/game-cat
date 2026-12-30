@@ -13,7 +13,7 @@ the stated environment. A check marked **PENDING** is a recorded gap, not a clai
 
 ## Runtime, architectures, and unsigned artifacts
 
-The desktop shell pins Electron `45.7.0`, which embeds Node `24.23.0`; this keeps the v1 `Node >= 24`
+The desktop shell pins Electron `45.8.2`, which embeds Node `24.24.0`; this keeps the v1 `Node >= 24`
 runtime floor in force inside the packaged utility process. Every installer uses the same staged
 payload from `npm run build:desktop`: the root server/client build, migrations, bundled resources
 (including the HLTB snapshot), the compiled Electron shell, production dependencies, the

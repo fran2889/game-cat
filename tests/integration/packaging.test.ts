@@ -27,7 +27,7 @@ describe("desktop packaging layout", () => {
     const rootDeps = { ...PACKAGE.dependencies, ...PACKAGE.devDependencies };
     expect(Object.keys(rootDeps).filter((name) => /electron/.test(name))).toEqual([]);
     expect(PACKAGE.files).not.toContain("desktop");
-    expect(DESKTOP_PACKAGE.devDependencies.electron).toBe("45.7.0");
+    expect(DESKTOP_PACKAGE.devDependencies.electron).toBe("45.8.2");
     expect(DESKTOP_PACKAGE.devDependencies["electron-builder"]).toMatch(/^\d+\.\d+\.\d+$/);
     expect(DESKTOP_PACKAGE.devDependencies["electron-updater"]).toMatch(/^\d+\.\d+\.\d+$/);
   });
@@ -46,7 +46,7 @@ describe("desktop packaging layout", () => {
       };
     };
     const config = configModule.createDesktopConfig({});
-    expect(config.electronVersion).toBe("45.7.0");
+    expect(config.electronVersion).toBe("45.8.2");
     expect(config.npmRebuild).toBe(false);
     expect(config.asarUnpack).toEqual(
       expect.arrayContaining([expect.stringMatching(/better-sqlite3/)]),

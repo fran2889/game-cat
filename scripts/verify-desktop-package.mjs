@@ -263,7 +263,7 @@ function assertPackagedLayout(identity) {
   );
   assert(!gplNotice.includes("@APP_VERSION@"), "GPL notice has unresolved placeholders");
   const thirdParty = readFileSync(join(resourcesDir, "THIRD-PARTY-NOTICES.txt"), "utf8");
-  assert(thirdParty.includes("Electron 45.7.0"), "third-party notices do not cover Electron");
+  assert(thirdParty.includes("Electron 45.8.2"), "third-party notices do not cover Electron");
   assert(
     thirdParty.includes("electron-updater"),
     "third-party notices do not cover electron-updater",

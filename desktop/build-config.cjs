@@ -14,7 +14,7 @@ const stageDir = join(desktopDir, "build", "app");
 const electronDist = join(desktopDir, "node_modules", "electron", "dist");
 const resourcesDir = join(desktopDir, "resources");
 
-const ELECTRON_VERSION = "45.7.0";
+const ELECTRON_VERSION = "45.8.2";
 const DEFAULT_UPDATE_FEED_URL = "https://github.com/fran2889/steam-cat/releases/latest/download";
 
 const SUPPORTED_ARCHITECTURES = Object.freeze({
