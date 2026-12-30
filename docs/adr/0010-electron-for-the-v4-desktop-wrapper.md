@@ -115,7 +115,7 @@ Use **Electron** for the v4 desktop wrapper.
 - **The v1 run contract does not need an amendment.** §8.10 already requires the library start,
   ephemeral port, loopback binding, graceful stop, injectable logging, replaceable secret store,
   single-instance behavior, readiness signal, and Node 24+ runtime floor that the wrapper uses.
-  Electron 45 satisfies the Node floor with Node 24.23.0; the wrapper must keep checking
+  Electron 45 satisfies the Node floor with Node 24.24.0; the wrapper must keep checking
   `process.versions.node` through the existing server path.
 - Revisit this decision if Electron stops embedding a supported Node line, or if distribution
   requirements make a sub-50 MB install mandatory enough to fund a Rust server rewrite rather than a

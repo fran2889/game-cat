@@ -83,7 +83,7 @@ Playwright suite.
 
 `build:desktop` runs the root build once, compiles the Electron main and utility entry points into
 `desktop/dist`, stages production dependencies in `desktop/build/app`, rebuilds `better-sqlite3` with
-the pinned Electron 45.7.0 headers, and writes the rendered GPL and third-party notices into the
+the pinned Electron 45.8.2 headers, and writes the rendered GPL and third-party notices into the
 stage. The notice's corresponding-source revision is the current git commit (or the
 `STEAM_CAT_SOURCE_REVISION` build override when building from an exported source tree). The generic
 prebuilds are removed from the stage so the Electron-ABI `build/Release/better_sqlite3.node` is the

@@ -3,7 +3,7 @@ steam-cat desktop - third-party notices
 steam-cat is licensed under GPL-3.0-only (see LICENSE and GPL-NOTICE.txt).
 This build bundles the following third-party software and data:
 
-Electron 45.7.0
+Electron 45.8.2
   License: MIT (Electron), plus the licenses of bundled Chromium and Node.js.
   Electron's license text is included as resources/LICENSE.electron.txt and
   the Chromium third-party licenses are included as

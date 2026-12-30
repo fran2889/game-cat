@@ -18,7 +18,7 @@
     "node-gyp": "13.2.0"
   },
   "allowScripts": {
-    "electron@45.7.0": true
+    "electron@45.8.2": true
   },
   "overrides": {
     "minimatch@^9.0.3": "11.0.27",
