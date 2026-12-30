@@ -14,16 +14,6 @@ concurrency:
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-    type-check:
-        runs-on: ubuntu-latest
-        timeout-minutes: 5
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-            - uses: $/.github/actions/setup
-            - run: npm run typecheck
-
     lint-and-audit:
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -45,10 +35,20 @@ jobs:
                   advanced-security: false
                   version: "1.33.1"
             - uses: $/.github/actions/setup
-            - run: npm run audit
-            - run: npm run lint
             - run: npm run format:check
+            - run: npm run lint
             - run: npm run lint:md
+            - run: npm run audit
+
+    type-check:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: $/.github/actions/setup
+            - run: npm run typecheck
 
     doc-links:
         runs-on: ubuntu-latest
@@ -105,9 +105,9 @@ jobs:
             - uses: $/.github/actions/setup
             - run: npm run test:contract
 
-    e2e:
+    test-e2e:
         runs-on: ubuntu-latest
-        timeout-minutes: 20
+        timeout-minutes: 10
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -153,14 +153,14 @@ jobs:
         runs-on: ubuntu-latest
         if: always()
         needs:
-            - type-check
             - lint-and-audit
+            - type-check
             - doc-links
             - build
             - test-unit
             - test-integration
             - test-contract
-            - e2e
+            - test-e2e
             - package
             - desktop
             - desktop-package
